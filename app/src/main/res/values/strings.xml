@@ -14,6 +14,43 @@
     <!-- Lock -->
     <string name="test_copy_ended_title">This test copy has ended</string>
     <string name="test_copy_ended_body">It was made to be tried for a limited time, and that time is over. What you entered is still on this phone. Ask the person who gave it to you for a new copy.</string>
+    <string name="guide_title">Guide</string>
+    <string name="guide_detail">How to use Anuj, in short steps</string>
+    <string name="guide_which">Is it a task or a reminder?</string>
+    <string name="guide_which_body">A task is a job you finish: tick it and it is gone. A reminder is a bell that rings at set times and comes back, like water or a tablet. If it happens more than once a day, make it a reminder.</string>
+    <string name="guide_tasks">Tasks</string>
+    <string-array name="guide_tasks_steps">
+        <item>Tap the round plus button and choose Task.</item>
+        <item>Say or type its name and tap Add task. It is due today.</item>
+        <item>Tap the task to give it a day, a time, steps or a reminder.</item>
+        <item>Tick its box when it is done, or drag the row to the right. Drag it to the left to move it to tomorrow.</item>
+        <item>Today\'s tasks are at the top. Everything else is under Later on the same screen.</item>
+    </string-array>
+    <string name="guide_reminders">Reminders</string>
+    <string-array name="guide_reminders_steps">
+        <item>Open the Reminders tab.</item>
+        <item>Tap a ready-made chip: Medication, Water, Meals or Something else.</item>
+        <item>Set its times, and the days if it is not every day.</item>
+        <item>For a medicine with several tablets: type a heading under Listed under, then tap Add to under that heading for each tablet.</item>
+        <item>Choose Important if it must not be missed. It then rings in quiet hours and repeats until you answer.</item>
+        <item>Away for a day? Open it and tap Today or Tomorrow under Skip a day. It comes back by itself.</item>
+        <item>Today\'s reminders also show on the Tasks tab, where one that is waiting can be ticked.</item>
+    </string-array>
+    <string name="guide_inbox">Inbox</string>
+    <string-array name="guide_inbox_steps">
+        <item>Open the Inbox tab and say or type a thought. Tap the save button. Nothing else is needed.</item>
+        <item>Later, tap Today on it to make it a task for today.</item>
+        <item>Or tap Remind me to make it a reminder and set its times.</item>
+        <item>Or tap the thought itself to give it another day.</item>
+    </string-array>
+    <string name="guide_places">Places</string>
+    <string-array name="guide_places_steps">
+        <item>Open the menu, then Settings, then Places. Switch on Notice places and allow location.</item>
+        <item>While you are at the place, tap Save where I am now and name it.</item>
+        <item>Open a task, tap Place, and choose the place. Pick When I get there or Before I leave.</item>
+        <item>For a leaving list, give the task steps such as keys and wallet. If you leave with one unticked, you are told which.</item>
+        <item>To check it works without going anywhere: Settings, Places, Try a place.</item>
+    </string-array>
     <string name="lock_title">Anuj is locked</string>
     <string name="lock_body">Unlock to see your tasks and notes.</string>
     <string name="lock_unlock">Unlock</string>

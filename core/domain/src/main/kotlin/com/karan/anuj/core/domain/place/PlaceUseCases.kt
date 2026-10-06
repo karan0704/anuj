@@ -127,20 +127,33 @@ class TrackPlacesUseCase @Inject constructor(
     }
 
     /**
-     * Brings up the tasks tied to [place] for this [moment]. An arriving
-     * task is named. A leaving list is only mentioned when something on it
-     * is still open, and says what.
+     * Acts out arriving at or leaving [placeId] without the phone going
+     * anywhere, so the user can see that a task tied to the place does
+     * come up. The real notices are sent, exactly as on the day; nothing
+     * about where the phone is, or about any stay, is changed.
+     *
+     * @return what was said, one line a notice; empty when nothing is tied to the place for that moment
      */
-    private suspend fun bringUp(place: Place, moment: PlaceMoment) {
+    suspend fun tryOut(placeId: PlaceId, moment: PlaceMoment): List<String> {
+        val place = places.get(placeId) ?: return emptyList()
+        return noticesFor(place, moment).onEach { notify(it) }
+    }
+
+    /** Brings up the tasks tied to [place] for this [moment]. */
+    private suspend fun bringUp(place: Place, moment: PlaceMoment) = noticesFor(place, moment).forEach { notify(it) }
+
+    /**
+     * What is to be said about [place] at this [moment]. An arriving task
+     * is named. A leaving list is only mentioned when something on it is
+     * still open, and says what.
+     */
+    private suspend fun noticesFor(place: Place, moment: PlaceMoment): List<String> {
         val name = place.name.ifBlank { UNNAMED }
-        places.tiesOf(place.id).filter { it.moment == moment }.forEach { tie ->
-            val task = tasks.get(tie.taskId)?.takeIf { it.isOpen && !it.stamps.isDeleted } ?: return@forEach
+        return places.tiesOf(place.id).filter { it.moment == moment }.mapNotNull { tie ->
+            val task = tasks.get(tie.taskId)?.takeIf { it.isOpen && !it.stamps.isDeleted } ?: return@mapNotNull null
             when (moment) {
-                PlaceMoment.ARRIVE -> notify("At $name: ${task.name}")
-                PlaceMoment.LEAVE -> {
-                    val open = openStepsOf(task.id)
-                    if (open.isNotEmpty()) notify("Left $name. Not ticked: ${open.joinToString(", ")}")
-                }
+                PlaceMoment.ARRIVE -> "At $name: ${task.name}"
+                PlaceMoment.LEAVE -> openStepsOf(task.id).takeIf { it.isNotEmpty() }?.let { "Left $name. Not ticked: ${it.joinToString(", ")}" }
             }
         }
     }

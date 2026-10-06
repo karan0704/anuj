@@ -13,7 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -33,6 +35,7 @@ import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.AnujScaffold
 import com.karan.anuj.core.ui.components.CompactNavItem
 import com.karan.anuj.core.ui.components.CompactNavigationBar
+import com.karan.anuj.core.ui.components.LocalThumbCalls
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.feature.place.settings.PlacesScreen
 import com.karan.anuj.feature.place.task.TaskPlaceField
@@ -51,6 +54,7 @@ import com.karan.anuj.feature.task.search.SearchScreen
 import com.karan.anuj.feature.task.search.TrashScreen
 import com.karan.anuj.feature.voice.dictate.DictationButton
 import com.karan.anuj.feature.voice.settings.VoiceSettingsScreen
+import com.karan.anuj.ui.guide.GuideScreen
 import com.karan.anuj.ui.history.HistoryScreen
 import com.karan.anuj.ui.home.AppMenuButton
 import com.karan.anuj.ui.home.HomeLinks
@@ -83,6 +87,7 @@ private object Routes {
     fun task(id: TaskId) = "$TASK/${id.value}"
 
     const val SETTINGS = "settings"
+    const val GUIDE = "guide"
     const val HISTORY = "settings/history"
     const val NOTIFICATIONS = "settings/notifications"
     const val REGULAR_REMINDERS = "settings/regular-reminders"
@@ -115,8 +120,11 @@ fun AnujApp(
     /** One host for the whole app, so an "Undo" message looks and sits the same on every screen. */
     val snackbar = remember { SnackbarHostState() }
     val openTask: (TaskId) -> Unit = { navController.navigate(Routes.task(it)) }
+    /** Raised by a tap on the tab that is already open; the screen in front comes down to the thumb, or goes back up. */
+    var thumbCalls by rememberSaveable { mutableIntStateOf(0) }
     val openTrash = { navController.navigate(Routes.TRASH) }
     val openSettings = { navController.navigate(Routes.SETTINGS) }
+    val openGuide = { navController.navigate(Routes.GUIDE) }
 
     LifecycleStartEffect(Unit) {
         onForeground()
@@ -145,9 +153,10 @@ fun AnujApp(
             if (onTab) {
                 CompactNavigationBar {
                     TopLevelDestination.entries.forEach { destination ->
+                        val open = currentDestination?.hierarchy?.any { it.route == destination.route } == true
                         CompactNavItem(
-                            selected = currentDestination?.hierarchy?.any { it.route == destination.route } == true,
-                            onClick = { navController.switchTab(destination.route) },
+                            selected = open,
+                            onClick = { if (open) thumbCalls++ else navController.switchTab(destination.route) },
                             icon = { Icon(destination.icon, contentDescription = null) },
                             label = { Text(stringResource(destination.label)) },
                         )
@@ -161,7 +170,10 @@ fun AnujApp(
          * fields live in other features, which must not depend on the
          * voice feature, so the button is handed down instead.
          */
-        CompositionLocalProvider(LocalVoiceInput provides { onText -> DictationButton(onText = onText) }) {
+        CompositionLocalProvider(
+            LocalVoiceInput provides { onText -> DictationButton(onText = onText) },
+            LocalThumbCalls provides thumbCalls,
+        ) {
         NavHost(
             navController = navController,
             startDestination = TopLevelDestination.HOME.route,
@@ -175,6 +187,7 @@ fun AnujApp(
                         reminders = { navController.switchTab(TopLevelDestination.REMINDERS.route) },
                         trash = openTrash,
                         settings = openSettings,
+                        guide = openGuide,
                     ),
                 )
             }
@@ -187,16 +200,19 @@ fun AnujApp(
                         reminderMaker.make(title)
                         navController.switchTab(TopLevelDestination.REMINDERS.route)
                     },
-                    actions = { AppMenuButton(onOpenTrash = openTrash, onOpenSettings = openSettings) },
+                    actions = { AppMenuButton(onOpenTrash = openTrash, onOpenSettings = openSettings, onOpenGuide = openGuide) },
                 )
             }
             composable(TopLevelDestination.REMINDERS.route) {
                 StandingRemindersScreen(
                     snackbar = snackbar,
-                    actions = { AppMenuButton(onOpenTrash = openTrash, onOpenSettings = openSettings) },
+                    actions = { AppMenuButton(onOpenTrash = openTrash, onOpenSettings = openSettings, onOpenGuide = openGuide) },
                 )
             }
 
+            composable(Routes.GUIDE) {
+                GuideScreen(onBack = navController::popBackStack)
+            }
             composable(Routes.SETTINGS) {
                 SettingsScreen(onBack = navController::popBackStack, onOpen = { navController.navigate(it.route) })
             }

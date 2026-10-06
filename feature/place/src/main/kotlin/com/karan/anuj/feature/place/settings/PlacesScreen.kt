@@ -34,7 +34,9 @@ import com.karan.anuj.core.domain.place.Place
 import com.karan.anuj.core.domain.place.PlaceActions
 import com.karan.anuj.core.domain.place.PlaceId
 import com.karan.anuj.core.domain.place.PlaceKind
+import com.karan.anuj.core.domain.place.PlaceMoment
 import com.karan.anuj.core.domain.place.PlaceSettings
+import com.karan.anuj.core.domain.place.TrackPlacesUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.FieldRow
@@ -67,6 +69,7 @@ enum class PlaceMessage(@StringRes val text: Int) {
 /**
  * @property allowed location has been allowed at all
  * @property allowedClosed it has also been allowed while the app is closed
+ * @property tried what the last "Try a place" brought up; null until one has been run, empty when nothing was tied
  */
 data class PlacesUiState(
     val settings: PlaceSettings = PlaceSettings(),
@@ -74,21 +77,24 @@ data class PlacesUiState(
     val allowed: Boolean = false,
     val allowedClosed: Boolean = false,
     val message: PlaceMessage? = null,
+    val tried: List<String>? = null,
 )
 
 @HiltViewModel
 class PlacesViewModel @Inject constructor(
     private val actions: PlaceActions,
+    private val track: TrackPlacesUseCase,
     private val runner: PlaceRunner,
 ) : ViewModel() {
 
     private data class Phone(val allowed: Boolean, val allowedClosed: Boolean, val message: PlaceMessage? = null)
 
     private val phone = MutableStateFlow(Phone(runner.permitted, runner.permittedInBackground))
+    private val tried = MutableStateFlow<List<String>?>(null)
 
     val state: StateFlow<PlacesUiState> =
-        combine(actions.observeSettings(), actions.observe(), phone) { settings, places, now ->
-            PlacesUiState(settings, places, now.allowed, now.allowedClosed, now.message)
+        combine(actions.observeSettings(), actions.observe(), phone, tried) { settings, places, now, lastTry ->
+            PlacesUiState(settings, places, now.allowed, now.allowedClosed, now.message, lastTry)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlacesUiState())
 
     /** Permissions are changed outside the app, so they are read again each time the screen comes back. */
@@ -124,13 +130,21 @@ class PlacesViewModel @Inject constructor(
         runner.launch { actions.edit(id, change) }
     }
 
+    fun tryOut(id: PlaceId, moment: PlaceMoment) {
+        runner.launch { tried.value = track.tryOut(id, moment) }
+    }
+
+    fun forgetTry() {
+        tried.value = null
+    }
+
     fun remove(id: PlaceId) {
         runner.launch { actions.remove(id) }
     }
 }
 
 /** Which sheet is open. A place's id is kept as text so the choice survives rotation. */
-private enum class PlacesSheet { NONE, SAVE_HERE, EDIT, RADIUS, NOTICE_MINUTES, NOTICE_VISITS, SETTLE }
+private enum class PlacesSheet { NONE, SAVE_HERE, EDIT, RADIUS, NOTICE_MINUTES, NOTICE_VISITS, SETTLE, TRY }
 
 @StringRes
 private fun PlaceKind.label(): Int = when (this) {
@@ -255,6 +269,16 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
             { sheet = PlacesSheet.NOTICE_VISITS },
         )
         FieldRow(stringResource(R.string.places_settle), stringResource(R.string.places_minutes, settings.settleMinutes), { sheet = PlacesSheet.SETTLE })
+        HorizontalDivider()
+        FieldRow(
+            label = stringResource(R.string.places_try_detail),
+            value = stringResource(R.string.places_try),
+            onClick = {
+                viewModel.forgetTry()
+                sheet = PlacesSheet.TRY
+            },
+            valueFirst = true,
+        )
         Spacer(Modifier.height(24.dp))
     }
 
@@ -287,9 +311,71 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
         PlacesSheet.NOTICE_VISITS -> NumberSheet(
             R.string.places_notice_visits, PlaceSettings.NOTICE_VISITS_CHOICES, settings.noticeAfterVisits, R.string.places_visits, close,
         ) { value -> viewModel.update { it.copy(noticeAfterVisits = value) } }
+        PlacesSheet.TRY -> TrySheet(
+            places = state.places.filter { it.kind == PlaceKind.SAVED },
+            tried = state.tried,
+            onTry = viewModel::tryOut,
+            onDismiss = close,
+        )
         PlacesSheet.SETTLE -> NumberSheet(
             R.string.places_settle, PlaceSettings.SETTLE_MINUTES_CHOICES, settings.settleMinutes, R.string.places_minutes, close,
         ) { value -> viewModel.update { it.copy(settleMinutes = value) } }
+    }
+}
+
+/**
+ * Acts out arriving at or leaving a saved place, to check that a task tied
+ * to it comes up. It says what was brought up, or how to tie a task when
+ * nothing was.
+ *
+ * @param tried what the last run brought up; null before the first run
+ */
+@Composable
+private fun TrySheet(
+    places: List<Place>,
+    tried: List<String>?,
+    onTry: (PlaceId, PlaceMoment) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var placeId by rememberSaveable { mutableStateOf(places.firstOrNull()?.id?.value) }
+    var moment by rememberSaveable { mutableStateOf(PlaceMoment.ARRIVE) }
+    val chosen = places.firstOrNull { it.id.value == placeId }
+
+    AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.places_try)) {
+        if (places.isEmpty()) {
+            Text(stringResource(R.string.places_try_no_place), style = MaterialTheme.typography.bodyLarge)
+            return@AnujBottomSheet
+        }
+        Text(
+            stringResource(R.string.places_try_how),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(16.dp))
+        ChoiceChips(
+            options = places,
+            selected = chosen,
+            label = { it?.name?.ifBlank { stringResource(R.string.place_unnamed) }.orEmpty() },
+            onSelect = { placeId = it?.id?.value },
+        )
+        Spacer(Modifier.height(8.dp))
+        ChoiceChips(
+            options = PlaceMoment.entries,
+            selected = moment,
+            label = { stringResource(if (it == PlaceMoment.ARRIVE) R.string.places_try_arrive else R.string.places_try_leave) },
+            onSelect = { moment = it },
+        )
+        Spacer(Modifier.height(16.dp))
+        PrimaryButton(text = stringResource(R.string.places_try_run), onClick = { chosen?.let { onTry(it.id, moment) } })
+        if (tried != null) {
+            Spacer(Modifier.height(16.dp))
+            if (tried.isEmpty()) {
+                Text(stringResource(R.string.places_try_nothing), style = MaterialTheme.typography.bodyLarge)
+            } else {
+                Text(stringResource(R.string.places_try_sent), style = MaterialTheme.typography.bodyLarge)
+                tried.forEach { line -> Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
+            }
+        }
     }
 }
 

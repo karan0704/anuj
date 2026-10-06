@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -60,6 +61,7 @@ class HomeLinks(
     val reminders: () -> Unit,
     val trash: () -> Unit,
     val settings: () -> Unit,
+    val guide: () -> Unit,
 )
 
 /**
@@ -82,19 +84,19 @@ fun HomeScreen(
         header = { Clock() },
         todayRows = { reminders.rows(this) },
         todayRowsEmpty = reminders.isEmpty,
-        menuLines = { close -> AppMenuLines(close, onOpenTrash = links.trash, onOpenSettings = links.settings) },
+        menuLines = { close -> AppMenuLines(close, onOpenTrash = links.trash, onOpenSettings = links.settings, onOpenGuide = links.guide) },
         onAddReminder = links.reminders,
     )
 }
 
 /**
  * The lines every tab's menu ends with. They are the app's own, because only
- * the app knows the way to the trash and to Settings.
+ * the app knows the way to the trash, to Settings and to the guide.
  *
  * @param close closes the menu the lines are in
  */
 @Composable
-fun AppMenuLines(close: () -> Unit, onOpenTrash: () -> Unit, onOpenSettings: () -> Unit) {
+fun AppMenuLines(close: () -> Unit, onOpenTrash: () -> Unit, onOpenSettings: () -> Unit, onOpenGuide: () -> Unit) {
     ChoiceRow(
         title = stringResource(R.string.home_menu_trash),
         leading = { Icon(Icons.Filled.Delete, contentDescription = null) },
@@ -111,11 +113,20 @@ fun AppMenuLines(close: () -> Unit, onOpenTrash: () -> Unit, onOpenSettings: () 
             onOpenSettings()
         },
     )
+    ChoiceRow(
+        title = stringResource(R.string.guide_title),
+        detail = stringResource(R.string.guide_detail),
+        leading = { Icon(Icons.Filled.Info, contentDescription = null) },
+        onClick = {
+            close()
+            onOpenGuide()
+        },
+    )
 }
 
 /** The menu button for a tab that has no lines of its own to add: it opens a sheet holding [AppMenuLines]. */
 @Composable
-fun AppMenuButton(onOpenTrash: () -> Unit, onOpenSettings: () -> Unit) {
+fun AppMenuButton(onOpenTrash: () -> Unit, onOpenSettings: () -> Unit, onOpenGuide: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     IconButton(onClick = { open = true }) {
         Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.home_menu))
@@ -123,7 +134,7 @@ fun AppMenuButton(onOpenTrash: () -> Unit, onOpenSettings: () -> Unit) {
     if (open) {
         val close = { open = false }
         AnujBottomSheet(onDismiss = close, title = stringResource(R.string.home_menu)) {
-            AppMenuLines(close, onOpenTrash, onOpenSettings)
+            AppMenuLines(close, onOpenTrash, onOpenSettings, onOpenGuide)
         }
     }
 }

@@ -130,6 +130,27 @@ class PlaceTrackingTest {
     }
 
     @Test
+    fun `trying a place out sends the same notice without the phone going anywhere`() = runTest {
+        givenPlace("Shop", metresNorth = 2_000)
+        world.given("Buy the water can")
+        places.setTaskPlace(TaskId("Buy the water can"), TaskPlace(TaskId("Buy the water can"), PlaceId("Shop"), PlaceMoment.ARRIVE))
+
+        val said = track.tryOut(PlaceId("Shop"), PlaceMoment.ARRIVE)
+
+        assertEquals(listOf("At Shop: Buy the water can"), said)
+        assertEquals(said, notices)
+        assertEquals("where the phone is believed to be is untouched", TrackerState(), settings.tracker)
+    }
+
+    @Test
+    fun `trying a place out with nothing tied to it says nothing`() = runTest {
+        givenLeavingList()
+
+        assertTrue(track.tryOut(PlaceId("Home"), PlaceMoment.ARRIVE).isEmpty())
+        assertTrue(notices.isEmpty())
+    }
+
+    @Test
     fun `passing a place without stopping is not arriving`() = runTest {
         givenPlace("Shop", metresNorth = 2_000)
         world.given("Buy the water can")

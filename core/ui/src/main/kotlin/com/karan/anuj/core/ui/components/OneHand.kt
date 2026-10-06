@@ -62,6 +62,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -131,6 +132,13 @@ private const val DEFAULT_SWIPE_FRACTION = 0.5f
 val LocalOneHand = staticCompositionLocalOf { OneHand() }
 
 /**
+ * How many times the user has asked for the screen in front to come down
+ * to the thumb without dragging it (a tap on the tab that is already
+ * open). The app shell raises it; each screen's pull-down answers a rise.
+ */
+val LocalThumbCalls = compositionLocalOf { 0 }
+
+/**
  * The room left at the end of a list that has the round add button over it,
  * so the last row comes to rest a little above the button instead of under it.
  */
@@ -177,6 +185,12 @@ class ThumbPull internal constructor(
     fun reset() {
         touches++
         offsetPx = 0f
+    }
+
+    /** Brings the screen down to the thumb, or back up if it is already down, without a drag. */
+    suspend fun toggle() {
+        touches++
+        easeTo(if (offsetPx > 0f) 0f else farthestPx, speed = 0f)
     }
 
     /**
@@ -292,6 +306,11 @@ fun rememberThumbPull(): ThumbPull {
 
     val keyboardOpen = WindowInsets.ime.getBottom(density) > 0
     LaunchedEffect(keyboardOpen) { if (keyboardOpen) pull.reset() }
+
+    /** Only a call made while this screen is showing counts; the ones made before it appeared were for other screens. */
+    val calls = LocalThumbCalls.current
+    val callsOnArrival = remember { calls }
+    LaunchedEffect(calls) { if (calls != callsOnArrival) pull.toggle() }
     return pull
 }
 

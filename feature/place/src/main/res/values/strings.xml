@@ -27,6 +27,15 @@
     <string name="places_notice_visits">Or after coming back</string>
     <string name="places_visits">%1$d times</string>
     <string name="places_settle">Start the leaving list fresh after being home for</string>
+    <string name="places_try">Try a place</string>
+    <string name="places_try_detail">See what comes up when you arrive or leave, without going anywhere</string>
+    <string name="places_try_how">Pick a saved place and a moment. Anuj acts as if it has just happened and sends the same notice it would send on the day.</string>
+    <string name="places_try_no_place">Save a place first: tap \"Save where I am now\" on this screen while you are there.</string>
+    <string name="places_try_arrive">I have just arrived</string>
+    <string name="places_try_leave">I have just left</string>
+    <string name="places_try_run">Try it</string>
+    <string name="places_try_sent">This was sent as a notice:</string>
+    <string name="places_try_nothing">Nothing came up. No open task is tied to this place for that moment, or its leaving list has every step ticked. To tie one: open a task, tap Place, and choose this place.</string>
 
     <!-- One place -->
     <string name="place_unnamed">A place without a name</string>

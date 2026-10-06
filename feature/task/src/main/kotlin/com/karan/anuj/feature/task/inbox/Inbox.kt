@@ -46,7 +46,6 @@ import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.ScreenPadding
-import com.karan.anuj.core.ui.components.ThumbBar
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.Day
 import com.karan.anuj.feature.task.common.SwipeActions
@@ -96,49 +95,46 @@ fun InboxScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         val list = thoughts
-        if (list != null && list.isEmpty()) {
-            ThumbBar(title = stringResource(R.string.inbox_title), actions = actions)
-            EmptyInbox(Modifier.weight(1f))
-        } else {
-            OneHandList(
-                title = stringResource(R.string.inbox_title),
-                actions = actions,
-                /** The thought box is under the list, not over it, so no room has to be left for it. */
-                modifier = Modifier.weight(1f),
-            ) {
-                items(list.orEmpty(), key = { it.id.value }) { task ->
-                    SwipeActions(
-                        rightLabel = stringResource(R.string.task_swipe_done),
-                        onSwipeRight = { viewModel.complete(task) },
-                        leftLabel = stringResource(R.string.task_swipe_tomorrow),
-                        onSwipeLeft = { viewModel.moveTo(task, today.plusDays(1), countsAsCarry = false) },
-                    ) {
-                        TaskRow(
-                            task = task,
-                            today = today,
-                            onToggleDone = { viewModel.complete(task) },
-                            onClick = { onOpenTask(task.id) },
-                            /** Giving a thought a day is what sorts it, so "Today" is one tap away on every row. */
-                            trailing = {
-                                /** A thought that is really "ring at a time" becomes a reminder and leaves the inbox. */
-                                if (onRemind != null) {
-                                    AssistChip(
-                                        onClick = {
-                                            onRemind(task.name)
-                                            viewModel.delete(task)
-                                        },
-                                        label = { Text(stringResource(R.string.inbox_remind)) },
-                                        modifier = Modifier.padding(end = 8.dp),
-                                    )
-                                }
+        OneHandList(
+            title = stringResource(R.string.inbox_title),
+            actions = actions,
+            /** The thought box is under the list, not over it, so no room has to be left for it. */
+            modifier = Modifier.weight(1f),
+        ) {
+            /** The empty message is a row of the same list, so the screen comes down to the thumb whether or not it holds anything. */
+            if (list != null && list.isEmpty()) item(key = "empty") { EmptyInbox() }
+            items(list.orEmpty(), key = { it.id.value }) { task ->
+                SwipeActions(
+                    rightLabel = stringResource(R.string.task_swipe_done),
+                    onSwipeRight = { viewModel.complete(task) },
+                    leftLabel = stringResource(R.string.task_swipe_tomorrow),
+                    onSwipeLeft = { viewModel.moveTo(task, today.plusDays(1), countsAsCarry = false) },
+                ) {
+                    TaskRow(
+                        task = task,
+                        today = today,
+                        onToggleDone = { viewModel.complete(task) },
+                        onClick = { onOpenTask(task.id) },
+                        /** Giving a thought a day is what sorts it, so "Today" is one tap away on every row. */
+                        trailing = {
+                            /** A thought that is really "ring at a time" becomes a reminder and leaves the inbox. */
+                            if (onRemind != null) {
                                 AssistChip(
-                                    onClick = { viewModel.moveTo(task, today, countsAsCarry = false) },
-                                    label = { Text(stringResource(R.string.task_today)) },
+                                    onClick = {
+                                        onRemind(task.name)
+                                        viewModel.delete(task)
+                                    },
+                                    label = { Text(stringResource(R.string.inbox_remind)) },
                                     modifier = Modifier.padding(end = 8.dp),
                                 )
-                            },
-                        )
-                    }
+                            }
+                            AssistChip(
+                                onClick = { viewModel.moveTo(task, today, countsAsCarry = false) },
+                                label = { Text(stringResource(R.string.task_today)) },
+                                modifier = Modifier.padding(end = 8.dp),
+                            )
+                        },
+                    )
                 }
             }
         }

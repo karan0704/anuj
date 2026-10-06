@@ -48,7 +48,9 @@ This replaces the request of 2026-10-04 ("a list starts from the bottom", "no ti
 4. **The last row never rises above the bottom edge.** There is no empty space to pull up after it. A screen whose rows all fit does not move up at all; it can still be pulled down.
 5. **The add button floats** in the thumb's corner (as in Google's Clock). A list under it ends with `AddButtonClearance`, so its last row rests a little above the button.
 6. **A scroll mark on every scrolling screen**, thin, on the side of the chosen hand, moving with the finger.
-7. **Any text box can be typed in.** With the keyboard open a pulled-down screen goes back to the top, so the box in use is never pushed under the keyboard.
+7. **A tap on the tab that is already open brings its screen down to the thumb**, and a second one sends it back up, so the screen can be lowered without a drag (`LocalThumbCalls`, raised by `AnujApp`). Tapping a tab twice therefore opens it and lowers it.
+8. **An empty screen is still a list.** Its "nothing here" message is a row of the same frame, so it comes down to the thumb like any other; a screen never swaps its frame for a fixed header when it is empty.
+9. **Any text box can be typed in.** With the keyboard open a pulled-down screen goes back to the top, so the box in use is never pushed under the keyboard.
 
 **Where it lives**
 * `core/ui/components/OneHand.kt`: `OneHandList` (a list), `OneHandColumn` (a fixed set of rows), `ThumbBar` (the bar), `ThumbPull` (the pull-down). Every full screen uses one of the two frames; a screen never builds its own header, scroll or pull-down.
@@ -64,6 +66,7 @@ This replaces the request of 2026-10-04 ("a list starts from the bottom", "no ti
 * **A swipe acts only past a set share of the screen's width** (Settings, Display, "How far to swipe a row": a third, half, most of the way; half unless changed). A flick alone does nothing.
 * **One value out of an ordered few is picked on a strip of dots** (`DotStrip` in `core/ui/components/DotStrip.kt`), at most six to a line. Chips stay for unordered choices and for lists where several can be on. A colour set is picked from dots in its own colour (`ColourDots`). So far the strip is used for text size, how far a screen comes down, swipe distance and how far a flick carries a list; ordered chips in other settings (minutes, counts, sizes) are still chips and move over when their screen is next touched.
 * **Today's regular reminders are rows on the Tasks tab**, under today's tasks, drawn by the reminder feature and handed over by the app (`rememberTodaysReminders`). One that is waiting for an answer can be ticked.
+* **The Guide** (`app/ui/guide/GuideScreen.kt`, the last line of every menu) explains tasks, reminders, the inbox and places in short numbered steps. Each step names what to tap in the words the screens use: when a label or a path changes, the step in `strings.xml` (`guide_*`) changes with it.
 * **A flick carries every list equally far**, by one rule (`rememberGlide`), and the lowered screen coasts by the same rule. How far is a setting (Settings, Display, "How far a flick carries a list").
 
 **Asked for and set aside by the developer on 2026-10-06** (not to be built until he asks again): a round-arrow icon in place of the word "Restore" in the trash; stronger, more distinct colours across the eight sets.
