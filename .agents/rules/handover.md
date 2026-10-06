@@ -42,8 +42,9 @@ This file is the hand-over between sessions and between coding tools. It holds w
 The plan is the lettered table in `features.md`, "Work Agreed On 2026-10-06".
 1. **His feedback on phase A** on the phone.
 2. **The shrunk build left over from phase R**: keep rules for the encrypted database and the speech library, then a run on the phone before it replaces the debug build.
-3. **Phases E and F**, each on its own branch from the one before (`guide-and-place-test` first). Both change the database, so they should wait until he has run the builds up to here on his phone. Phase C (the app's own PIN), the trash icons and the stronger colours are set aside until he asks.
-4. Then the numbered phases that are left: 3, 6, 7, 8, 9, 10.
+3. **Phase G, look and guidance**, one item at a time, from the list in `ui.md` under "Asked For On The Evening Of 2026-10-06". Start with the two he described most: spacing with a background behind each field, and a screen keeping the height of the one before it.
+4. **Phases E and F**, each on its own branch from the one before. Both change the database, so they wait until he has run the builds up to here on his phone. Phase C (the app's own PIN), the trash icons and the stronger colours are set aside until he asks.
+5. Then the numbered phases that are left: 3, 6, 7, 8, 9, 10.
 
 ## Decisions Of 2026-10-06
 * One branch per phase stays the rule. A phase is committed without asking once the checks pass; nothing is pushed until he says so.

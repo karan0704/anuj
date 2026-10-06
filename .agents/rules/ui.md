@@ -71,6 +71,41 @@ This replaces the request of 2026-10-04 ("a list starts from the bottom", "no ti
 
 **Asked for and set aside by the developer on 2026-10-06** (not to be built until he asks again): a round-arrow icon in place of the word "Restore" in the trash; stronger, more distinct colours across the eight sets.
 
+## Asked For On The Evening Of 2026-10-06 (NOT BUILT; phase G in `features.md`)
+
+The developer's feedback after using the builds of that day. Nothing in this section is in the code. His words are quoted so a reading of them can be checked. He wants these done "one by one".
+
+**1. Spacing that shows what belongs together**
+* "there is same gap for the subtext main text and there is a same gap between two fields". A row's main line and its small line must sit closer to each other than the row sits to the next row. He named Voice settings, "Things you can say", as the clearest case, and asked for it to be checked "everywhere".
+* Read as one set of spacing steps in `core:ui`, used by every row and list: a small gap inside a row (label to value), a larger one between rows, a larger one again between groups. Today rows use 8dp for both.
+* The same in a menu sheet: "the list of options have the gap same as between the list and the title". The title needs more room under it than the lines have between them.
+
+**2. A background behind each field**
+* "can we add the background for the fields ... so that it can represent a field. It will be easier to distinguish between two fields." Each row, or each group of rows, sits on its own surface (a card), so where one ends is seen and not guessed.
+
+**3. Icons and lines**
+* "we need to add icons in many places so it can distinguish we need to add the line also". A leading icon on settings rows and list rows, and dividers between rows or groups.
+
+**4. Nested settings**
+* "we need to add the nested settings". Read as: a settings row that has more under it opens those in place or one level down, grouped under it, instead of a long flat screen. To confirm with him which.
+
+**5. Buttons and switches in sheets are too big**
+* "the toggle options and the buttons in [the] sheets are very big comparing to the text or the fields". `PrimaryButton`, `SecondaryButton` and the chips in `AnujBottomSheet` need to come down in size next to the text. The 56dp touch target stays; what is drawn can be smaller than what can be touched.
+
+**6. A screen keeps the height of the one before it**
+* "every screen should be depend on the previous screen. If the first screen is full height then the second screen should open full height; if the first screen is up to the thumb height ... then [the next] should be the same height". His example: lower the Tasks tab, open Inbox, then Reminders, and each opens already lowered.
+* Read as: whether the screen is lowered is one state for the whole app, held next to `LocalThumbCalls` in the app shell, not a state of each screen. Today every `rememberThumbPull` starts at the top. It applies to tabs and to pushed screens (a setting opened from a lowered Settings screen opens lowered).
+
+**7. A guide that shows, not tells**
+* "there is much gap between the two lines of the same sentences" in the Guide: the line spacing inside one step is too wide.
+* "there should be a steps wise like touch this icon ... there will be the arrow or something like curly arrow which will show the press this icon ... useful and playful". Read as a tour over the real screens: each step dims the screen, points an arrow at the real button, and says one short line. The text Guide can stay as the reference.
+
+**8. A small companion**
+* "We need to add some small cartoon here, which is interactive ... Like, hey, how are you? At the task, it is night." A small character that greets by the time of day and comments on the tasks. Already listed as "Growing companion" in phase 9; he wants a first, small version sooner. Every line it says must go through the same limits as a notification if it ever interrupts; on screen it only speaks when looked at.
+
+**9. Learning to change things himself**
+* "I don't know anything about the Kotlin. Who will teach me and tell me how to look for this setting and how can we change step by step." Read as a short how-to in the vault, written for someone who has not programmed: where a label is (`strings.xml`), where a colour is (`AnujTheme.kt`), where a default is (`AppSettings.kt`, `ReminderSettings.kt`, `gradle.properties`), how to build and install. Not written yet.
+
 ## Layout That Stays Aligned (the Instagram / Discord feel)
 * **Every full screen sits in `AnujScaffold`** (`core/ui/components/AnujScaffold.kt`). It draws edge to edge, keeps content clear of the status and navigation bars, and lifts content above the keyboard. Do not use a bare `Scaffold` or hand-rolled inset padding in a feature.
 * **Keyboard never covers the focused field or its action button.** The bottom tab bar stays under the keyboard; it does not ride up with it. This is the Compose equivalent of React Native's `KeyboardAvoidingView`.

@@ -226,7 +226,7 @@ Phases 0–2 are the minimum that makes the app worth using daily. Phases 3–6 
 
 ## Work Agreed On 2026-10-06, Done Before Phase 3
 
-Asked for by the developer after using the `ui-refresh` build on his phone. Each is its own branch and ends in an installable build. Order: A, R, B, D, E, F, then the numbered phases that are left (3, 6, 7, 8, 9, 10). C is set aside.
+Asked for by the developer after using the `ui-refresh` build on his phone. Each is its own branch and ends in an installable build. Order: A, R, B, D, then G (asked for last, wanted first because it is about what is already on screen), E, F, then the numbered phases that are left (3, 6, 7, 8, 9, 10). C is set aside.
 
 | Phase | Name | What gets built | Database change | Status |
 |---|---|---|---|---|
@@ -237,6 +237,7 @@ Asked for by the developer after using the `ui-refresh` build on his phone. Each
 | D | Reminders | A reminder can sit under a named parent ("Migraine medication" holding its tablets, each with its own name, times, repeat and style); "Important" (through quiet hours and the daily limit, repeats until answered); skip one day and come back by itself; an optional repeat gap per time of day; today's reminders shown in the Today section with a tick; "Remind me" on an inbox item | Yes | Built on `reminder-groups`, database version 7 |
 | E | Places | A leaving list for any saved place, not only home; an item (keys, wallet) can belong to several places; a check at the usual leaving time with a box per item and "select all"; walking away with boxes open or after a snooze rings as an alarm. Covers "Where did I put it" and leave-by from area E | Yes | Not started |
 | F | Notes | Notes that stand on their own and can carry a task or a reminder; a note inside a task edited in place; a microphone that writes what is said; a strip of editing keys under the note (cursor by letter and by word, to the start and end, select, copy, paste, delete a letter, delete a word) | Yes | Not started |
+| G | Look and guidance | Spacing that groups a row's lines, a background behind each field, icons and dividers, nested settings, smaller buttons in sheets, a screen keeping the height of the one before it, a guide that points at the real buttons, a first small companion, a how-to for the developer. The developer's words and how they are read are in `ui.md`, "Asked For On The Evening Of 2026-10-06" | No | Not started; to be done one item at a time |
 
 **What a phone can and cannot do, found on 2026-10-06**
 - **A force-stopped app cannot wake itself.** The developer's phone (Redmi Note 9 Pro Max, Android 12, MIUI 14) force-stopped the app on 2026-10-04 at 22:09, reason "LockScreenClean", and no reminder arrived until he opened it on 2026-10-06. Android deletes a stopped app's alarm and blocks its receivers, the restart one included, until the user opens it. The code was right; only the phone's settings prevent it, and the app can only say afterwards what was missed. Read it with `adb shell dumpsys activity exit-info com.karan.anuj`.
