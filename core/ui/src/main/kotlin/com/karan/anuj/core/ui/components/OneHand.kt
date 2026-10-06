@@ -1,12 +1,18 @@
 package com.karan.anuj.core.ui.components
 
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.calculateTargetValue
+import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,6 +84,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.karan.anuj.core.ui.R
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Which thumb the app is laid out for. */
@@ -98,14 +105,17 @@ enum class Hand(val corner: Alignment) {
  * @property hand which thumb controls are placed for
  * @property lowerLists whether a screen can be pulled down toward the thumb
  * @property reachFraction how far down the screen the title comes when pulled, as a share of the screen's height
+ * @property glideFriction how soon a flicked list slows down; smaller runs on for longer. One is the plain rate
  */
 data class OneHand(
     val hand: Hand = Hand.RIGHT,
     val lowerLists: Boolean = true,
     val reachFraction: Float = DEFAULT_REACH_FRACTION,
+    val glideFriction: Float = DEFAULT_GLIDE_FRICTION,
 )
 
 private const val DEFAULT_REACH_FRACTION = 0.33f
+private const val DEFAULT_GLIDE_FRICTION = 0.6f
 
 /** Supplied once by the app shell, from the user's settings. */
 val LocalOneHand = staticCompositionLocalOf { OneHand() }
@@ -134,12 +144,17 @@ private val BarEdge = 4.dp
  * edge.
  *
  * The screen rests in one of two places only, at the top or at the thumb.
- * When the finger lifts part of the way it glides on to whichever the
- * movement was heading for, so a short flick is enough and the screen never
- * stops dead where the finger left it.
+ * When the finger lifts it carries on at the speed it was moving and slows
+ * down the way a list does ([coasting] is the rule [rememberGlideFling]
+ * gives every list), so the lowered screen and the list inside it feel like
+ * one thing. A flick too
+ * weak to reach either place is eased on to the nearer one.
  */
 @Stable
-class ThumbPull internal constructor(private val farthestPx: Float) {
+class ThumbPull internal constructor(
+    private val farthestPx: Float,
+    private val coasting: DecayAnimationSpec<Float>,
+) {
     var offsetPx by mutableFloatStateOf(0f)
         private set
 
@@ -151,15 +166,22 @@ class ThumbPull internal constructor(private val farthestPx: Float) {
         offsetPx = 0f
     }
 
-    /** Carries the screen on to [target] with the speed the finger left it at. */
-    private suspend fun glideTo(target: Float, speed: Float) {
+    /**
+     * Lets the screen run on from [speed] as a list would, and stops it at
+     * the top or at the thumb, whichever it reaches.
+     */
+    private suspend fun coast(speed: Float) {
         val mine = touches
-        animate(
-            initialValue = offsetPx,
-            targetValue = target,
-            initialVelocity = speed,
-            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        ) { value, _ ->
+        AnimationState(initialValue = offsetPx, initialVelocity = speed).animateDecay(coasting) {
+            if (touches == mine) offsetPx = value.coerceIn(0f, farthestPx)
+            if (touches != mine || value <= 0f || value >= farthestPx) cancelAnimation()
+        }
+    }
+
+    /** Eases the screen on to [target], starting from the speed the finger left it at. */
+    private suspend fun easeTo(target: Float, speed: Float) {
+        val mine = touches
+        animate(initialValue = offsetPx, targetValue = target, initialVelocity = speed, animationSpec = spring()) { value, _ ->
             if (touches == mine) offsetPx = value.coerceIn(0f, farthestPx)
         }
     }
@@ -182,27 +204,63 @@ class ThumbPull internal constructor(private val farthestPx: Float) {
         }
 
         /**
-         * The finger has lifted with the screen lowered. A flick decides
-         * where it goes; a slow release goes to the nearer place. The
-         * speed is used up here, so the list under it does not also run on.
+         * The finger has lifted with the screen lowered. Where a list
+         * moving at that speed would come to rest decides what happens: far
+         * enough to reach the top or the thumb, and the screen coasts there
+         * exactly as a list would; short of both, and it is eased to the
+         * nearer one. The speed is used up here, so the list under it does
+         * not also run on.
          */
         override suspend fun onPreFling(available: Velocity): Velocity {
             if (offsetPx == 0f) return Velocity.Zero
-            val towardThumb = when {
-                available.y > FLICK_SPEED -> true
-                available.y < -FLICK_SPEED -> false
-                else -> offsetPx > farthestPx / 2
+            val landing = coasting.calculateTargetValue(offsetPx, available.y)
+            if (landing >= farthestPx && offsetPx == farthestPx) return Velocity.Zero
+            if (landing <= 0f || landing >= farthestPx) {
+                coast(available.y)
+            } else {
+                easeTo(if (landing > farthestPx / 2) farthestPx else 0f, available.y)
             }
-            if (towardThumb && offsetPx == farthestPx) return Velocity.Zero
-            glideTo(if (towardThumb) farthestPx else 0f, available.y)
             return available
         }
     }
+}
 
-    private companion object {
-        /** Pixels a second. A release slower than this is not a flick, and the nearer resting place wins. */
-        const val FLICK_SPEED = 400f
+/**
+ * How a flicked thing slows down, the same for a list and for a lowered
+ * screen. It is the one place that decides how far a flick carries.
+ */
+@Composable
+fun rememberGlide(): DecayAnimationSpec<Float> {
+    val friction = LocalOneHand.current.glideFriction
+    return remember(friction) { exponentialDecay(frictionMultiplier = friction) }
+}
+
+/** What a list does when the finger lifts: runs on by [glide] until it stops or meets its end. */
+private class GlideFling(private val glide: DecayAnimationSpec<Float>) : FlingBehavior {
+    override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+        if (abs(initialVelocity) < SLOWEST_FLING) return initialVelocity
+        var travelled = 0f
+        var speedLeft = initialVelocity
+        AnimationState(initialValue = 0f, initialVelocity = initialVelocity).animateDecay(glide) {
+            val step = value - travelled
+            val moved = scrollBy(step)
+            travelled = value
+            speedLeft = velocity
+            /** The list has met its end; the speed left over is handed back for whoever is above to use. */
+            if (abs(step - moved) > HALF_A_PIXEL) cancelAnimation()
+        }
+        return speedLeft
     }
+}
+
+private const val SLOWEST_FLING = 1f
+private const val HALF_A_PIXEL = 0.5f
+
+/** The fling every scrolling list and column in the app uses, so they all carry a flick equally far. */
+@Composable
+fun rememberGlideFling(): FlingBehavior {
+    val glide = rememberGlide()
+    return remember(glide) { GlideFling(glide) }
 }
 
 /**
@@ -216,7 +274,8 @@ fun rememberThumbPull(): ThumbPull {
     val density = LocalDensity.current
     val reach = LocalConfiguration.current.screenHeightDp.dp * oneHand.reachFraction
     val farthestPx = if (oneHand.lowerLists) with(density) { reach.toPx() } else 0f
-    val pull = remember(farthestPx) { ThumbPull(farthestPx) }
+    val coasting = rememberGlide()
+    val pull = remember(farthestPx, coasting) { ThumbPull(farthestPx, coasting) }
 
     val keyboardOpen = WindowInsets.ime.getBottom(density) > 0
     LaunchedEffect(keyboardOpen) { if (keyboardOpen) pull.reset() }
@@ -380,6 +439,7 @@ fun OneHandList(
                 .offset { IntOffset(0, pull.offsetPx.roundToInt()) }
                 .drawThumbScrollbar(listState, markColor, atStart = leftHand),
             contentPadding = PaddingValues(bottom = bottomSpace),
+            flingBehavior = rememberGlideFling(),
         ) {
             if (top != null) item(key = "one-hand-top") { top() }
             stickyHeader(key = "one-hand-bar") { ThumbBar(title = title, onBack = onBack, actions = actions) }
@@ -423,7 +483,7 @@ fun OneHandColumn(
                     .fillMaxWidth()
                     .weight(1f)
                     .drawThumbScrollbar(scroll, markColor, atStart = leftHand)
-                    .verticalScroll(scroll),
+                    .verticalScroll(scroll, flingBehavior = rememberGlideFling()),
                 content = content,
             )
         }
