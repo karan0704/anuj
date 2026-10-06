@@ -26,6 +26,7 @@ private enum class GuidePart(@StringRes val title: Int, @ArrayRes val steps: Int
     REMINDERS(R.string.guide_reminders, R.array.guide_reminders_steps),
     INBOX(R.string.guide_inbox, R.array.guide_inbox_steps),
     PLACES(R.string.guide_places, R.array.guide_places_steps),
+    SCREEN_TEXT(R.string.guide_screen_text, R.array.guide_screen_text_steps),
 }
 
 private val StepNumberWidth = 28.dp

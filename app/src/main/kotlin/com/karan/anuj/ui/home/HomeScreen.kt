@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
@@ -62,6 +63,15 @@ class HomeLinks(
     val trash: () -> Unit,
     val settings: () -> Unit,
     val guide: () -> Unit,
+    val screenText: () -> Unit,
+)
+
+/** Where the lines at the end of every tab's menu lead. Passed as one thing, so a new line is not a new parameter everywhere. */
+class MenuLinks(
+    val trash: () -> Unit,
+    val settings: () -> Unit,
+    val guide: () -> Unit,
+    val screenText: () -> Unit,
 )
 
 /**
@@ -84,25 +94,26 @@ fun HomeScreen(
         header = { Clock() },
         todayRows = { reminders.rows(this) },
         todayRowsEmpty = reminders.isEmpty,
-        menuLines = { close -> AppMenuLines(close, onOpenTrash = links.trash, onOpenSettings = links.settings, onOpenGuide = links.guide) },
+        menuLines = { close -> AppMenuLines(close, MenuLinks(links.trash, links.settings, links.guide, links.screenText)) },
         onAddReminder = links.reminders,
     )
 }
 
 /**
  * The lines every tab's menu ends with. They are the app's own, because only
- * the app knows the way to the trash, to Settings and to the guide.
+ * the app knows the way to the trash, to Settings, to kept screen text and
+ * to the guide.
  *
  * @param close closes the menu the lines are in
  */
 @Composable
-fun AppMenuLines(close: () -> Unit, onOpenTrash: () -> Unit, onOpenSettings: () -> Unit, onOpenGuide: () -> Unit) {
+fun AppMenuLines(close: () -> Unit, links: MenuLinks) {
     ChoiceRow(
         title = stringResource(R.string.home_menu_trash),
         leading = { Icon(Icons.Filled.Delete, contentDescription = null) },
         onClick = {
             close()
-            onOpenTrash()
+            links.trash()
         },
     )
     ChoiceRow(
@@ -110,7 +121,16 @@ fun AppMenuLines(close: () -> Unit, onOpenTrash: () -> Unit, onOpenSettings: () 
         leading = { Icon(Icons.Filled.Settings, contentDescription = null) },
         onClick = {
             close()
-            onOpenSettings()
+            links.settings()
+        },
+    )
+    ChoiceRow(
+        title = stringResource(R.string.menu_screen_text),
+        detail = stringResource(R.string.menu_screen_text_detail),
+        leading = { Icon(Icons.Filled.Create, contentDescription = null) },
+        onClick = {
+            close()
+            links.screenText()
         },
     )
     ChoiceRow(
@@ -119,14 +139,14 @@ fun AppMenuLines(close: () -> Unit, onOpenTrash: () -> Unit, onOpenSettings: () 
         leading = { Icon(Icons.Filled.Info, contentDescription = null) },
         onClick = {
             close()
-            onOpenGuide()
+            links.guide()
         },
     )
 }
 
 /** The menu button for a tab that has no lines of its own to add: it opens a sheet holding [AppMenuLines]. */
 @Composable
-fun AppMenuButton(onOpenTrash: () -> Unit, onOpenSettings: () -> Unit, onOpenGuide: () -> Unit) {
+fun AppMenuButton(links: MenuLinks) {
     var open by rememberSaveable { mutableStateOf(false) }
     IconButton(onClick = { open = true }) {
         Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.home_menu))
@@ -134,7 +154,7 @@ fun AppMenuButton(onOpenTrash: () -> Unit, onOpenSettings: () -> Unit, onOpenGui
     if (open) {
         val close = { open = false }
         AnujBottomSheet(onDismiss = close, title = stringResource(R.string.home_menu)) {
-            AppMenuLines(close, onOpenTrash, onOpenSettings, onOpenGuide)
+            AppMenuLines(close, links)
         }
     }
 }

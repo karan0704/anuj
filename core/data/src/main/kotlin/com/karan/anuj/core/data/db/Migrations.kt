@@ -68,7 +68,31 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(FROM_1_TO_2, FROM_2_TO_3, FROM_3_TO_4, FROM_4_TO_5, FROM_5_TO_6, FROM_6_TO_7)
+    /**
+     * Version 8 adds the text kept from other apps' screens and the buttons
+     * offered under selected text. Nothing existing is altered. The buttons
+     * table starts empty; the app writes the starting rows the first time
+     * it reads them, the same way on an upgraded and on a new install.
+     */
+    val FROM_7_TO_8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            VERSION_8_STATEMENTS.forEach(db::execSQL)
+        }
+    }
+
+    val ALL: Array<Migration> =
+        arrayOf(FROM_1_TO_2, FROM_2_TO_3, FROM_3_TO_4, FROM_4_TO_5, FROM_5_TO_6, FROM_6_TO_7, FROM_7_TO_8)
+
+    /** Copied from the exported schema `8.json`. */
+    private val VERSION_8_STATEMENTS = listOf(
+        "CREATE TABLE IF NOT EXISTS `screen_clip` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `text` TEXT NOT NULL, " +
+            "`sourceApp` TEXT NOT NULL, `sourcePackage` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
+            "`updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`id`))",
+        "CREATE INDEX IF NOT EXISTS `index_screen_clip_createdAt` ON `screen_clip` (`createdAt`)",
+        "CREATE TABLE IF NOT EXISTS `clip_action` (`kind` TEXT NOT NULL, `enabled` INTEGER NOT NULL, " +
+            "`position` INTEGER NOT NULL, `address` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
+            "`updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`kind`))",
+    )
 
     private val VERSION_7_STATEMENTS = listOf(
         "ALTER TABLE `reminder` ADD COLUMN `groupName` TEXT NOT NULL DEFAULT ''",

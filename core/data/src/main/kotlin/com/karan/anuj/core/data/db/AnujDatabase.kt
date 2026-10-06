@@ -24,6 +24,8 @@ import androidx.room.RoomDatabase
         PlaceEntity::class,
         PlaceVisitEntity::class,
         TaskPlaceEntity::class,
+        ScreenClipEntity::class,
+        ClipActionEntity::class,
     ],
     version = AnujDatabase.VERSION,
     exportSchema = true,
@@ -37,9 +39,10 @@ abstract class AnujDatabase : RoomDatabase() {
     abstract fun snapshotDao(): SnapshotDao
     abstract fun reminderDao(): ReminderDao
     abstract fun placeDao(): PlaceDao
+    abstract fun screenTextDao(): ScreenTextDao
 
     companion object {
         const val FILE_NAME = "anuj.db"
-        const val VERSION = 7
+        const val VERSION = 8
     }
 }

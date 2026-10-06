@@ -16,6 +16,17 @@
     <string name="test_copy_ended_body">It was made to be tried for a limited time, and that time is over. What you entered is still on this phone. Ask the person who gave it to you for a new copy.</string>
     <string name="guide_title">Guide</string>
     <string name="guide_detail">How to use Anuj, in short steps</string>
+    <string name="menu_screen_text">Screen text</string>
+    <string name="menu_screen_text_detail">Take text off the screen of any app</string>
+    <string name="guide_screen_text">Screen text</string>
+    <string-array name="guide_screen_text_steps">
+        <item>Once only: open Menu, then Screen text, tap Open with the power button, and choose Anuj as the digital assistant app.</item>
+        <item>In any app, hold the power button. A frame appears over the screen.</item>
+        <item>Drag a corner of the frame until it fits the text you want. Drag the middle to move it.</item>
+        <item>Tap a marked line to leave it out.</item>
+        <item>Tap Copy, Search, Save, To Inbox or Share.</item>
+        <item>Saved text is under Menu, then Screen text, with the name of the app it came from.</item>
+    </string-array>
     <string name="guide_which">Is it a task or a reminder?</string>
     <string name="guide_which_body">A task is a job you finish: tick it and it is gone. A reminder is a bell that rings at set times and comes back, like water or a tablet. If it happens more than once a day, make it a reminder.</string>
     <string name="guide_tasks">Tasks</string>

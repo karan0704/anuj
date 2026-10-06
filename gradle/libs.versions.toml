@@ -44,6 +44,8 @@ konsist = "0.17.3"
 # Offline speech. The model is fetched at build time by feature/voice.
 vosk = "0.3.75"
 voskModel = "0.15"
+# Reads text off a picture on the phone itself. The model is inside the library, so nothing is fetched when the app runs.
+mlkitText = "16.0.1"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -88,6 +90,7 @@ hilt-android-testing = { module = "com.google.dagger:hilt-android-testing", vers
 detekt-formatting = { module = "io.gitlab.arturbosch.detekt:detekt-formatting", version.ref = "detekt" }
 konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
 vosk-android = { module = "com.alphacephei:vosk-android", version.ref = "vosk" }
+mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitText" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

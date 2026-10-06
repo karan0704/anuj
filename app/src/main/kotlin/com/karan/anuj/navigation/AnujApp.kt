@@ -47,6 +47,7 @@ import com.karan.anuj.feature.reminder.settings.NotificationSettingsScreen
 import com.karan.anuj.feature.reminder.standing.MakeReminderViewModel
 import com.karan.anuj.feature.reminder.standing.StandingRemindersScreen
 import com.karan.anuj.feature.reminder.task.TaskReminderField
+import com.karan.anuj.feature.screentext.kept.ScreenTextScreen
 import com.karan.anuj.feature.task.detail.TaskDetailScreen
 import com.karan.anuj.feature.task.detail.TaskDetailViewModel
 import com.karan.anuj.feature.task.inbox.InboxScreen
@@ -59,6 +60,7 @@ import com.karan.anuj.ui.history.HistoryScreen
 import com.karan.anuj.ui.home.AppMenuButton
 import com.karan.anuj.ui.home.HomeLinks
 import com.karan.anuj.ui.home.HomeScreen
+import com.karan.anuj.ui.home.MenuLinks
 import com.karan.anuj.ui.settings.SettingsScreen
 import com.karan.anuj.ui.settings.SettingsSection
 import com.karan.anuj.ui.settings.SettingsSectionScreen
@@ -88,6 +90,7 @@ private object Routes {
 
     const val SETTINGS = "settings"
     const val GUIDE = "guide"
+    const val SCREEN_TEXT = "screen-text"
     const val HISTORY = "settings/history"
     const val NOTIFICATIONS = "settings/notifications"
     const val REGULAR_REMINDERS = "settings/regular-reminders"
@@ -125,6 +128,8 @@ fun AnujApp(
     val openTrash = { navController.navigate(Routes.TRASH) }
     val openSettings = { navController.navigate(Routes.SETTINGS) }
     val openGuide = { navController.navigate(Routes.GUIDE) }
+    val openScreenText = { navController.navigate(Routes.SCREEN_TEXT) }
+    val menuLinks = MenuLinks(trash = openTrash, settings = openSettings, guide = openGuide, screenText = openScreenText)
 
     LifecycleStartEffect(Unit) {
         onForeground()
@@ -188,6 +193,7 @@ fun AnujApp(
                         trash = openTrash,
                         settings = openSettings,
                         guide = openGuide,
+                        screenText = openScreenText,
                     ),
                 )
             }
@@ -200,18 +206,21 @@ fun AnujApp(
                         reminderMaker.make(title)
                         navController.switchTab(TopLevelDestination.REMINDERS.route)
                     },
-                    actions = { AppMenuButton(onOpenTrash = openTrash, onOpenSettings = openSettings, onOpenGuide = openGuide) },
+                    actions = { AppMenuButton(menuLinks) },
                 )
             }
             composable(TopLevelDestination.REMINDERS.route) {
                 StandingRemindersScreen(
                     snackbar = snackbar,
-                    actions = { AppMenuButton(onOpenTrash = openTrash, onOpenSettings = openSettings, onOpenGuide = openGuide) },
+                    actions = { AppMenuButton(menuLinks) },
                 )
             }
 
             composable(Routes.GUIDE) {
                 GuideScreen(onBack = navController::popBackStack)
+            }
+            composable(Routes.SCREEN_TEXT) {
+                ScreenTextScreen(onBack = navController::popBackStack)
             }
             composable(Routes.SETTINGS) {
                 SettingsScreen(onBack = navController::popBackStack, onOpen = { navController.navigate(it.route) })

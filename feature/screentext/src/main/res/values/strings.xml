@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Over another app's screen -->
+    <string name="take_reading">Reading the screen…</string>
+    <string name="take_nothing_shared">The phone did not share this screen. Some apps, such as banking apps, do not allow it.</string>
+    <string name="take_hint">Drag a corner to fit the text. Tap a line to leave it out.</string>
+    <string name="take_no_text">No text inside the frame</string>
+    <plurals name="take_lines">
+        <item quantity="one">%d piece of text</item>
+        <item quantity="other">%d pieces of text</item>
+    </plurals>
+    <string name="take_close">Close</string>
+    <string name="take_all_screen">Whole screen</string>
+
+    <!-- The buttons under the text, and what each says when it is done -->
+    <string name="action_copy">Copy</string>
+    <string name="action_copy_done">Copied</string>
+    <string name="action_search">Search</string>
+    <string name="action_search_failed">No app on this phone can open a web search</string>
+    <string name="action_save">Save</string>
+    <string name="action_save_done">Saved in Anuj, under Screen text</string>
+    <string name="action_inbox">To Inbox</string>
+    <string name="action_inbox_done">Added to the Inbox</string>
+    <string name="action_inbox_from">From %s</string>
+    <string name="action_share">Share</string>
+
+    <!-- The screen inside the app -->
+    <string name="kept_title">Screen text</string>
+    <string name="kept_setup">Open with the power button</string>
+    <string name="kept_setup_on">On. Hold the power button over any app.</string>
+    <string name="kept_setup_off">Off. Tap, then choose Anuj as the digital assistant app.</string>
+    <string name="kept_buttons">Buttons under the text</string>
+    <string name="kept_list">Saved</string>
+    <string name="kept_empty">Nothing saved yet. Text you save from a screen is listed here, with the app it came from.</string>
+    <string name="kept_from_unknown">Unknown app</string>
+    <string name="kept_name">Title</string>
+    <string name="kept_delete">Delete</string>
+</resources>

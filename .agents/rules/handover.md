@@ -38,6 +38,13 @@ This file is the hand-over between sessions and between coding tools. It holds w
 * **Not yet checked by the developer on the phone**: all of phases A, R, B and D. The stop notice can only be seen after the phone really stops the app (Settings, Apps, Anuj, Force stop, wait past a reminder's time, open the app).
 * **The phone**: Redmi Note 9 Pro Max, Android 12, MIUI 14, arm64. Its lock-screen cleaner force-stopped the app for two days (see `features.md`); the developer has since switched that cleaner off.
 
+## Screen Text (2026-10-07, branch `screen-text` from `guide-and-place-test`)
+* Asked for and built in one sitting, ahead of phase G. Database is at version 8.
+* **Unproven on the phone.** The assistant session (`TakeTextSession`) draws a Compose screen in a window that belongs to no activity, and takes the screen's text and picture from the phone; none of that runs under Robolectric. First things to check with him: Anuj appears under the phone's "Digital assistant app"; holding the power button on MIUI opens it (if not, the corner swipe or home-button gesture); the picture lines up with the real screen; corners drag; buttons work.
+* Being the assistant also makes the app the phone's speech service; `PassedOnSpeechService` hands those requests to the phone's own one. Check a microphone button in another app still works.
+* The text reader is ML Kit's Latin model, packed in the app (about 13 MB). It does not read Devanagari; `text-recognition-devanagari` is the library to add if he wants Hindi or Marathi from pictures. Its usage reporting is cut off by removing the INTERNET permission in the app manifest.
+* Not built: a voice command for it, editing the search address in the app (it is a column of `clip_action`), reordering the buttons, a step in `AppJourneyTest`.
+
 ## What Is Next, In Order
 The plan is the lettered table in `features.md`, "Work Agreed On 2026-10-06".
 1. **His feedback on phase A** on the phone.

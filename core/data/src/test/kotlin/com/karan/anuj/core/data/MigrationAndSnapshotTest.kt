@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.karan.anuj.core.data.db.AnujDatabase
 import com.karan.anuj.core.data.db.AttachmentEntity
 import com.karan.anuj.core.data.db.ChangeHistoryEntity
+import com.karan.anuj.core.data.db.ClipActionEntity
 import com.karan.anuj.core.data.db.DatabaseSnapshot
 import com.karan.anuj.core.data.db.Migrations
 import com.karan.anuj.core.data.db.NoteEntity
@@ -16,6 +17,7 @@ import com.karan.anuj.core.data.db.PlaceEntity
 import com.karan.anuj.core.data.db.PlaceVisitEntity
 import com.karan.anuj.core.data.db.ReminderEntity
 import com.karan.anuj.core.data.db.ReminderEventEntity
+import com.karan.anuj.core.data.db.ScreenClipEntity
 import com.karan.anuj.core.data.db.SnapshotFormat
 import com.karan.anuj.core.data.db.StampColumns
 import com.karan.anuj.core.data.db.TagEntity
@@ -209,6 +211,29 @@ class MigrationAndSnapshotTest {
     }
 
     @Test
+    fun `a version 7 database upgrades with its tasks kept and kept screen text working`() = runTest {
+        createDatabaseAtVersion(7, "upgrade7.db") {
+            it.execSQL(
+                "INSERT INTO task (id, name, description, daysOff, priority, carryCount, createdAt, updatedAt) " +
+                    "VALUES ('t', 'Buy milk', '', 0, 'NONE', 0, 1, 1)",
+            )
+        }
+
+        val upgraded = openCurrent("upgrade7.db")
+        val screenText = upgraded.screenTextDao()
+
+        assertTrue("the buttons table starts empty; the app fills it on first read", screenText.actions().isEmpty())
+        screenText.upsertClip(ScreenClipEntity("c", "Flat 12", "Flat 12\nGreen Park", "Maps", "com.maps", stamps))
+        screenText.upsertClip(ScreenClipEntity("gone", "Old", "Old", stamps = StampColumns(1, 2, 3)))
+        screenText.upsertActions(listOf(ClipActionEntity("COPY", position = 0, stamps = stamps)))
+
+        assertEquals("Maps", screenText.clip("c")!!.sourceApp)
+        assertEquals(listOf("COPY"), screenText.actions().map { it.kind })
+        assertEquals(listOf("Buy milk"), upgraded.snapshotDao().tasks().map { it.name })
+        assertEquals(AnujDatabase.VERSION, upgraded.openHelper.readableDatabase.version)
+    }
+
+    @Test
     fun `a version 2 database upgrades with its tasks kept and reminders working`() = runTest {
         createDatabaseAtVersion(2, "upgrade2.db") {
             it.execSQL(
@@ -291,6 +316,8 @@ class MigrationAndSnapshotTest {
         places = listOf(PlaceEntity("home", "Home", 21.1458, 79.0882, 100, "SAVED", isHome = true, stamps = stamps)),
         placeVisits = listOf(PlaceVisitEntity("v", "home", arrivedAt = 3, leftAt = 9)),
         taskPlaces = listOf(TaskPlaceEntity("parent", "home", "LEAVE")),
+        screenClips = listOf(ScreenClipEntity("c", "Flat 12", "Flat 12\nGreen Park", "Maps", "com.maps", stamps)),
+        clipActions = listOf(ClipActionEntity("SEARCH", enabled = false, position = 1, address = "https://example.org/?q=%s", stamps = stamps)),
         reminderEvents = listOf(ReminderEventEntity("e", "r", "parent", "Trip", "SNOOZED", 8, minutes = 10, reason = "Busy")),
     )
 

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        Lets the app ask the phone for the name of the app on screen ("from
+        WhatsApp"), and find the phone's own speech service to pass speech
+        requests on to. Neither needs a permission.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
+    <application>
+
+        <!--
+            What makes the app selectable as the phone's assistant. Only the
+            system may bind to it. It does nothing until the user picks Anuj
+            under the phone's "Digital assistant app" setting.
+        -->
+        <service
+            android:name="com.karan.anuj.feature.screentext.platform.AnujAssistService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/assist_service" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name="com.karan.anuj.feature.screentext.platform.AnujAssistSessionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+
+        <!-- The phone requires an assistant to name a speech service. This one hands every request to the phone's own. -->
+        <service
+            android:name="com.karan.anuj.feature.screentext.platform.PassedOnSpeechService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+            </intent-filter>
+        </service>
+    </application>
+
+</manifest>

@@ -35,6 +35,8 @@ data class DatabaseSnapshot(
     val places: List<PlaceEntity> = emptyList(),
     val placeVisits: List<PlaceVisitEntity> = emptyList(),
     val taskPlaces: List<TaskPlaceEntity> = emptyList(),
+    val screenClips: List<ScreenClipEntity> = emptyList(),
+    val clipActions: List<ClipActionEntity> = emptyList(),
 )
 
 /**
@@ -75,6 +77,8 @@ abstract class SnapshotDao {
     @Query("SELECT * FROM place") abstract suspend fun places(): List<PlaceEntity>
     @Query("SELECT * FROM place_visit") abstract suspend fun placeVisits(): List<PlaceVisitEntity>
     @Query("SELECT * FROM task_place") abstract suspend fun taskPlaces(): List<TaskPlaceEntity>
+    @Query("SELECT * FROM screen_clip") abstract suspend fun screenClips(): List<ScreenClipEntity>
+    @Query("SELECT * FROM clip_action") abstract suspend fun clipActions(): List<ClipActionEntity>
 
     @Insert abstract suspend fun insertTasks(rows: List<TaskEntity>)
     @Insert abstract suspend fun insertNotes(rows: List<NoteEntity>)
@@ -88,6 +92,8 @@ abstract class SnapshotDao {
     @Insert abstract suspend fun insertPlaces(rows: List<PlaceEntity>)
     @Insert abstract suspend fun insertPlaceVisits(rows: List<PlaceVisitEntity>)
     @Insert abstract suspend fun insertTaskPlaces(rows: List<TaskPlaceEntity>)
+    @Insert abstract suspend fun insertScreenClips(rows: List<ScreenClipEntity>)
+    @Insert abstract suspend fun insertClipActions(rows: List<ClipActionEntity>)
 
     @Query("DELETE FROM task") abstract suspend fun clearTasks()
     @Query("DELETE FROM tag") abstract suspend fun clearTags()
@@ -95,6 +101,8 @@ abstract class SnapshotDao {
     @Query("DELETE FROM reminder") abstract suspend fun clearReminders()
     @Query("DELETE FROM reminder_event") abstract suspend fun clearReminderEvents()
     @Query("DELETE FROM place") abstract suspend fun clearPlaces()
+    @Query("DELETE FROM screen_clip") abstract suspend fun clearScreenClips()
+    @Query("DELETE FROM clip_action") abstract suspend fun clearClipActions()
 
     /** All tables are read inside one transaction so the copy is of a single moment. */
     @Transaction
@@ -112,6 +120,8 @@ abstract class SnapshotDao {
         places = places(),
         placeVisits = placeVisits(),
         taskPlaces = taskPlaces(),
+        screenClips = screenClips(),
+        clipActions = clipActions(),
     )
 
     /**
@@ -122,7 +132,8 @@ abstract class SnapshotDao {
      * notes, photos, rounds, tag links, a task's reminders) through the
      * foreign keys. Reminders that stand on their own and the reminder log
      * hang off nothing, so they are cleared by name; so are places, which
-     * take their visits and their ties to tasks with them.
+     * take their visits and their ties to tasks with them, and the text
+     * kept from other screens with its buttons.
      */
     @Transaction
     open suspend fun replaceWith(snapshot: DatabaseSnapshot) {
@@ -132,6 +143,8 @@ abstract class SnapshotDao {
         clearReminders()
         clearReminderEvents()
         clearPlaces()
+        clearScreenClips()
+        clearClipActions()
 
         insertTags(snapshot.tags)
         insertTasks(snapshot.tasks)
@@ -145,5 +158,7 @@ abstract class SnapshotDao {
         insertPlaces(snapshot.places)
         insertPlaceVisits(snapshot.placeVisits)
         insertTaskPlaces(snapshot.taskPlaces)
+        insertScreenClips(snapshot.screenClips)
+        insertClipActions(snapshot.clipActions)
     }
 }

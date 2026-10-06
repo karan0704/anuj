@@ -6,6 +6,7 @@ import com.karan.anuj.core.data.db.ChangeHistoryDao
 import com.karan.anuj.core.data.db.NoteDao
 import com.karan.anuj.core.data.db.PlaceDao
 import com.karan.anuj.core.data.db.ReminderDao
+import com.karan.anuj.core.data.db.ScreenTextDao
 import com.karan.anuj.core.data.db.SnapshotDao
 import com.karan.anuj.core.data.db.TagDao
 import com.karan.anuj.core.data.db.TaskDao
@@ -14,6 +15,8 @@ import com.karan.anuj.core.data.place.DataStorePlaceSettingsRepository
 import com.karan.anuj.core.data.place.RoomPlaceRepository
 import com.karan.anuj.core.data.reminder.DataStoreReminderSettingsRepository
 import com.karan.anuj.core.data.reminder.RoomReminderRepository
+import com.karan.anuj.core.data.screentext.RoomClipActionRepository
+import com.karan.anuj.core.data.screentext.RoomScreenClipRepository
 import com.karan.anuj.core.data.voice.DataStoreVoiceSettingsRepository
 import com.karan.anuj.core.data.settings.DataStoreSettingsRepository
 import com.karan.anuj.core.data.task.DataStoreTaskPreferencesRepository
@@ -28,6 +31,8 @@ import com.karan.anuj.core.domain.place.PlaceSettingsRepository
 import com.karan.anuj.core.domain.reminder.ReminderRepository
 import com.karan.anuj.core.domain.reminder.ReminderSettingsRepository
 import com.karan.anuj.core.domain.reminder.ZoneSource
+import com.karan.anuj.core.domain.screentext.ClipActionRepository
+import com.karan.anuj.core.domain.screentext.ScreenClipRepository
 import com.karan.anuj.core.domain.settings.SettingsRepository
 import com.karan.anuj.core.domain.task.AttachmentFileStore
 import com.karan.anuj.core.domain.task.AttachmentRepository
@@ -98,6 +103,12 @@ abstract class DataModule {
     @Binds
     abstract fun bindPlaceSettingsRepository(impl: DataStorePlaceSettingsRepository): PlaceSettingsRepository
 
+    @Binds
+    abstract fun bindScreenClipRepository(impl: RoomScreenClipRepository): ScreenClipRepository
+
+    @Binds
+    abstract fun bindClipActionRepository(impl: RoomClipActionRepository): ClipActionRepository
+
     companion object {
 
         @Provides
@@ -142,5 +153,8 @@ abstract class DataModule {
 
         @Provides
         fun providePlaceDao(database: AnujDatabase): PlaceDao = database.placeDao()
+
+        @Provides
+        fun provideScreenTextDao(database: AnujDatabase): ScreenTextDao = database.screenTextDao()
     }
 }
