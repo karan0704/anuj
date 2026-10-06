@@ -1,5 +1,6 @@
 package com.karan.anuj.core.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Entity
@@ -19,6 +20,10 @@ import kotlinx.serialization.Serializable
  * [schedule] is the text form written by `ReminderScheduleCodec`. The five
  * columns from [lastOccurrenceAt] to [answeredAt] are the engine's own
  * bookkeeping (instants in epoch milliseconds), not something the user set.
+ *
+ * [skippedDays] and [nagMinutesByTime] are the text forms written by
+ * `ReminderExtrasCodec`. The four columns added in version 7 carry a default,
+ * so rows from before it read as "no heading, not important, nothing skipped".
  *
  * Indexes: [taskId] for a task's reminders, [deletedAt] because every read
  * filters on it.
@@ -48,6 +53,10 @@ data class ReminderEntity(
     val nagTimes: Int = 0,
     val toneUri: String? = null,
     val enabled: Boolean = true,
+    @ColumnInfo(defaultValue = "") val groupName: String = "",
+    @ColumnInfo(defaultValue = "0") val important: Boolean = false,
+    @ColumnInfo(defaultValue = "") val skippedDays: String = "",
+    @ColumnInfo(defaultValue = "") val nagMinutesByTime: String = "",
     val lastOccurrenceAt: Long? = null,
     val lastFiredAt: Long? = null,
     val nagsSent: Int = 0,

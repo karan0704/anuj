@@ -83,8 +83,8 @@ class StoppedByPhoneUseCase @Inject constructor(
             .flatMap { reminder ->
                 val task = reminder.taskId?.let(openTasks::get)
                 val context = ScheduleContext(zone, task, allDayTime)
-                val times = generateSequence(reminder.schedule.nextOccurrence(from, context)) { at ->
-                    reminder.schedule.nextOccurrence(at, context)
+                val times = generateSequence(reminder.nextOccurrence(from, context)) { at ->
+                    reminder.nextOccurrence(at, context)
                 }
                 times.takeWhile { it <= until }
                     .take(MOST_PER_REMINDER)

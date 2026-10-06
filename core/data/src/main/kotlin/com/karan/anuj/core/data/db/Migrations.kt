@@ -56,7 +56,26 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(FROM_1_TO_2, FROM_2_TO_3, FROM_3_TO_4, FROM_4_TO_5, FROM_5_TO_6)
+    /**
+     * Version 7 gives a reminder a heading to be listed under, an
+     * "important" mark, days to skip, and a repeat gap per clock time.
+     * Four columns are added, each with a default; no row is rewritten
+     * and nothing is lost.
+     */
+    val FROM_6_TO_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            VERSION_7_STATEMENTS.forEach(db::execSQL)
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(FROM_1_TO_2, FROM_2_TO_3, FROM_3_TO_4, FROM_4_TO_5, FROM_5_TO_6, FROM_6_TO_7)
+
+    private val VERSION_7_STATEMENTS = listOf(
+        "ALTER TABLE `reminder` ADD COLUMN `groupName` TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE `reminder` ADD COLUMN `important` INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE `reminder` ADD COLUMN `skippedDays` TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE `reminder` ADD COLUMN `nagMinutesByTime` TEXT NOT NULL DEFAULT ''",
+    )
 
     /** Copied from the exported schema `6.json`. */
     private val VERSION_6_STATEMENTS = listOf(

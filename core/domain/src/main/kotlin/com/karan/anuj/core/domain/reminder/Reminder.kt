@@ -2,6 +2,9 @@ package com.karan.anuj.core.domain.reminder
 
 import com.karan.anuj.core.domain.record.RecordStamps
 import com.karan.anuj.core.domain.task.TaskId
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
 
 @JvmInline
 value class ReminderId(val value: String)
@@ -41,6 +44,12 @@ data class ReminderState(
  * [title] and clock times), as for medication, water and meals.
  *
  * @property toneUri the sound for this reminder alone; null uses its category's tone
+ * @property groupName the heading it is listed under with others of its kind ("Migraine medication"
+ * over its tablets); empty when it stands alone
+ * @property important it must not be missed: it is shown through quiet hours, calm mode and the daily
+ * limit, and its repeats do not stop at a count
+ * @property skippedDays days on which it stays silent and then comes back by itself
+ * @property nagMinutesByTime a repeat gap of its own for one of its clock times, where [nagging]'s gap does not suit
  */
 data class Reminder(
     val id: ReminderId,
@@ -52,10 +61,30 @@ data class Reminder(
     val nagging: Nagging? = null,
     val toneUri: String? = null,
     val enabled: Boolean = true,
+    val groupName: String = "",
+    val important: Boolean = false,
+    val skippedDays: Set<LocalDate> = emptySet(),
+    val nagMinutesByTime: Map<LocalTime, Int> = emptyMap(),
     val state: ReminderState = ReminderState(),
     val stamps: RecordStamps,
 ) {
     val isStanding: Boolean get() = taskId == null
+
+    /**
+     * The first planned moment after [after] that does not fall on a
+     * skipped day. A whole skipped day is stepped over at once, so a
+     * reminder that comes every few minutes costs one step a day, not one a time.
+     */
+    fun nextOccurrence(after: Long, context: ScheduleContext): Long? {
+        var from = after
+        repeat(skippedDays.size + 1) {
+            val at = schedule.nextOccurrence(from, context) ?: return null
+            val day = Instant.ofEpochMilli(at).atZone(context.zone).toLocalDate()
+            if (day !in skippedDays) return at
+            from = day.plusDays(1).atStartOfDay(context.zone).toInstant().toEpochMilli() - 1
+        }
+        return null
+    }
 }
 
 enum class ReminderEventKind {

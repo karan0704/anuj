@@ -4,6 +4,7 @@ import com.karan.anuj.core.domain.task.Task
 import com.karan.anuj.core.domain.task.WeekdaysCodec
 import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
@@ -33,6 +34,9 @@ sealed interface ReminderSchedule {
     /** The first planned moment strictly after [after], or null when there is none. */
     fun nextOccurrence(after: Long, context: ScheduleContext): Long?
 
+    /** The clock times planned for [date], in order; empty when it is not due that day. */
+    fun timesOn(date: LocalDate, context: ScheduleContext): List<LocalTime>
+
     /** [leadMinutes] before the task's time, on the task's day. Zero is "at the time". */
     data class BeforeTask(val leadMinutes: Int = 0) : ReminderSchedule {
         override fun nextOccurrence(after: Long, context: ScheduleContext): Long? {
@@ -42,12 +46,18 @@ sealed interface ReminderSchedule {
             val at = date.atTime(time).minusMinutes(leadMinutes.toLong()).atZone(context.zone).toInstant().toEpochMilli()
             return at.takeIf { it > after }
         }
+
+        /** A task's reminder is listed with its task, not by its own times. */
+        override fun timesOn(date: LocalDate, context: ScheduleContext): List<LocalTime> = emptyList()
     }
 
     /** At fixed clock times. An empty [days] means every day. */
     data class AtTimes(val times: List<LocalTime>, val days: Set<DayOfWeek> = emptySet()) : ReminderSchedule {
         override fun nextOccurrence(after: Long, context: ScheduleContext): Long? =
             firstClockTimeAfter(after, context.zone, days, times)
+
+        override fun timesOn(date: LocalDate, context: ScheduleContext): List<LocalTime> =
+            if (days.isEmpty() || date.dayOfWeek in days) times.sorted() else emptyList()
     }
 
     /** Every [everyMinutes] from [from] to [until], both included. An empty [days] means every day. */
@@ -67,11 +77,19 @@ sealed interface ReminderSchedule {
 
         override fun nextOccurrence(after: Long, context: ScheduleContext): Long? =
             firstClockTimeAfter(after, context.zone, days, timesOfDay())
+
+        override fun timesOn(date: LocalDate, context: ScheduleContext): List<LocalTime> =
+            if (days.isEmpty() || date.dayOfWeek in days) timesOfDay() else emptyList()
     }
 
     /** Once, at an exact moment. Used for "remind me in an hour" and for the reminder test. */
     data class Once(val at: Long) : ReminderSchedule {
         override fun nextOccurrence(after: Long, context: ScheduleContext): Long? = at.takeIf { it > after }
+
+        override fun timesOn(date: LocalDate, context: ScheduleContext): List<LocalTime> {
+            val moment = Instant.ofEpochMilli(at).atZone(context.zone)
+            return if (moment.toLocalDate() == date) listOf(moment.toLocalTime()) else emptyList()
+        }
     }
 
     companion object {
@@ -103,6 +121,33 @@ private fun firstClockTimeAfter(after: Long, zone: ZoneId, days: Set<DayOfWeek>,
 }
 
 private const val DAYS_TO_SEARCH = 8
+
+/**
+ * The text forms of a reminder's skipped days and of its per-time repeat
+ * gaps, for storage and backup files. Decoding never throws: a piece that
+ * cannot be read is left out.
+ */
+object ReminderExtrasCodec {
+
+    /** Days as days since 1970, the form every chosen calendar day is stored in. */
+    fun encodeDays(days: Set<LocalDate>): String = days.map { it.toEpochDay() }.sorted().joinToString(",")
+
+    fun decodeDays(text: String?): Set<LocalDate> =
+        text.orEmpty().split(",").mapNotNull { it.toLongOrNull() }.map(LocalDate::ofEpochDay).toSet()
+
+    /** Pairs of minutes since midnight and the gap in minutes. */
+    fun encodeGaps(gaps: Map<LocalTime, Int>): String =
+        gaps.entries.sortedBy { it.key }.joinToString(",") { "${it.key.toMinuteOfDay()}:${it.value}" }
+
+    fun decodeGaps(text: String?): Map<LocalTime, Int> =
+        text.orEmpty().split(",").mapNotNull { pair ->
+            val minuteOfDay = pair.substringBefore(':', "").toIntOrNull()?.takeIf { it in 0 until MINUTES_IN_A_DAY }
+            val gap = pair.substringAfter(':', "").toIntOrNull()?.takeIf { it > 0 }
+            if (minuteOfDay == null || gap == null) null else LocalTime.of(minuteOfDay / 60, minuteOfDay % 60) to gap
+        }.toMap()
+
+    private const val MINUTES_IN_A_DAY = 24 * 60
+}
 
 /**
  * The text form of a schedule, for storage and backup files. Decoding never

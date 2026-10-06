@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -40,6 +41,7 @@ import com.karan.anuj.feature.reminder.health.StoppedNotice
 import com.karan.anuj.feature.reminder.routine.RoutinePlayerScreen
 import com.karan.anuj.feature.reminder.routine.RoutinePlayerViewModel
 import com.karan.anuj.feature.reminder.settings.NotificationSettingsScreen
+import com.karan.anuj.feature.reminder.standing.MakeReminderViewModel
 import com.karan.anuj.feature.reminder.standing.StandingRemindersScreen
 import com.karan.anuj.feature.reminder.task.TaskReminderField
 import com.karan.anuj.feature.task.detail.TaskDetailScreen
@@ -177,9 +179,14 @@ fun AnujApp(
                 )
             }
             composable(TopLevelDestination.INBOX.route) {
+                val reminderMaker: MakeReminderViewModel = hiltViewModel()
                 InboxScreen(
                     snackbar = snackbar,
                     onOpenTask = openTask,
+                    onRemind = { title ->
+                        reminderMaker.make(title)
+                        navController.switchTab(TopLevelDestination.REMINDERS.route)
+                    },
                     actions = { AppMenuButton(onOpenTrash = openTrash, onOpenSettings = openSettings) },
                 )
             }

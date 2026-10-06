@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -113,6 +114,8 @@ private enum class TodayOverlay { NONE, ADD, DECIDE, STUCK, ADD_STEP, RESCHEDULE
  * @param header read-only, drawn above the bar and scrolled away with the rows
  * @param onOpenSearch opens the search screen
  * @param menuLines the lines the app adds to the menu under the screen's own, such as Settings
+ * @param todayRows rows another feature adds under today's tasks, such as today's reminders
+ * @param todayRowsEmpty whether those rows are none, so the empty message knows
  * @param onAddReminder opens the screen where a reminder is made, for the add button's "Reminder" choice
  */
 @Composable
@@ -123,6 +126,8 @@ fun TasksScreen(
     modifier: Modifier = Modifier,
     header: @Composable () -> Unit = {},
     menuLines: @Composable (close: () -> Unit) -> Unit = {},
+    todayRows: LazyListScope.() -> Unit = {},
+    todayRowsEmpty: Boolean = true,
     onAddReminder: (() -> Unit)? = null,
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
@@ -164,7 +169,7 @@ fun TasksScreen(
             },
             bottomSpace = AddButtonClearance,
         ) {
-            if (tasks != null && shownToday.isEmpty() && tasks.done.isEmpty() && later.isEmpty) {
+            if (tasks != null && shownToday.isEmpty() && tasks.done.isEmpty() && later.isEmpty && todayRowsEmpty) {
                 item(key = "empty") { EmptyToday() }
             }
 
@@ -213,6 +218,7 @@ fun TasksScreen(
                 }
             }
 
+            todayRows()
             later.rows(this, shownAbove = shownToday)
 
             if (tasks != null && tasks.done.isNotEmpty()) {

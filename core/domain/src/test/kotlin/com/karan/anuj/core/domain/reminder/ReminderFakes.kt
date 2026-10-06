@@ -119,6 +119,7 @@ class ReminderWorld(settings: ReminderSettings = ReminderSettings(autoRemindTime
     val stoppedByPhone = StoppedByPhoneUseCase(reminders, world.tasks, this.settings, stops, zones, clock, world.ids)
     val taskReminders = TaskRemindersUseCase(reminders, world.ids, clock)
     val standing = StandingRemindersUseCase(reminders, world.ids, clock)
+    val todaysReminders = ObserveTodaysRemindersUseCase(reminders, this.settings, zones, clock)
 
     suspend fun givenTask(
         id: String,

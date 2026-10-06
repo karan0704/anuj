@@ -97,7 +97,7 @@ class SyncRemindersUseCase @Inject constructor(
         }
 
         private suspend fun fire(reminder: Reminder, due: PlannedFire, task: Task?): Reminder {
-            val category = settings.category(reminder.category)
+            val category = settings.category(reminder.category).forImportance(reminder.important)
             val verdict = NotificationPolicy.decide(category, settings, shownToday, clockTime)
             val isRepeat = due is PlannedFire.Nag
             val title = task?.name ?: reminder.title

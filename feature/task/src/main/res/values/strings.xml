@@ -76,6 +76,7 @@
     <string name="tasks_title">Tasks</string>
     <string name="tasks_search">Search</string>
     <string name="tasks_menu">Menu</string>
+    <string name="inbox_remind">Remind me</string>
     <string name="tasks_later">Later</string>
     <string name="tasks_shown">Shown</string>
     <string name="tasks_hidden">Hidden</string>

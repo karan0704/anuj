@@ -38,6 +38,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.karan.anuj.core.domain.reminder.Nagging
 import com.karan.anuj.core.domain.reminder.Reminder
 import com.karan.anuj.core.domain.reminder.ReminderId
 import com.karan.anuj.core.domain.reminder.ReminderSchedule
@@ -57,6 +58,7 @@ import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
+import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.ToggleChips
 import com.karan.anuj.core.ui.components.clockLabel
 import com.karan.anuj.core.ui.components.withinThumbReach
@@ -69,15 +71,20 @@ import com.karan.anuj.feature.reminder.common.lengthLabel
 import com.karan.anuj.feature.reminder.common.scheduleLabel
 import com.karan.anuj.feature.reminder.common.shortLabel
 import com.karan.anuj.feature.reminder.platform.ReminderRunner
+import com.karan.anuj.feature.reminder.platform.ReminderToOpen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -92,6 +99,7 @@ class StandingRemindersViewModel @Inject constructor(
     private val standing: StandingRemindersUseCase,
     settings: ReminderSettingsUseCase,
     private val runner: ReminderRunner,
+    toOpen: ReminderToOpen,
 ) : ViewModel() {
 
     val state: StateFlow<StandingUiState> =
@@ -100,8 +108,8 @@ class StandingRemindersViewModel @Inject constructor(
 
     private val addedChannel = Channel<ReminderId>(Channel.BUFFERED)
 
-    /** A reminder just made from a preset, so the screen can open it for adjusting. */
-    val added: Flow<ReminderId> = addedChannel.receiveAsFlow()
+    /** A reminder just made, from a preset here or from another screen, so this screen can open it for adjusting. */
+    val added: Flow<ReminderId> = merge(addedChannel.receiveAsFlow(), toOpen.ids.receiveAsFlow())
 
     private val removedChannel = Channel<Reminder>(Channel.BUFFERED)
 
@@ -114,6 +122,10 @@ class StandingRemindersViewModel @Inject constructor(
 
     fun update(id: ReminderId, change: (Reminder) -> Reminder) {
         runner.launch { standing.update(id, change) }
+    }
+
+    fun setSkipped(id: ReminderId, day: LocalDate, skipped: Boolean) {
+        runner.launch { standing.setSkipped(id, day, skipped) }
     }
 
     fun remove(reminder: Reminder) {
@@ -173,6 +185,7 @@ fun StandingRemindersScreen(
         }
     }
 
+    val today = LocalDate.now()
     OneHandList(
         title = stringResource(R.string.regular_title),
         onBack = onBack,
@@ -188,12 +201,25 @@ fun StandingRemindersScreen(
                 )
             }
         }
-        items(state.reminders, key = { it.id.value }) { reminder ->
+        val row: @Composable (Reminder) -> Unit = { reminder ->
             StandingRow(
                 reminder = reminder,
+                today = today,
                 onOpen = { editingId = reminder.id.value },
                 onEnabled = { on -> viewModel.update(reminder.id) { it.copy(enabled = on) } },
             )
+        }
+        items(state.reminders.filter { it.groupName.isEmpty() }, key = { it.id.value }) { row(it) }
+        state.reminders.filter { it.groupName.isNotEmpty() }.groupBy { it.groupName }.toSortedMap().forEach { (heading, members) ->
+            item(key = "heading-$heading") { SectionTitle(heading) }
+            items(members, key = { it.id.value }) { row(it) }
+            item(key = "add-under-$heading") {
+                AssistChip(
+                    onClick = { viewModel.add(StandingPresets.custom.copy(groupName = heading)) },
+                    label = { Text(stringResource(R.string.regular_add_under, heading)) },
+                    modifier = Modifier.padding(horizontal = ScreenPadding),
+                )
+            }
         }
         item(key = "add") {
             Column(modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 16.dp)) {
@@ -212,7 +238,10 @@ fun StandingRemindersScreen(
         StandingEditorSheet(
             reminder = reminder,
             settings = state.settings,
+            headings = state.reminders.map { it.groupName }.filter { it.isNotEmpty() }.distinct().sorted(),
+            today = today,
             onChange = { change -> viewModel.update(reminder.id, change) },
+            onSkip = { day, skipped -> viewModel.setSkipped(reminder.id, day, skipped) },
             onRemove = {
                 editingId = null
                 viewModel.remove(reminder)
@@ -228,8 +257,13 @@ private fun PresetChip(preset: Preset, onAdd: (StandingReminderDraft) -> Unit) {
 }
 
 @Composable
-private fun StandingRow(reminder: Reminder, onOpen: () -> Unit, onEnabled: (Boolean) -> Unit) {
+private fun StandingRow(reminder: Reminder, today: LocalDate, onOpen: () -> Unit, onEnabled: (Boolean) -> Unit) {
     val switchLabel = stringResource(R.string.regular_switch, reminder.title)
+    val marks = listOfNotNull(
+        scheduleLabel(reminder.schedule),
+        stringResource(R.string.regular_important).takeIf { reminder.important },
+        stringResource(R.string.today_reminder_skipped).takeIf { today in reminder.skippedDays },
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -241,7 +275,7 @@ private fun StandingRow(reminder: Reminder, onOpen: () -> Unit, onEnabled: (Bool
         Column(modifier = Modifier.weight(1f)) {
             Text(reminder.title, style = MaterialTheme.typography.bodyLarge)
             Text(
-                scheduleLabel(reminder.schedule),
+                marks.joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -263,12 +297,18 @@ private enum class Rhythm { AT_TIMES, EVERY }
 /**
  * One regular reminder. Every change is saved as it is made, so there is no
  * "save" to forget; "Remove" can be undone from the message that follows.
+ *
+ * @param headings the headings other reminders are already listed under, offered as chips
+ * @param onSkip switches one day between skipped and not
  */
 @Composable
 private fun StandingEditorSheet(
     reminder: Reminder,
     settings: ReminderSettings,
+    headings: List<String>,
+    today: LocalDate,
     onChange: ((Reminder) -> Reminder) -> Unit,
+    onSkip: (LocalDate, Boolean) -> Unit,
     onRemove: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -277,7 +317,14 @@ private fun StandingEditorSheet(
     var name by rememberSaveable(reminder.id.value) { mutableStateOf(reminder.title) }
     val schedule = reminder.schedule
     val setSchedule = { next: ReminderSchedule -> onChange { it.copy(schedule = next) } }
-    val saveName = { if (name.isNotBlank() && name.trim() != reminder.title) onChange { it.copy(title = name.trim()) } }
+    /** A heading that does not exist yet is typed the same way, and saved with the name. */
+    var newHeading by rememberSaveable(reminder.id.value) { mutableStateOf("") }
+    var gapsOpen by rememberSaveable(reminder.id.value) { mutableStateOf(reminder.nagMinutesByTime.isNotEmpty()) }
+    val saveName = {
+        val title = name.trim().ifEmpty { reminder.title }
+        val heading = newHeading.trim().ifEmpty { reminder.groupName }
+        if (title != reminder.title || heading != reminder.groupName) onChange { it.copy(title = title, groupName = heading) }
+    }
 
     AnujBottomSheet(
         onDismiss = {
@@ -338,12 +385,77 @@ private fun StandingEditorSheet(
                 onToggle = { day -> setSchedule(schedule.withDays(schedule.days().toggled(day))) },
             )
 
+            GroupLabel(stringResource(R.string.regular_matters))
+            ChoiceChips(
+                options = listOf(false, true),
+                selected = reminder.important,
+                label = { stringResource(if (it) R.string.regular_important else R.string.regular_ordinary) },
+                onSelect = { important ->
+                    onChange {
+                        /** An important reminder repeats until answered, so it is given a repeat if it has none. */
+                        val repeat = it.nagging ?: Nagging(settings.nagChoices.first(), settings.defaultNagging?.times ?: DEFAULT_REPEATS)
+                        it.copy(important = important, nagging = if (important) repeat else it.nagging)
+                    }
+                },
+            )
+            if (reminder.important) {
+                Text(
+                    stringResource(R.string.regular_important_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            GroupLabel(stringResource(R.string.regular_skip))
+            ToggleChips(
+                options = (listOf(today, today.plusDays(1)) + reminder.skippedDays.filter { it > today.plusDays(1) }.sorted()),
+                selected = reminder.skippedDays,
+                label = { dayLabel(it, today) },
+                onToggle = { day -> onSkip(day, day !in reminder.skippedDays) },
+            )
+
+            GroupLabel(stringResource(R.string.regular_heading))
+            ChoiceChips(
+                options = (listOf("") + headings + reminder.groupName).distinct(),
+                selected = reminder.groupName,
+                label = { it.ifEmpty { stringResource(R.string.regular_heading_none) } },
+                onSelect = { heading ->
+                    newHeading = ""
+                    onChange { it.copy(groupName = heading) }
+                },
+            )
+            OutlinedTextField(
+                value = newHeading,
+                onValueChange = { newHeading = it },
+                label = { Text(stringResource(R.string.regular_heading_new)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
             NaggingPicker(
                 nagging = reminder.nagging,
                 gaps = settings.nagChoices,
                 fallbackTimes = settings.defaultNagging?.times ?: DEFAULT_REPEATS,
                 onChange = { nagging -> onChange { it.copy(nagging = nagging) } },
             )
+            if (schedule is ReminderSchedule.AtTimes && reminder.nagging != null && schedule.times.size > 1) {
+                AssistChip(onClick = { gapsOpen = !gapsOpen }, label = { Text(stringResource(R.string.regular_gap_per_time)) })
+                if (gapsOpen) {
+                    schedule.times.sorted().forEach { time ->
+                        GroupLabel(stringResource(R.string.regular_gap_at, clockLabel(time)))
+                        ChoiceChips(
+                            options = listOf(SAME_GAP) + settings.nagChoices,
+                            selected = reminder.nagMinutesByTime[time] ?: SAME_GAP,
+                            label = { if (it == SAME_GAP) stringResource(R.string.regular_gap_same) else lengthLabel(it) },
+                            onSelect = { gap ->
+                                onChange {
+                                    it.copy(nagMinutesByTime = if (gap == SAME_GAP) it.nagMinutesByTime - time else it.nagMinutesByTime + (time to gap))
+                                }
+                            },
+                        )
+                    }
+                }
+            }
             StylePicker(reminder.style) { style -> onChange { it.copy(style = style) } }
             ToneRow(
                 toneUri = reminder.toneUri,
@@ -385,6 +497,18 @@ private fun StandingEditorSheet(
             onDismiss = { clock = null },
         )
     }
+}
+
+/** Stands for "no gap of its own" among the gap chips of one clock time. */
+private const val SAME_GAP = 0
+
+private val SkipDayFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+
+@Composable
+private fun dayLabel(day: LocalDate, today: LocalDate): String = when (day) {
+    today -> stringResource(R.string.regular_skip_today)
+    today.plusDays(1) -> stringResource(R.string.regular_skip_tomorrow)
+    else -> day.format(SkipDayFormat)
 }
 
 private fun <T> Set<T>.toggled(item: T): Set<T> = if (item in this) this - item else this + item

@@ -26,6 +26,7 @@ import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.ScreenPadding
+import com.karan.anuj.feature.reminder.today.rememberTodaysReminders
 import com.karan.anuj.feature.task.today.TasksScreen
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -72,11 +73,15 @@ fun HomeScreen(
     onOpenTask: (TaskId) -> Unit,
     links: HomeLinks,
 ) {
+    /** Today's reminders come from the reminder feature; the task screen only gets rows to draw. */
+    val reminders = rememberTodaysReminders()
     TasksScreen(
         snackbar = snackbar,
         onOpenTask = onOpenTask,
         onOpenSearch = links.search,
         header = { Clock() },
+        todayRows = { reminders.rows(this) },
+        todayRowsEmpty = reminders.isEmpty,
         menuLines = { close -> AppMenuLines(close, onOpenTrash = links.trash, onOpenSettings = links.settings) },
         onAddReminder = links.reminders,
     )

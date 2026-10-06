@@ -187,6 +187,28 @@ class MigrationAndSnapshotTest {
     }
 
     @Test
+    fun `a version 6 database upgrades with its reminders kept and their new fields empty`() = runTest {
+        createDatabaseAtVersion(6, "upgrade6.db") {
+            it.execSQL(
+                "INSERT INTO reminder (id, title, schedule, category, style, nagTimes, enabled, nagsSent, createdAt, updatedAt) " +
+                    "VALUES ('r', 'Drink water', 'TIMES;540;0', 'HEALTH', 'NOTIFICATION', 0, 1, 0, 1, 1)",
+            )
+        }
+
+        val upgraded = openCurrent("upgrade6.db")
+        val kept = upgraded.reminderDao().get("r")!!
+
+        assertEquals("Drink water", kept.title)
+        assertEquals("", kept.groupName)
+        assertEquals(false, kept.important)
+        assertEquals("", kept.skippedDays)
+        assertEquals("", kept.nagMinutesByTime)
+        upgraded.reminderDao().upsert(listOf(kept.copy(groupName = "Migraine medication", important = true, skippedDays = "20500")))
+        assertEquals("Migraine medication", upgraded.reminderDao().get("r")!!.groupName)
+        assertEquals(AnujDatabase.VERSION, upgraded.openHelper.readableDatabase.version)
+    }
+
+    @Test
     fun `a version 2 database upgrades with its tasks kept and reminders working`() = runTest {
         createDatabaseAtVersion(2, "upgrade2.db") {
             it.execSQL(

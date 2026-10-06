@@ -1,5 +1,6 @@
 package com.karan.anuj.core.data.reminder
 
+import com.karan.anuj.core.domain.reminder.ReminderExtrasCodec
 import com.karan.anuj.core.data.db.ReminderDao
 import com.karan.anuj.core.data.db.ReminderEntity
 import com.karan.anuj.core.data.db.ReminderEventEntity
@@ -43,6 +44,10 @@ internal fun ReminderEntity.toDomain(): Reminder? {
         nagging = nagEveryMinutes?.let { Nagging(everyMinutes = it, times = nagTimes) },
         toneUri = toneUri,
         enabled = enabled,
+        groupName = groupName,
+        important = important,
+        skippedDays = ReminderExtrasCodec.decodeDays(skippedDays),
+        nagMinutesByTime = ReminderExtrasCodec.decodeGaps(nagMinutesByTime),
         state = ReminderState(lastOccurrenceAt, lastFiredAt, nagsSent, snoozedUntil, answeredAt),
         stamps = stamps.toDomain(),
     )
@@ -59,6 +64,10 @@ internal fun Reminder.toEntity() = ReminderEntity(
     nagTimes = nagging?.times ?: 0,
     toneUri = toneUri,
     enabled = enabled,
+    groupName = groupName,
+    important = important,
+    skippedDays = ReminderExtrasCodec.encodeDays(skippedDays),
+    nagMinutesByTime = ReminderExtrasCodec.encodeGaps(nagMinutesByTime),
     lastOccurrenceAt = state.lastOccurrenceAt,
     lastFiredAt = state.lastFiredAt,
     nagsSent = state.nagsSent,

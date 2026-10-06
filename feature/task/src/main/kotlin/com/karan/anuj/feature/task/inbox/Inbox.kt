@@ -86,6 +86,7 @@ fun InboxScreen(
     snackbar: SnackbarHostState,
     onOpenTask: (TaskId) -> Unit,
     actions: (@Composable RowScope.() -> Unit)? = null,
+    onRemind: ((String) -> Unit)? = null,
     viewModel: InboxViewModel = hiltViewModel(),
 ) {
     val thoughts by viewModel.thoughts.collectAsStateWithLifecycle()
@@ -119,6 +120,17 @@ fun InboxScreen(
                             onClick = { onOpenTask(task.id) },
                             /** Giving a thought a day is what sorts it, so "Today" is one tap away on every row. */
                             trailing = {
+                                /** A thought that is really "ring at a time" becomes a reminder and leaves the inbox. */
+                                if (onRemind != null) {
+                                    AssistChip(
+                                        onClick = {
+                                            onRemind(task.name)
+                                            viewModel.delete(task)
+                                        },
+                                        label = { Text(stringResource(R.string.inbox_remind)) },
+                                        modifier = Modifier.padding(end = 8.dp),
+                                    )
+                                }
                                 AssistChip(
                                     onClick = { viewModel.moveTo(task, today, countsAsCarry = false) },
                                     label = { Text(stringResource(R.string.task_today)) },

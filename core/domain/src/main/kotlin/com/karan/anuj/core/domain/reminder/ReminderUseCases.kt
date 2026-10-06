@@ -90,6 +90,7 @@ data class StandingReminderDraft(
     val nagging: Nagging? = null,
     val style: ReminderStyle = ReminderStyle.NOTIFICATION,
     val toneUri: String? = null,
+    val groupName: String = "",
 )
 
 /**
@@ -134,6 +135,7 @@ class StandingRemindersUseCase @Inject constructor(
             style = draft.style,
             nagging = draft.nagging,
             toneUri = draft.toneUri,
+            groupName = draft.groupName.trim(),
             stamps = RecordStamps.created(time.nowMillis()),
         )
         reminders.save(listOf(reminder))
@@ -165,11 +167,71 @@ class StandingRemindersUseCase @Inject constructor(
         )
     }
 
+    /**
+     * Switches the days in [days] between skipped and not, for one
+     * reminder. Nothing else about it changes, and what it has already
+     * shown today stays shown, which an ordinary edit would forget.
+     */
+    suspend fun setSkipped(id: ReminderId, day: LocalDate, skipped: Boolean) {
+        val current = reminders.get(id) ?: return
+        val days = if (skipped) current.skippedDays + day else current.skippedDays - day
+        if (days == current.skippedDays) return
+        reminders.save(listOf(current.copy(skippedDays = days, stamps = current.stamps.touched(time.nowMillis()))))
+    }
+
+    /** Gives every reminder under one heading a new heading; an empty [to] leaves them standing alone. */
+    suspend fun renameGroup(from: String, to: String) {
+        val now = time.nowMillis()
+        val moved = reminders.getLive()
+            .filter { it.isStanding && it.groupName == from }
+            .map { it.copy(groupName = to.trim(), stamps = it.stamps.touched(now)) }
+        if (moved.isNotEmpty()) reminders.save(moved)
+    }
+
     suspend fun remove(reminder: Reminder) =
         reminders.save(listOf(reminder.copy(stamps = reminder.stamps.deleted(time.nowMillis()))))
 
     suspend fun restore(reminder: Reminder) =
         reminders.save(listOf(reminder.copy(stamps = reminder.stamps.restored(time.nowMillis()))))
+}
+
+/**
+ * A regular reminder as today's list shows it.
+ *
+ * @property times its clock times today, in order; empty when today is skipped
+ * @property waiting it has shown and has not been answered, so it can be ticked
+ * @property skippedToday the user has asked it to stay silent today
+ */
+data class TodayReminder(
+    val reminder: Reminder,
+    val times: List<LocalTime>,
+    val waiting: Boolean,
+    val skippedToday: Boolean,
+)
+
+/** The regular reminders that have something planned today, or would have had it not been skipped. */
+class ObserveTodaysRemindersUseCase @Inject constructor(
+    private val reminders: ReminderRepository,
+    private val settingsRepository: ReminderSettingsRepository,
+    private val zones: ZoneSource,
+    private val time: TimeSource,
+) {
+    operator fun invoke(): Flow<List<TodayReminder>> = reminders.observeStanding().map { rows ->
+        val zone = zones.zone()
+        val today = Instant.ofEpochMilli(time.nowMillis()).atZone(zone).toLocalDate()
+        val context = ScheduleContext(zone, task = null, allDayTime = settingsRepository.settings.first().allDayTime)
+        rows.filter { it.enabled && it.schedule !is ReminderSchedule.Once }
+            .mapNotNull { reminder ->
+                val planned = reminder.schedule.timesOn(today, context)
+                val skipped = today in reminder.skippedDays
+                if (planned.isEmpty()) {
+                    null
+                } else {
+                    TodayReminder(reminder, if (skipped) emptyList() else planned, reminder.state.isWaitingForAnswer, skipped)
+                }
+            }
+            .sortedBy { it.times.firstOrNull() ?: LocalTime.MAX }
+    }
 }
 
 /**

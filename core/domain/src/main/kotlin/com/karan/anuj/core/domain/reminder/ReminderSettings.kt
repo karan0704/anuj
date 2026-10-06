@@ -20,7 +20,16 @@ data class CategorySettings(
     val vibrate: Boolean = true,
     val breaksQuiet: Boolean = false,
     val countsTowardLimit: Boolean = true,
-)
+) {
+    /**
+     * The rules as they apply to one reminder. An important reminder is
+     * shown at once, through quiet hours and calm mode, and is not counted
+     * against the daily limit. Switching its whole kind off still silences
+     * it: that switch is the user's last word.
+     */
+    fun forImportance(important: Boolean): CategorySettings =
+        if (important) copy(delivery = Delivery.NOW, breaksQuiet = true, countsTowardLimit = false) else this
+}
 
 /**
  * The kinds of notification the app sends. Every reminder belongs to one, so
