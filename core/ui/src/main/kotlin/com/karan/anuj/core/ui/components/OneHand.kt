@@ -1,5 +1,8 @@
 package com.karan.anuj.core.ui.components
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -72,6 +75,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.karan.anuj.core.ui.R
 import kotlin.math.roundToInt
@@ -128,18 +132,41 @@ private val BarEdge = 4.dp
  * the height the user chose, and it stays there. Dragging up raises it back
  * before anything scrolls, so the last row can never be lifted off the bottom
  * edge.
+ *
+ * The screen rests in one of two places only, at the top or at the thumb.
+ * When the finger lifts part of the way it glides on to whichever the
+ * movement was heading for, so a short flick is enough and the screen never
+ * stops dead where the finger left it.
  */
 @Stable
 class ThumbPull internal constructor(private val farthestPx: Float) {
     var offsetPx by mutableFloatStateOf(0f)
         private set
 
+    /** Counts touches, so a glide that a new touch has overtaken stops moving the screen. */
+    private var touches = 0
+
     fun reset() {
+        touches++
         offsetPx = 0f
+    }
+
+    /** Carries the screen on to [target] with the speed the finger left it at. */
+    private suspend fun glideTo(target: Float, speed: Float) {
+        val mine = touches
+        animate(
+            initialValue = offsetPx,
+            targetValue = target,
+            initialVelocity = speed,
+            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        ) { value, _ ->
+            if (touches == mine) offsetPx = value.coerceIn(0f, farthestPx)
+        }
     }
 
     val connection = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (source == NestedScrollSource.UserInput) touches++
             if (available.y >= 0f || offsetPx == 0f) return Offset.Zero
             val before = offsetPx
             offsetPx = (offsetPx + available.y).coerceAtLeast(0f)
@@ -153,6 +180,28 @@ class ThumbPull internal constructor(private val farthestPx: Float) {
             offsetPx = (offsetPx + available.y).coerceAtMost(farthestPx)
             return Offset(0f, offsetPx - before)
         }
+
+        /**
+         * The finger has lifted with the screen lowered. A flick decides
+         * where it goes; a slow release goes to the nearer place. The
+         * speed is used up here, so the list under it does not also run on.
+         */
+        override suspend fun onPreFling(available: Velocity): Velocity {
+            if (offsetPx == 0f) return Velocity.Zero
+            val towardThumb = when {
+                available.y > FLICK_SPEED -> true
+                available.y < -FLICK_SPEED -> false
+                else -> offsetPx > farthestPx / 2
+            }
+            if (towardThumb && offsetPx == farthestPx) return Velocity.Zero
+            glideTo(if (towardThumb) farthestPx else 0f, available.y)
+            return available
+        }
+    }
+
+    private companion object {
+        /** Pixels a second. A release slower than this is not a flick, and the nearer resting place wins. */
+        const val FLICK_SPEED = 400f
     }
 }
 
