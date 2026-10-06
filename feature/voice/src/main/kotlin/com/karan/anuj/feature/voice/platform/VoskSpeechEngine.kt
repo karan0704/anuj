@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import org.vosk.Model
@@ -34,9 +35,10 @@ import org.vosk.Recognizer
 /**
  * Speech to text with Vosk, entirely on the phone.
  *
- * The model ships inside the app as assets. Vosk reads plain files, so the
- * first use copies the model out to the app's private storage, once per
- * version of the app's model. Loading it takes a second or two and a good
+ * The model ships inside the app as assets, when the build includes it (it
+ * is left out while voice is paused). Vosk reads plain files, so the first
+ * use copies the model out to the app's private storage, once per version
+ * of the app's model. Loading it takes a second or two and a good
  * share of memory, so one loaded model is shared by everything that listens.
  */
 @Singleton
@@ -125,6 +127,19 @@ class VoskSpeechEngine @Inject constructor(
         return record
     }
 
+    /**
+     * The copy on the phone is as large as the model itself. A build
+     * without the model can never refresh it, so it is removed instead of
+     * being left to take up room.
+     */
+    suspend fun removeCopyIfNotBundled() = withContext(Dispatchers.IO) {
+        loading.withLock {
+            if (!isBundled()) File(context.filesDir, ASSET_FOLDER).deleteRecursively()
+        }
+    }
+
+    private fun isBundled(): Boolean = !context.assets.list(ASSET_FOLDER).isNullOrEmpty()
+
     private suspend fun loadModel(): Model? = loading.withLock {
         model ?: try {
             Model(unpackedModel().absolutePath).also { model = it }
@@ -139,6 +154,7 @@ class VoskSpeechEngine @Inject constructor(
      */
     @Throws(IOException::class)
     private fun unpackedModel(): File {
+        if (!isBundled()) throw IOException("This build carries no speech model")
         val target = File(context.filesDir, ASSET_FOLDER)
         val marker = File(target, MARKER)
         if (marker.exists() && marker.readText() == MODEL_VERSION) return target

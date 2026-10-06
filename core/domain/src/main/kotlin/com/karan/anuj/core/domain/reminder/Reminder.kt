@@ -75,6 +75,9 @@ enum class ReminderEventKind {
 
     /** The summary of held reminders was shown. */
     SUMMARY,
+
+    /** The phone stopped the app by force; nothing could ring from then until the app was opened again. */
+    STOPPED,
 }
 
 /**

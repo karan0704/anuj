@@ -67,6 +67,13 @@ class FakeNotifier : ReminderNotifier {
     }
 }
 
+/** The phone's word on when it last stopped the app; null until a test says it did. */
+class FakeStops : AppStopSource {
+    var stoppedAt: Long? = null
+
+    override fun lastForcedStopAt(): Long? = stoppedAt
+}
+
 class FakeAlarms : AlarmGateway {
     var wakeAt: Long? = null
     var asAlarmClock = false
@@ -108,6 +115,8 @@ class ReminderWorld(settings: ReminderSettings = ReminderSettings(autoRemindTime
         clock,
         world.ids,
     )
+    val stops = FakeStops()
+    val stoppedByPhone = StoppedByPhoneUseCase(reminders, world.tasks, this.settings, stops, zones, clock, world.ids)
     val taskReminders = TaskRemindersUseCase(reminders, world.ids, clock)
     val standing = StandingRemindersUseCase(reminders, world.ids, clock)
 

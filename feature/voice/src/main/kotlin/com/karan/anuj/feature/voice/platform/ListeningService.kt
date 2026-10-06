@@ -57,6 +57,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class VoiceRunner @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settings: VoiceSettingsUseCase,
+    private val bundled: VoskSpeechEngine,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var attached = false
@@ -65,6 +66,7 @@ class VoiceRunner @Inject constructor(
     fun attach() {
         if (attached) return
         attached = true
+        scope.launch { bundled.removeCopyIfNotBundled() }
         scope.launch {
             settings.observe().map { it.listenWhen }.distinctUntilChanged().collect { refresh(it) }
         }

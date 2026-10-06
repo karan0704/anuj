@@ -29,15 +29,16 @@ This file is the hand-over between sessions and between coding tools. It holds w
   * Eight colour sets, light and dark, in Settings, Display.
   * "How far a screen comes down" (a little, a third, half) and "Pull screens down to the thumb" in Settings, Display.
   * A slimmer bottom bar, 56dp.
+* On branch `reliability-size` (from `theme-selection`), phase R: the notice that the phone had stopped the app and what was missed, a Reminder check row for it, fuller advice for Xiaomi phones, a build for arm64 only without the speech model (32 MB instead of 120 MB).
 * **Checked on the computer**: `./gradlew :core:domain:test testDebugUnitTest :app:assembleDebug`, Detekt and the architecture tests pass.
-* **Not yet checked by the developer on the phone**: all of phase A.
+* **Not yet checked by the developer on the phone**: all of phase A and phase R. The stop notice can only be seen after the phone really stops the app (Settings, Apps, Anuj, Force stop, wait past a reminder's time, open the app).
 * **The phone**: Redmi Note 9 Pro Max, Android 12, MIUI 14, arm64. Its lock-screen cleaner force-stopped the app for two days (see `features.md`); the developer has since switched that cleaner off.
 
 ## What Is Next, In Order
 The plan is the lettered table in `features.md`, "Work Agreed On 2026-10-06".
 1. **His feedback on phase A** on the phone.
-2. **Phase R, reliability and size**, on a new branch from `theme-selection`.
-3. **Phases B to F**, in order, each on its own branch.
+2. **The shrunk build left over from phase R**: keep rules for the encrypted database and the speech library, then a run on the phone before it replaces the debug build.
+3. **Phases B to F**, in order, each on its own branch from the one before (`reliability-size` first).
 4. Then the numbered phases that are left: 3, 6, 7, 8, 9, 10.
 
 ## Decisions Of 2026-10-06
@@ -45,6 +46,7 @@ The plan is the lettered table in `features.md`, "Work Agreed On 2026-10-06".
 * A build is installed on the phone when it is connected, and the path of the install file is given as well, because he is not always connected.
 * The offline speech model is left out of the build until he asks for it back (phase 10); the code and the download step stay in the repository.
 * Forgotten app PIN: cleared by a build made for it, not by a fixed password.
+* Nothing that needs Google or the Play Store to verify the app is built or changed until after the last phase.
 
 ## Paused Or Undecided
 * **Voice is paused until phase 10** by the developer's decision. Leave the voice code as it is. Not to be worked on unless he asks: speech with the internet off (the cause is known: `PhoneSpeechEngine` sets neither `EXTRA_PREFER_OFFLINE` nor a language, so the phone picks a language with no offline pack), calling a contact by voice, choosing the voice, renaming the app after the assistant, reading another app's screen aloud.

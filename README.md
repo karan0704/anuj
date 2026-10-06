@@ -17,7 +17,7 @@ Phases 0 to 2 and phase 4 are built, and the first part of phase 5.
 
 Phases 0 and 1 have been run on a device by the developer. Phases 2 and 4 have only been tested on the computer so far. Phase 3 (tracking and the journal) and phase 5 (place) are not built.
 
-The first build downloads the offline speech model (about 40 MB), so it needs the internet once.
+The offline speech model is left out of the build while voice is paused. Setting `anuj.speechModel=true` in `gradle.properties` puts it back; that build downloads the model (about 40 MB) once. The app is built for arm64 phones only; `anuj.abis` in the same file names the chip types.
 
 ## Build
 

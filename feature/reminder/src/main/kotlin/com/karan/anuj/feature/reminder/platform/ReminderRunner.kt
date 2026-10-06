@@ -7,6 +7,7 @@ import com.karan.anuj.core.domain.reminder.AnswerReminderUseCase
 import com.karan.anuj.core.domain.reminder.ReminderId
 import com.karan.anuj.core.domain.reminder.ReminderRepository
 import com.karan.anuj.core.domain.reminder.ReminderSettingsRepository
+import com.karan.anuj.core.domain.reminder.StoppedByPhoneUseCase
 import com.karan.anuj.core.domain.reminder.SyncRemindersUseCase
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -39,6 +40,7 @@ class ReminderRunner @Inject constructor(
     private val sync: SyncRemindersUseCase,
     private val reminders: ReminderRepository,
     private val settings: ReminderSettingsRepository,
+    private val stoppedByPhone: StoppedByPhoneUseCase,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var attached = false
@@ -48,6 +50,7 @@ class ReminderRunner @Inject constructor(
     fun attach() {
         if (attached) return
         attached = true
+        scope.launch { checkWhetherStopped() }
         scope.launch {
             merge(reminders.observeChanges(), settings.settings.map { })
                 /** A burst of edits (ticking a routine's steps) becomes one sync, once things have settled. */
@@ -73,6 +76,16 @@ class ReminderRunner @Inject constructor(
             } finally {
                 broadcast.finish()
             }
+        }
+    }
+
+    private suspend fun checkWhetherStopped() {
+        try {
+            stoppedByPhone.check()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            /** Telling the user about a stop is a courtesy; failing at it must not take the reminders down with it. */
         }
     }
 

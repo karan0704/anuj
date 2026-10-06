@@ -9,8 +9,10 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationManagerCompat
+import com.karan.anuj.core.domain.reminder.AppStopSource
 import com.karan.anuj.feature.reminder.R
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -20,6 +22,7 @@ enum class HealthCheck(@StringRes val title: Int, @StringRes val problem: Int) {
     EXACT_ALARMS(R.string.check_exact, R.string.check_exact_problem),
     BATTERY(R.string.check_battery, R.string.check_battery_problem),
     FULL_SCREEN(R.string.check_full_screen, R.string.check_full_screen_problem),
+    NOT_STOPPED(R.string.check_not_stopped, R.string.check_not_stopped_problem),
 }
 
 /**
@@ -37,6 +40,7 @@ data class HealthItem(val check: HealthCheck, val ok: Boolean, val fix: Intent?)
 class ReminderHealth @Inject constructor(
     @ApplicationContext private val context: Context,
     private val alarms: AndroidAlarmGateway,
+    private val stops: AppStopSource,
 ) {
     private val appAddress: Uri get() = Uri.parse("package:${context.packageName}")
 
@@ -70,7 +74,14 @@ class ReminderHealth @Inject constructor(
                 null
             },
         ),
+        HealthItem(HealthCheck.NOT_STOPPED, ok = !stoppedLately(), fix = appSettings()),
     )
+
+    /** A stop this recent means whatever caused it is probably still switched on. */
+    private fun stoppedLately(): Boolean {
+        val stoppedAt = stops.lastForcedStopAt() ?: return false
+        return System.currentTimeMillis() - stoppedAt < TimeUnit.DAYS.toMillis(DAYS_A_STOP_COUNTS)
+    }
 
     /** This app's page in the phone's settings, where the maker-specific switches are found. */
     fun appSettings(): Intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, appAddress)
@@ -88,5 +99,9 @@ class ReminderHealth @Inject constructor(
         "vivo", "iqoo" -> R.string.maker_vivo
         "huawei", "honor" -> R.string.maker_huawei
         else -> null
+    }
+
+    private companion object {
+        const val DAYS_A_STOP_COUNTS = 7L
     }
 }

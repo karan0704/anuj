@@ -17,6 +17,11 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0"
+
+        /** Native code is only packed for the chip types named in gradle.properties. */
+        ndk {
+            abiFilters += providers.gradleProperty("anuj.abis").getOrElse("arm64-v8a").split(",").map { it.trim() }
+        }
     }
 
     buildTypes {

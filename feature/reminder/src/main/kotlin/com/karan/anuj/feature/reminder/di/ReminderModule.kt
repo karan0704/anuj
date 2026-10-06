@@ -1,8 +1,10 @@
 package com.karan.anuj.feature.reminder.di
 
 import com.karan.anuj.core.domain.reminder.AlarmGateway
+import com.karan.anuj.core.domain.reminder.AppStopSource
 import com.karan.anuj.core.domain.reminder.ReminderNotifier
 import com.karan.anuj.feature.reminder.platform.AndroidAlarmGateway
+import com.karan.anuj.feature.reminder.platform.AndroidAppStops
 import com.karan.anuj.feature.reminder.platform.AndroidReminderNotifier
 import dagger.Binds
 import dagger.Module
@@ -19,4 +21,7 @@ abstract class ReminderModule {
 
     @Binds
     abstract fun bindReminderNotifier(impl: AndroidReminderNotifier): ReminderNotifier
+
+    @Binds
+    abstract fun bindAppStopSource(impl: AndroidAppStops): AppStopSource
 }

@@ -37,6 +37,7 @@ import com.karan.anuj.core.ui.components.CompactNavItem
 import com.karan.anuj.core.ui.components.CompactNavigationBar
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.feature.place.settings.PlacesScreen
+import com.karan.anuj.feature.reminder.health.StoppedNotice
 import com.karan.anuj.feature.place.task.TaskPlaceField
 import com.karan.anuj.feature.reminder.health.ReminderCheckScreen
 import com.karan.anuj.feature.reminder.routine.RoutinePlayerScreen
@@ -273,6 +274,7 @@ fun AnujApp(
         if (assistantOpen) {
             AssistantSheet(onDismiss = { assistantOpen = false }, onOpenTask = openTask)
         }
+        StoppedNotice(onOpenCheck = { navController.navigate(Routes.REMINDER_CHECK) })
     }
 }
 

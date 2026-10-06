@@ -87,9 +87,14 @@ android {
     }
 }
 
+/** Whether the model goes into the app; see anuj.speechModel in gradle.properties. Without it nothing is downloaded either. */
+val bundleSpeechModel = providers.gradleProperty("anuj.speechModel").map { it.toBoolean() }.getOrElse(false)
+
 androidComponents {
     onVariants { variant ->
-        variant.sources.assets?.addGeneratedSourceDirectory(fetchSpeechModel, FetchSpeechModel::assets)
+        if (bundleSpeechModel) {
+            variant.sources.assets?.addGeneratedSourceDirectory(fetchSpeechModel, FetchSpeechModel::assets)
+        }
     }
 }
 
