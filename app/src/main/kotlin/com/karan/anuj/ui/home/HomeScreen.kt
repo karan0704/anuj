@@ -63,8 +63,8 @@ class HomeLinks(
 
 /**
  * The clock, with today's tasks under it. The clock is only read, so it
- * stays at the top and never moves; search and the menu are tapped, so they
- * ride at the head of the list, down where the thumb is.
+ * scrolls away with the rows; search and the menu are tapped, so they sit
+ * in the bar, which stays in view and comes down to the thumb with the list.
  */
 @Composable
 fun HomeScreen(

@@ -3,16 +3,12 @@ package com.karan.anuj.feature.voice.settings
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -42,8 +38,8 @@ import com.karan.anuj.core.domain.voice.VoiceSettingsUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.FieldRow
+import com.karan.anuj.core.ui.components.OneHandColumn
 import com.karan.anuj.core.ui.components.PrimaryButton
-import com.karan.anuj.core.ui.components.ScreenHeader
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SectionTitle
@@ -123,41 +119,41 @@ fun VoiceSettingsScreen(
         wanted = null
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ScreenHeader(title = stringResource(R.string.voice_settings_title), onBack = onBack, backLabel = stringResource(R.string.voice_back))
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-            FieldRow(stringResource(R.string.voice_name), settings.wakeName, onClick = { sheet = VoiceSheet.NAME })
-            FieldRow(
-                label = stringResource(R.string.voice_teach),
-                value = if (settings.soundsLike.isEmpty()) {
-                    stringResource(R.string.voice_teach_none)
-                } else {
-                    pluralStringResource(R.plurals.voice_teach_count, settings.soundsLike.size, settings.soundsLike.size)
-                },
-                onClick = { sheet = VoiceSheet.TEACH },
+    OneHandColumn(
+        title = stringResource(R.string.voice_settings_title),
+        onBack = onBack,
+    ) {
+        FieldRow(stringResource(R.string.voice_name), settings.wakeName, onClick = { sheet = VoiceSheet.NAME })
+        FieldRow(
+            label = stringResource(R.string.voice_teach),
+            value = if (settings.soundsLike.isEmpty()) {
+                stringResource(R.string.voice_teach_none)
+            } else {
+                pluralStringResource(R.plurals.voice_teach_count, settings.soundsLike.size, settings.soundsLike.size)
+            },
+            onClick = { sheet = VoiceSheet.TEACH },
+        )
+        FieldRow(stringResource(R.string.voice_listen_when), listenLabel(settings.listenWhen), onClick = { sheet = VoiceSheet.LISTEN_WHEN })
+        SwitchRow(stringResource(R.string.voice_speak), settings.speakReplies, viewModel::setSpeakReplies)
+        FieldRow(
+            label = stringResource(R.string.voice_items),
+            value = stringResource(R.string.voice_items_value, settings.maxSpokenItems),
+            onClick = { sheet = VoiceSheet.ITEMS },
+        )
+        FieldRow(
+            label = stringResource(R.string.voice_wait),
+            value = stringResource(R.string.voice_wait_value, settings.listenSeconds),
+            onClick = { sheet = VoiceSheet.WAIT },
+        )
+        SectionTitle(stringResource(R.string.voice_examples_title))
+        stringArrayResource(R.array.voice_examples).forEach { example ->
+            Text(
+                text = example,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp),
             )
-            FieldRow(stringResource(R.string.voice_listen_when), listenLabel(settings.listenWhen), onClick = { sheet = VoiceSheet.LISTEN_WHEN })
-            SwitchRow(stringResource(R.string.voice_speak), settings.speakReplies, viewModel::setSpeakReplies)
-            FieldRow(
-                label = stringResource(R.string.voice_items),
-                value = stringResource(R.string.voice_items_value, settings.maxSpokenItems),
-                onClick = { sheet = VoiceSheet.ITEMS },
-            )
-            FieldRow(
-                label = stringResource(R.string.voice_wait),
-                value = stringResource(R.string.voice_wait_value, settings.listenSeconds),
-                onClick = { sheet = VoiceSheet.WAIT },
-            )
-            SectionTitle(stringResource(R.string.voice_examples_title))
-            stringArrayResource(R.array.voice_examples).forEach { example ->
-                Text(
-                    text = example,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp),
-                )
-            }
-            Spacer(Modifier.height(24.dp))
         }
+        Spacer(Modifier.height(24.dp))
     }
 
     when (sheet) {

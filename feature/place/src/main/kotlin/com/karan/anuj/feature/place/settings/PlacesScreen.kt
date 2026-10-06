@@ -7,13 +7,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -42,8 +39,8 @@ import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.LocalVoiceInput
+import com.karan.anuj.core.ui.components.OneHandColumn
 import com.karan.anuj.core.ui.components.PrimaryButton
-import com.karan.anuj.core.ui.components.ScreenHeader
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SectionTitle
@@ -172,93 +169,93 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
     }
     val askClosed = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.refreshPermissions() }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ScreenHeader(title = stringResource(R.string.places_title), onBack = onBack, backLabel = stringResource(R.string.places_back))
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-            SwitchRow(
-                label = stringResource(R.string.places_enable),
-                detail = stringResource(R.string.places_enable_detail),
-                checked = settings.enabled && state.allowed,
-                onChange = { on ->
-                    when {
-                        !on -> viewModel.update { it.copy(enabled = false) }
-                        state.allowed -> viewModel.update { it.copy(enabled = true) }
-                        else -> askLocation.launch(
-                            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                        )
-                    }
-                },
-            )
-            if (settings.enabled && state.allowed) {
-                if (!state.allowedClosed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    FieldRow(
-                        label = stringResource(R.string.places_closed_detail),
-                        value = stringResource(R.string.places_closed),
-                        onClick = { askClosed.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) },
-                        valueFirst = true,
+    OneHandColumn(
+        title = stringResource(R.string.places_title),
+        onBack = onBack,
+    ) {
+        SwitchRow(
+            label = stringResource(R.string.places_enable),
+            detail = stringResource(R.string.places_enable_detail),
+            checked = settings.enabled && state.allowed,
+            onChange = { on ->
+                when {
+                    !on -> viewModel.update { it.copy(enabled = false) }
+                    state.allowed -> viewModel.update { it.copy(enabled = true) }
+                    else -> askLocation.launch(
+                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
                     )
                 }
+            },
+        )
+        if (settings.enabled && state.allowed) {
+            if (!state.allowedClosed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 FieldRow(
-                    label = stringResource(state.message?.text ?: R.string.places_check_detail),
-                    value = stringResource(R.string.places_check),
-                    onClick = viewModel::checkNow,
+                    label = stringResource(R.string.places_closed_detail),
+                    value = stringResource(R.string.places_closed),
+                    onClick = { askClosed.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) },
                     valueFirst = true,
                 )
-                TextButton(onClick = { sheet = PlacesSheet.SAVE_HERE }, modifier = Modifier.padding(horizontal = 12.dp)) {
-                    Text(stringResource(R.string.places_save_here))
-                }
             }
+            FieldRow(
+                label = stringResource(state.message?.text ?: R.string.places_check_detail),
+                value = stringResource(R.string.places_check),
+                onClick = viewModel::checkNow,
+                valueFirst = true,
+            )
+            TextButton(onClick = { sheet = PlacesSheet.SAVE_HERE }, modifier = Modifier.padding(horizontal = 12.dp)) {
+                Text(stringResource(R.string.places_save_here))
+            }
+        }
 
-            PlaceGroup(R.string.places_group_noticed, state.places.filter { it.kind == PlaceKind.NOTICED }) { place ->
-                NoticedRow(
-                    onSave = {
+        PlaceGroup(R.string.places_group_noticed, state.places.filter { it.kind == PlaceKind.NOTICED }) { place ->
+            NoticedRow(
+                onSave = {
+                    editingId = place.id.value
+                    sheet = PlacesSheet.EDIT
+                },
+                onVisited = { viewModel.edit(place.id) { it.copy(kind = PlaceKind.VISITED) } },
+                onIgnore = { viewModel.edit(place.id) { it.copy(kind = PlaceKind.IGNORED) } },
+            )
+        }
+        listOf(
+            R.string.places_group_saved to PlaceKind.SAVED,
+            R.string.places_group_visited to PlaceKind.VISITED,
+            R.string.places_group_ignored to PlaceKind.IGNORED,
+        ).forEach { (title, kind) ->
+            PlaceGroup(title, state.places.filter { it.kind == kind }) { place ->
+                FieldRow(
+                    label = stringResource(if (place.isHome) R.string.place_is_home else kind.label()),
+                    value = place.name.ifBlank { stringResource(R.string.place_unnamed) },
+                    onClick = {
                         editingId = place.id.value
                         sheet = PlacesSheet.EDIT
                     },
-                    onVisited = { viewModel.edit(place.id) { it.copy(kind = PlaceKind.VISITED) } },
-                    onIgnore = { viewModel.edit(place.id) { it.copy(kind = PlaceKind.IGNORED) } },
+                    valueFirst = true,
                 )
             }
-            listOf(
-                R.string.places_group_saved to PlaceKind.SAVED,
-                R.string.places_group_visited to PlaceKind.VISITED,
-                R.string.places_group_ignored to PlaceKind.IGNORED,
-            ).forEach { (title, kind) ->
-                PlaceGroup(title, state.places.filter { it.kind == kind }) { place ->
-                    FieldRow(
-                        label = stringResource(if (place.isHome) R.string.place_is_home else kind.label()),
-                        value = place.name.ifBlank { stringResource(R.string.place_unnamed) },
-                        onClick = {
-                            editingId = place.id.value
-                            sheet = PlacesSheet.EDIT
-                        },
-                        valueFirst = true,
-                    )
-                }
-            }
-
-            HorizontalDivider()
-            SectionTitle(stringResource(R.string.places_rules))
-            FieldRow(stringResource(R.string.places_radius), stringResource(R.string.places_metres, settings.radiusMeters), { sheet = PlacesSheet.RADIUS })
-            SwitchRow(
-                label = stringResource(R.string.places_ask),
-                detail = stringResource(R.string.places_ask_detail),
-                checked = settings.askAboutNewPlaces,
-                onChange = { on -> viewModel.update { it.copy(askAboutNewPlaces = on) } },
-            )
-            FieldRow(
-                stringResource(R.string.places_notice_minutes),
-                stringResource(R.string.places_minutes, settings.noticeAfterMinutes),
-                { sheet = PlacesSheet.NOTICE_MINUTES },
-            )
-            FieldRow(
-                stringResource(R.string.places_notice_visits),
-                stringResource(R.string.places_visits, settings.noticeAfterVisits),
-                { sheet = PlacesSheet.NOTICE_VISITS },
-            )
-            FieldRow(stringResource(R.string.places_settle), stringResource(R.string.places_minutes, settings.settleMinutes), { sheet = PlacesSheet.SETTLE })
-            Spacer(Modifier.height(24.dp))
         }
+
+        HorizontalDivider()
+        SectionTitle(stringResource(R.string.places_rules))
+        FieldRow(stringResource(R.string.places_radius), stringResource(R.string.places_metres, settings.radiusMeters), { sheet = PlacesSheet.RADIUS })
+        SwitchRow(
+            label = stringResource(R.string.places_ask),
+            detail = stringResource(R.string.places_ask_detail),
+            checked = settings.askAboutNewPlaces,
+            onChange = { on -> viewModel.update { it.copy(askAboutNewPlaces = on) } },
+        )
+        FieldRow(
+            stringResource(R.string.places_notice_minutes),
+            stringResource(R.string.places_minutes, settings.noticeAfterMinutes),
+            { sheet = PlacesSheet.NOTICE_MINUTES },
+        )
+        FieldRow(
+            stringResource(R.string.places_notice_visits),
+            stringResource(R.string.places_visits, settings.noticeAfterVisits),
+            { sheet = PlacesSheet.NOTICE_VISITS },
+        )
+        FieldRow(stringResource(R.string.places_settle), stringResource(R.string.places_minutes, settings.settleMinutes), { sheet = PlacesSheet.SETTLE })
+        Spacer(Modifier.height(24.dp))
     }
 
     when (sheet) {

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Shared -->
-    <string name="voice_back">Back</string>
     <string name="voice_ok">OK</string>
     <string name="voice_cancel">Cancel</string>
     <string name="voice_undo">Undo</string>

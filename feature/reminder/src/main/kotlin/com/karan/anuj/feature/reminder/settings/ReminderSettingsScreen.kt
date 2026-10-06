@@ -3,7 +3,6 @@ package com.karan.anuj.feature.reminder.settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
@@ -42,12 +41,13 @@ import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.ClockDialog
 import com.karan.anuj.core.ui.components.FieldRow
+import com.karan.anuj.core.ui.components.OneHandColumn
 import com.karan.anuj.core.ui.components.PrimaryButton
-import com.karan.anuj.core.ui.components.ScreenHeader
 import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.SwitchRow
 import com.karan.anuj.core.ui.components.ToggleChips
 import com.karan.anuj.core.ui.components.clockLabel
+import com.karan.anuj.core.ui.components.withinThumbReach
 import com.karan.anuj.feature.reminder.R
 import com.karan.anuj.feature.reminder.common.GroupLabel
 import com.karan.anuj.feature.reminder.common.NaggingPicker
@@ -125,83 +125,79 @@ fun NotificationSettingsScreen(
     var category by rememberSaveable { mutableStateOf<ReminderCategory?>(null) }
     val closeSheet = { sheet = OpenSheet.NONE }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ScreenHeader(
-            title = stringResource(R.string.settings_notifications),
-            onBack = onBack,
-            backLabel = stringResource(R.string.reminder_back),
+    OneHandColumn(
+        title = stringResource(R.string.settings_notifications),
+        onBack = onBack,
+    ) {
+        SectionTitle(stringResource(R.string.section_quiet))
+        SwitchRow(
+            label = stringResource(R.string.calm_title),
+            detail = stringResource(R.string.calm_detail),
+            checked = settings.calmMode,
+            onChange = { on -> viewModel.update { it.copy(calmMode = on) } },
         )
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-            SectionTitle(stringResource(R.string.section_quiet))
-            SwitchRow(
-                label = stringResource(R.string.calm_title),
-                detail = stringResource(R.string.calm_detail),
-                checked = settings.calmMode,
-                onChange = { on -> viewModel.update { it.copy(calmMode = on) } },
-            )
-            SwitchRow(
-                label = stringResource(R.string.quiet_title),
-                detail = stringResource(R.string.quiet_detail),
-                checked = settings.quietHours.enabled,
-                onChange = { on -> viewModel.update { it.copy(quietHours = it.quietHours.copy(enabled = on)) } },
-            )
-            if (settings.quietHours.enabled) {
-                FieldRow(stringResource(R.string.quiet_from), clockLabel(settings.quietHours.from), onClick = { clock = ClockFor.QUIET_FROM })
-                FieldRow(stringResource(R.string.quiet_until), clockLabel(settings.quietHours.until), onClick = { clock = ClockFor.QUIET_UNTIL })
-            }
-            FieldRow(stringResource(R.string.limit_title), limitLabel(settings.dailyLimit), onClick = { sheet = OpenSheet.DAILY_LIMIT })
-            FieldRow(
-                label = stringResource(R.string.summary_times_title),
-                value = settings.summaryTimes.joinToString(", ") { clockLabel(it) }.ifEmpty { stringResource(R.string.summary_times_none) },
-                onClick = { sheet = OpenSheet.SUMMARY_TIMES },
-            )
-
-            HorizontalDivider()
-            SectionTitle(stringResource(R.string.section_kinds))
-            ReminderCategory.entries.forEach { kind ->
-                FieldRow(stringResource(kind.labelRes()), categorySummary(settings.category(kind)), onClick = { category = kind })
-            }
-
-            HorizontalDivider()
-            SectionTitle(stringResource(R.string.section_tasks))
-            SwitchRow(
-                label = stringResource(R.string.auto_title),
-                detail = stringResource(R.string.auto_detail),
-                checked = settings.autoRemindTimedTasks,
-                onChange = { on -> viewModel.update { it.copy(autoRemindTimedTasks = on) } },
-            )
-            FieldRow(stringResource(R.string.auto_repeat_title), naggingLabel(settings.defaultNagging), onClick = { sheet = OpenSheet.AUTO_REPEAT })
-            FieldRow(stringResource(R.string.all_day_title), clockLabel(settings.allDayTime), onClick = { clock = ClockFor.ALL_DAY })
-
-            HorizontalDivider()
-            SectionTitle(stringResource(R.string.section_choices))
-            FieldRow(
-                label = stringResource(R.string.choices_leads),
-                value = settings.leadChoices.map { leadLabel(it) }.joinToString(" · "),
-                onClick = { sheet = OpenSheet.LEADS },
-            )
-            FieldRow(
-                label = stringResource(R.string.choices_snoozes),
-                value = settings.snoozeChoices.map { lengthLabel(it) }.joinToString(" · "),
-                onClick = { sheet = OpenSheet.SNOOZES },
-            )
-            FieldRow(
-                label = stringResource(R.string.choices_gaps),
-                value = settings.nagChoices.map { lengthLabel(it) }.joinToString(" · "),
-                onClick = { sheet = OpenSheet.GAPS },
-            )
-            FieldRow(
-                label = stringResource(R.string.choices_reasons),
-                value = settings.snoozeReasons.joinToString(" · ").ifEmpty { stringResource(R.string.reasons_none) },
-                onClick = { sheet = OpenSheet.REASONS },
-            )
-            FieldRow(
-                label = stringResource(R.string.routine_warning_title),
-                value = warningLabel(settings.routineWarningMinutes),
-                onClick = { sheet = OpenSheet.ROUTINE_WARNING },
-            )
-            Spacer(Modifier.height(24.dp))
+        SwitchRow(
+            label = stringResource(R.string.quiet_title),
+            detail = stringResource(R.string.quiet_detail),
+            checked = settings.quietHours.enabled,
+            onChange = { on -> viewModel.update { it.copy(quietHours = it.quietHours.copy(enabled = on)) } },
+        )
+        if (settings.quietHours.enabled) {
+            FieldRow(stringResource(R.string.quiet_from), clockLabel(settings.quietHours.from), onClick = { clock = ClockFor.QUIET_FROM })
+            FieldRow(stringResource(R.string.quiet_until), clockLabel(settings.quietHours.until), onClick = { clock = ClockFor.QUIET_UNTIL })
         }
+        FieldRow(stringResource(R.string.limit_title), limitLabel(settings.dailyLimit), onClick = { sheet = OpenSheet.DAILY_LIMIT })
+        FieldRow(
+            label = stringResource(R.string.summary_times_title),
+            value = settings.summaryTimes.joinToString(", ") { clockLabel(it) }.ifEmpty { stringResource(R.string.summary_times_none) },
+            onClick = { sheet = OpenSheet.SUMMARY_TIMES },
+        )
+
+        HorizontalDivider()
+        SectionTitle(stringResource(R.string.section_kinds))
+        ReminderCategory.entries.forEach { kind ->
+            FieldRow(stringResource(kind.labelRes()), categorySummary(settings.category(kind)), onClick = { category = kind })
+        }
+
+        HorizontalDivider()
+        SectionTitle(stringResource(R.string.section_tasks))
+        SwitchRow(
+            label = stringResource(R.string.auto_title),
+            detail = stringResource(R.string.auto_detail),
+            checked = settings.autoRemindTimedTasks,
+            onChange = { on -> viewModel.update { it.copy(autoRemindTimedTasks = on) } },
+        )
+        FieldRow(stringResource(R.string.auto_repeat_title), naggingLabel(settings.defaultNagging), onClick = { sheet = OpenSheet.AUTO_REPEAT })
+        FieldRow(stringResource(R.string.all_day_title), clockLabel(settings.allDayTime), onClick = { clock = ClockFor.ALL_DAY })
+
+        HorizontalDivider()
+        SectionTitle(stringResource(R.string.section_choices))
+        FieldRow(
+            label = stringResource(R.string.choices_leads),
+            value = settings.leadChoices.map { leadLabel(it) }.joinToString(" · "),
+            onClick = { sheet = OpenSheet.LEADS },
+        )
+        FieldRow(
+            label = stringResource(R.string.choices_snoozes),
+            value = settings.snoozeChoices.map { lengthLabel(it) }.joinToString(" · "),
+            onClick = { sheet = OpenSheet.SNOOZES },
+        )
+        FieldRow(
+            label = stringResource(R.string.choices_gaps),
+            value = settings.nagChoices.map { lengthLabel(it) }.joinToString(" · "),
+            onClick = { sheet = OpenSheet.GAPS },
+        )
+        FieldRow(
+            label = stringResource(R.string.choices_reasons),
+            value = settings.snoozeReasons.joinToString(" · ").ifEmpty { stringResource(R.string.reasons_none) },
+            onClick = { sheet = OpenSheet.REASONS },
+        )
+        FieldRow(
+            label = stringResource(R.string.routine_warning_title),
+            value = warningLabel(settings.routineWarningMinutes),
+            onClick = { sheet = OpenSheet.ROUTINE_WARNING },
+        )
+        Spacer(Modifier.height(24.dp))
     }
 
     when (sheet) {
@@ -374,7 +370,7 @@ private fun CategorySheet(
     onDismiss: () -> Unit,
 ) {
     AnujBottomSheet(onDismiss = onDismiss, title = stringResource(kind.labelRes())) {
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.withinThumbReach().verticalScroll(rememberScrollState())) {
             SwitchRow(stringResource(R.string.kind_enabled), settings.enabled, { on -> onChange { it.copy(enabled = on) } })
             if (settings.enabled) {
                 if (kind != ReminderCategory.SUMMARY) {

@@ -270,7 +270,7 @@ class AppJourneyTest {
         // Display: the second set of colours and the hand the screens are laid out for.
         tapText("Theme, colours, text size, which hand")
         waitForText("Right hand")
-        waitForText("Start lists lower")
+        waitForText("Pull screens down to the thumb")
         tapText("Colours")
         tapText("Ivory")
         tapLabel("Back")

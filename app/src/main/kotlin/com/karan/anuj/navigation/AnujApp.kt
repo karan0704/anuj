@@ -6,8 +6,6 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -35,6 +33,8 @@ import androidx.navigation.navArgument
 import com.karan.anuj.R
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.AnujScaffold
+import com.karan.anuj.core.ui.components.CompactNavItem
+import com.karan.anuj.core.ui.components.CompactNavigationBar
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.feature.place.settings.PlacesScreen
 import com.karan.anuj.feature.place.task.TaskPlaceField
@@ -144,9 +144,9 @@ fun AnujApp(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (onTab) {
-                NavigationBar {
+                CompactNavigationBar {
                     TopLevelDestination.entries.forEach { destination ->
-                        NavigationBarItem(
+                        CompactNavItem(
                             selected = currentDestination?.hierarchy?.any { it.route == destination.route } == true,
                             onClick = { navController.switchTab(destination.route) },
                             icon = { Icon(destination.icon, contentDescription = null) },
@@ -154,7 +154,7 @@ fun AnujApp(
                         )
                     }
                     /** "Ask" opens the assistant. It sits in the bar so the thumb reaches it from every tab. */
-                    NavigationBarItem(
+                    CompactNavItem(
                         selected = false,
                         onClick = { assistantOpen = true },
                         icon = { Icon(painterResource(R.drawable.ic_ask), contentDescription = null) },

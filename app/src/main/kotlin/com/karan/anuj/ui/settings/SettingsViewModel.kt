@@ -8,6 +8,7 @@ import com.karan.anuj.core.domain.settings.HandSide
 import com.karan.anuj.core.domain.settings.ObserveSettingsUseCase
 import com.karan.anuj.core.domain.settings.TextScale
 import com.karan.anuj.core.domain.settings.ThemeMode
+import com.karan.anuj.core.domain.settings.ThumbReach
 import com.karan.anuj.core.domain.settings.UpdateSettingUseCase
 import com.karan.anuj.feature.task.common.WriteScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -37,6 +38,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setHandSide(side: HandSide) {
         writes.launch { updateSetting.handSide(side) }
+    }
+
+    fun setThumbReach(reach: ThumbReach) {
+        writes.launch { updateSetting.thumbReach(reach) }
     }
 
     fun setLowerLists(lower: Boolean) {

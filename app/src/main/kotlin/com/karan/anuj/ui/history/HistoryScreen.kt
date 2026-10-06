@@ -2,11 +2,8 @@ package com.karan.anuj.ui.history
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,7 +26,7 @@ import com.karan.anuj.core.domain.history.ObserveHistoryUseCase
 import com.karan.anuj.core.domain.reminder.ReminderEventKind
 import com.karan.anuj.core.domain.reminder.ZoneSource
 import com.karan.anuj.core.ui.components.ChoiceChips
-import com.karan.anuj.core.ui.components.ScreenHeader
+import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.ScreenPadding
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -93,33 +90,34 @@ fun HistoryScreen(onBack: () -> Unit, viewModel: HistoryViewModel = hiltViewMode
     val reminders by viewModel.reminders.collectAsStateWithLifecycle()
     var kind by rememberSaveable { mutableStateOf(HistoryKind.EDITS) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ScreenHeader(
-            title = stringResource(R.string.history_title),
-            onBack = onBack,
-            backLabel = stringResource(R.string.settings_back),
-        )
-        ChoiceChips(
-            options = HistoryKind.entries,
-            selected = kind,
-            label = { stringResource(it.label) },
-            onSelect = { kind = it },
-            modifier = Modifier.padding(horizontal = ScreenPadding),
-        )
+    OneHandList(
+        title = stringResource(R.string.history_title),
+        onBack = onBack,
+    ) {
+        item(key = "history_chips") {
+            ChoiceChips(
+                options = HistoryKind.entries,
+                selected = kind,
+                label = { stringResource(it.label) },
+                onSelect = { kind = it },
+                modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
+            )
+        }
 
         val empty = when (kind) {
             HistoryKind.EDITS -> edits?.isEmpty() == true
             HistoryKind.REMINDERS -> reminders?.isEmpty() == true
         }
         if (empty) {
-            Text(
-                stringResource(R.string.history_empty),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(ScreenPadding),
-            )
-        }
-        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
+            item(key = "history_empty") {
+                Text(
+                    stringResource(R.string.history_empty),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(ScreenPadding),
+                )
+            }
+        } else {
             when (kind) {
                 HistoryKind.EDITS -> itemsIndexed(edits.orEmpty()) { _, line -> LogRow(line.subject, line.what, line.at) }
                 HistoryKind.REMINDERS -> itemsIndexed(reminders.orEmpty()) { _, line ->

@@ -2,7 +2,6 @@
 <resources>
     <!-- Places screen -->
     <string name="places_title">Places</string>
-    <string name="places_back">Back</string>
     <string name="places_enable">Notice places</string>
     <string name="places_enable_detail">Uses the phone\'s location. Works without internet, Wi-Fi or Bluetooth. Nothing leaves the phone.</string>
     <string name="places_closed">Also work while the app is closed</string>

@@ -92,6 +92,7 @@ The number after each feature is the phase it is built in.
 | Tracker types: duration, number, pair, counter, scale, amount-with-text | 3 |
 | Entries with edit, delete, undo, typed or voice note | 3 |
 | User-defined trackers | 3 |
+| Steps counter, from the phone's own step sensor | 3 |
 | Daily summaries and weekly trend charts | 3 |
 | Daily journal (own notes + automatic done / remaining / achievements / totals) | 3 |
 | Search across journal text | 3 |
@@ -222,6 +223,27 @@ Each phase must end in an installable, usable app (see Phased Independent Testab
 
 Phases 0–2 are the minimum that makes the app worth using daily. Phases 3–6 can be reordered freely since none depends on another, except "shopping list opens at the shop", which needs phase 5.
 
+
+## Work Agreed On 2026-10-06, Done Before Phase 3
+
+Asked for by the developer after using the `ui-refresh` build on his phone. Each is its own branch and ends in an installable build. Order: A, R, B, C, D, E, F, then the numbered phases that are left (3, 6, 7, 8, 9, 10).
+
+| Phase | Name | What gets built | Database change | Status |
+|---|---|---|---|---|
+| A | Layout base | One frame for every screen: opens at the top, pulls down to the thumb, the title stays on top, the last row rests at the bottom or above the add button, a scroll mark. Rule in `ui.md`, "Thumb-First Screens" | No | Built on `theme-selection`, with the eight colour sets and the "how far a screen comes down" setting |
+| R | Reliability and size | Says on opening that the phone had stopped the app and which reminders were missed; the Reminder check explains the phone maker's cleaners; a build for the phone's own chip only; the offline speech model left out until phase 10 | No | Not started |
+| B | Navigation and controls | The "Agreed, not built yet" list in `ui.md` | No | Not started |
+| C | App lock | "Unlock with": the phone's lock (as now) or a PIN of the app's own, digits on a number pad, stored scrambled. A build can carry a one-time switch that clears a forgotten PIN and falls back to the phone's lock; it installs over the app and keeps the data, and needs the same signing key | No | Not started |
+| D | Reminders | A reminder can sit under a named parent ("Migraine medication" holding its tablets, each with its own name, times, repeat and style); "Important" (through quiet hours and the daily limit, repeats until answered); skip one day and come back by itself; an optional repeat gap per time of day; today's reminders shown in the Today section with a tick; "Remind me" on an inbox item | Yes | Not started |
+| E | Places | A leaving list for any saved place, not only home; an item (keys, wallet) can belong to several places; a check at the usual leaving time with a box per item and "select all"; walking away with boxes open or after a snooze rings as an alarm. Covers "Where did I put it" and leave-by from area E | Yes | Not started |
+| F | Notes | Notes that stand on their own and can carry a task or a reminder; a note inside a task edited in place; a microphone that writes what is said; a strip of editing keys under the note (cursor by letter and by word, to the start and end, select, copy, paste, delete a letter, delete a word) | Yes | Not started |
+
+**What a phone can and cannot do, found on 2026-10-06**
+- **A force-stopped app cannot wake itself.** The developer's phone (Redmi Note 9 Pro Max, Android 12, MIUI 14) force-stopped the app on 2026-10-04 at 22:09, reason "LockScreenClean", and no reminder arrived until he opened it on 2026-10-06. Android deletes a stopped app's alarm and blocks its receivers, the restart one included, until the user opens it. The code was right; only the phone's settings prevent it, and the app can only say afterwards what was missed. Read it with `adb shell dumpsys activity exit-info com.karan.anuj`.
+- **Leaving a place is not known to 50 metres.** 100 to 150 metres within a minute or two is realistic.
+- **The app's size is the debug build's.** Of 120 MB: the offline speech model 68 MB, native code for three chip types the phone does not have 42 MB, unshrunk code 34 MB. Of 72 MB of data, 69 MB is a second copy of the speech model.
+- **Names stay in code.** The developer asked whether table, column and screen names should move into the database to save space. They do not: all the app's text is about 1 MB, Room checks table and column names when building, and screen text belongs in `strings.xml`.
+
 ---
 
 ## Feature Details Worth Not Re-Deriving
@@ -274,7 +296,7 @@ Phases 0–2 are the minimum that makes the app worth using daily. Phases 3–6 
 
 **Steps (2026-10-04)** — there is one kind of step: a sub-task. The separate checklist was removed in database version 4, whose migration turned every checklist line into a step. Do not add a second, lighter kind of line again.
 
-**Screens (2026-10-04)** — three tabs (Today, Tasks, Inbox) and Ask. A tab's list is a `OneHandList`: the read-only top (clock, title) never moves, the list starts lowered, and search and the menu ride at its head on the side of the chosen hand. **The developer has asked for this to change** (titles and the clock should scroll, every screen should be scrollable to the thumb, lists start from the bottom, scroll bars everywhere); the request is written in `rules/ui.md` under "Thumb-First Scrolling" and is not built yet. A screen opens with few controls; the rest is under a `MoreRow` that says what is set. Settings is a tree opened from the home menu: one row per branch, one screen per branch.
+**Screens (2026-10-06)** — three tabs (Today, Tasks, Inbox) and Ask, until phase B changes the bar. Every screen sits in `OneHandList` or `OneHandColumn`, which give it its bar, its scroll mark and the pull-down to the thumb; the rule is in `rules/ui.md` under "Thumb-First Screens". A screen opens with few controls; the rest is under a `MoreRow` that says what is set. Settings is a tree opened from the home menu: one row per branch, one screen per branch.
 
 **Phase 5 status (2026-10-04)** — built: places (saved, only visited, ignored, home), noticing a spot after a stay or after returning often and asking once, a task tied to a place for arriving or for leaving, the leaving list (told which steps are open on leaving; steps start fresh only after settling back home), Google location first with GPS as fallback, a check each time the app opens and about every 15 minutes in the background when "Allow all the time" is granted. Not built yet: Wi-Fi and Bluetooth as extra signals, photo proof on a step, the "where did I put it" log, leave-by alerts, the movement sensor for staying "at home" indoors (the rule "a vague reading never means left" covers that case for now), and showing reminders in the Today list.
 
@@ -310,6 +332,11 @@ Every entry can carry a typed or voice note. Heart rate is typed in or imported 
 **Automatic task breakdown** — cannot be done well offline: needs an online AI model or built-in templates. **Not decided yet.**
 
 **Server / gRPC** — the app has no backend. gRPC only applies if device-to-device sync or a web version is wanted later (phase 10). **Not decided yet.**
+
+## Asked For On 2026-10-06, Not Scheduled
+- **Adding a task by speaking to Gemini or Google Assistant.** Needs research first: the route is Google's App Actions, which as far as is known needs the app in the Play Console and offers a limited list of commands. Until then: the app's own assistant, sharing into the inbox (phase 6), or Google Calendar sync (phase 10).
+- **A phone app** (dialer, contacts, call log, export, merge duplicates, quick replies, flash on ring, flip to silence). Possible as the phone's default dialer, as a separate app. Call recording is blocked by Android for apps that are not part of the phone's system.
+- **A music app.** Possible and small, as a separate app.
 
 ## Ideas Noted In The Vault, Not Scheduled
 

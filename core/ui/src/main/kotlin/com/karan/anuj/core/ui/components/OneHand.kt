@@ -1,40 +1,85 @@
 package com.karan.anuj.core.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.karan.anuj.core.ui.R
+import kotlin.math.roundToInt
 
 /** Which thumb the app is laid out for. */
-enum class Hand(val corner: Alignment, val side: Arrangement.Horizontal) {
-    RIGHT(Alignment.BottomEnd, Arrangement.End),
-    LEFT(Alignment.BottomStart, Arrangement.Start),
+enum class Hand(val corner: Alignment) {
+    RIGHT(Alignment.BottomEnd),
+    LEFT(Alignment.BottomStart),
     ;
 
     companion object {
@@ -46,65 +91,378 @@ enum class Hand(val corner: Alignment, val side: Arrangement.Horizontal) {
 /**
  * How the screens are arranged for use with one hand.
  *
- * @property lowerLists a list starts part of the way down the screen, where
- * the thumb is, and rises to the top as it is scrolled
+ * @property hand which thumb controls are placed for
+ * @property lowerLists whether a screen can be pulled down toward the thumb
+ * @property reachFraction how far down the screen the title comes when pulled, as a share of the screen's height
  */
-data class OneHand(val hand: Hand = Hand.RIGHT, val lowerLists: Boolean = true)
+data class OneHand(
+    val hand: Hand = Hand.RIGHT,
+    val lowerLists: Boolean = true,
+    val reachFraction: Float = DEFAULT_REACH_FRACTION,
+)
+
+private const val DEFAULT_REACH_FRACTION = 0.33f
 
 /** Supplied once by the app shell, from the user's settings. */
 val LocalOneHand = staticCompositionLocalOf { OneHand() }
 
-/** How much of the screen's height a list is lowered by before it is scrolled. */
-private const val REACH_FRACTION = 0.22f
+/**
+ * The room left at the end of a list that has the round add button over it,
+ * so the last row comes to rest a little above the button instead of under it.
+ */
+val AddButtonClearance: Dp = 96.dp
+
+private val ScrollThumbWidth = 4.dp
+private val ScrollThumbInset = 3.dp
+private val ScrollThumbShortest = 28.dp
+private const val SCROLL_THUMB_ALPHA = 0.45f
+
+/** The bar's own side padding; the title adds the rest so it lines up with the rows at [ScreenPadding]. */
+private val BarEdge = 4.dp
 
 /**
- * A tab's main list, arranged so the things that are tapped come to the
- * thumb and the things that are only read stay where they are.
+ * How far a screen has been pulled down toward the thumb.
  *
- * [top] is read-only (the clock, a title) and never moves. Under it the list
- * starts lowered; [actions] is the first thing in the list, so search and the
- * menu sit beside the thumb at rest. Scrolling carries the list and its
- * actions up together until the actions dock under [top], where they stay
- * while the rows pass beneath.
+ * A screen opens with its title at the top. Dragging down when it is already
+ * at its start lowers the whole screen, title first, until the title is at
+ * the height the user chose, and it stays there. Dragging up raises it back
+ * before anything scrolls, so the last row can never be lifted off the bottom
+ * edge.
+ */
+@Stable
+class ThumbPull internal constructor(private val farthestPx: Float) {
+    var offsetPx by mutableFloatStateOf(0f)
+        private set
+
+    fun reset() {
+        offsetPx = 0f
+    }
+
+    val connection = object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (available.y >= 0f || offsetPx == 0f) return Offset.Zero
+            val before = offsetPx
+            offsetPx = (offsetPx + available.y).coerceAtLeast(0f)
+            return Offset(0f, offsetPx - before)
+        }
+
+        /** Only a finger lowers the screen: a list flung back to its start must stop there, not carry on down. */
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            if (available.y <= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
+            val before = offsetPx
+            offsetPx = (offsetPx + available.y).coerceAtMost(farthestPx)
+            return Offset(0f, offsetPx - before)
+        }
+    }
+}
+
+/**
+ * The pull-down for one screen, sized from the user's reach setting. With the
+ * keyboard open the screen goes back to the top, so the field being typed in
+ * is not pushed under the keyboard.
+ */
+@Composable
+fun rememberThumbPull(): ThumbPull {
+    val oneHand = LocalOneHand.current
+    val density = LocalDensity.current
+    val reach = LocalConfiguration.current.screenHeightDp.dp * oneHand.reachFraction
+    val farthestPx = if (oneHand.lowerLists) with(density) { reach.toPx() } else 0f
+    val pull = remember(farthestPx) { ThumbPull(farthestPx) }
+
+    val keyboardOpen = WindowInsets.ime.getBottom(density) > 0
+    LaunchedEffect(keyboardOpen) { if (keyboardOpen) pull.reset() }
+    return pull
+}
+
+/** Keeps a sheet's scrolling content no taller than the part of the screen below the thumb line. */
+@Composable
+fun Modifier.withinThumbReach(): Modifier {
+    val oneHand = LocalOneHand.current
+    val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    /** With the keyboard open there is too little room left to give any of it away. */
+    if (!oneHand.lowerLists || keyboardOpen) return this
+    return heightIn(max = LocalConfiguration.current.screenHeightDp.dp * (1f - oneHand.reachFraction))
+}
+
+/**
+ * Draws the thin position mark down the edge of a scrolling area.
  *
- * @param bottomSpace room after the last row, so it can scroll clear of an add button
+ * @param shown how much of the content fits in the area, 0 to 1
+ * @param progress how far the content has been scrolled, 0 to 1
+ * @param atStart draws on the leading edge, for the left hand
+ */
+private fun ContentDrawScope.drawScrollThumb(shown: Float, progress: Float, color: Color, atStart: Boolean) {
+    val thumbHeight = (size.height * shown).coerceAtLeast(ScrollThumbShortest.toPx()).coerceAtMost(size.height)
+    val width = ScrollThumbWidth.toPx()
+    val inset = ScrollThumbInset.toPx()
+    drawRoundRect(
+        color = color.copy(alpha = SCROLL_THUMB_ALPHA),
+        topLeft = Offset(if (atStart) inset else size.width - width - inset, (size.height - thumbHeight) * progress),
+        size = Size(width, thumbHeight),
+        cornerRadius = CornerRadius(width / 2, width / 2),
+    )
+}
+
+/**
+ * The position mark for a lazy list. A lazy list does not know its full
+ * height, so it is estimated from the rows on screen; that is steady enough
+ * for the mark to move smoothly with the finger.
+ */
+fun Modifier.drawThumbScrollbar(state: LazyListState, color: Color, atStart: Boolean): Modifier = drawWithContent {
+    drawContent()
+    val layout = state.layoutInfo
+    val visible = layout.visibleItemsInfo
+    val canScroll = state.canScrollForward || state.canScrollBackward
+    if (visible.isEmpty() || !canScroll) return@drawWithContent
+
+    val averageRow = visible.sumOf { it.size }.toFloat() / visible.size
+    val viewport = (layout.viewportEndOffset - layout.viewportStartOffset).toFloat()
+    val total = (averageRow * layout.totalItemsCount).coerceAtLeast(viewport)
+    val scrolled = state.firstVisibleItemIndex * averageRow + state.firstVisibleItemScrollOffset
+    val farthest = (total - viewport).coerceAtLeast(1f)
+    drawScrollThumb(viewport / total, (scrolled / farthest).coerceIn(0f, 1f), color, atStart)
+}
+
+/** The position mark for an ordinary scrolling column, whose full height is known exactly. */
+fun Modifier.drawThumbScrollbar(state: ScrollState, color: Color, atStart: Boolean): Modifier = drawWithContent {
+    drawContent()
+    if (state.maxValue == 0) return@drawWithContent
+    val viewport = size.height
+    drawScrollThumb(
+        shown = viewport / (state.maxValue + viewport),
+        progress = state.value.toFloat() / state.maxValue,
+        color = color,
+        atStart = atStart,
+    )
+}
+
+/**
+ * The bar at the head of every screen: the title, the back arrow on a pushed
+ * screen, and the screen's buttons on the side of the chosen hand. The title
+ * starts at [ScreenPadding], in line with the rows under it.
+ */
+@Composable
+fun ThumbBar(
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    onBack: (() -> Unit)? = null,
+    actions: (@Composable RowScope.() -> Unit)? = null,
+) {
+    val rightHand = LocalOneHand.current.hand == Hand.RIGHT
+    val back: @Composable () -> Unit = {
+        if (onBack != null) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+            }
+        }
+    }
+    val buttons: @Composable RowScope.() -> Unit = { actions?.invoke(this) }
+    /** Whatever sits before the title brings its own inner space, so the title only keeps a small gap from it. */
+    val somethingBeforeTitle = if (rightHand) onBack != null else actions != null
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides MinTouchTarget) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = MinTouchTarget)
+                    .padding(horizontal = BarEdge),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (rightHand) back() else buttons()
+                Text(
+                    text = title.orEmpty(),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = if (somethingBeforeTitle) BarEdge else ScreenPadding - BarEdge, end = BarEdge),
+                )
+                if (rightHand) buttons() else back()
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+/**
+ * The frame of every screen that is a list.
+ *
+ * The screen opens with its bar at the top. The bar stays there while the
+ * rows pass under it, the last row stops at the bottom edge, and the whole
+ * screen can be pulled down so the bar and the first rows come to the thumb
+ * (see [ThumbPull]).
+ *
+ * @param top drawn above the bar and scrolled away with the rows, as the clock is on the home screen
+ * @param bottomSpace room after the last row; [AddButtonClearance] on a screen with the add button
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun OneHandList(
-    top: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    top: (@Composable () -> Unit)? = null,
+    title: String? = null,
+    onBack: (() -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
-    bottomSpace: Dp = 96.dp,
+    bottomSpace: Dp = 0.dp,
+    listState: LazyListState = rememberLazyListState(),
     content: LazyListScope.() -> Unit,
 ) {
-    val oneHand = LocalOneHand.current
-    val reach = LocalConfiguration.current.screenHeightDp.dp * REACH_FRACTION
+    val pull = rememberThumbPull()
+    val leftHand = LocalOneHand.current.hand == Hand.LEFT
+    val markColor = MaterialTheme.colorScheme.primary
 
-    Column(modifier = modifier.fillMaxSize()) {
-        top()
-        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomSpace)) {
-            if (oneHand.lowerLists) item(key = "reach") { Spacer(Modifier.height(reach)) }
-            if (actions != null) stickyHeader(key = "actions") { ThumbActions(content = actions) }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .clipToBounds()
+            .nestedScroll(pull.connection),
+    ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .offset { IntOffset(0, pull.offsetPx.roundToInt()) }
+                .drawThumbScrollbar(listState, markColor, atStart = leftHand),
+            contentPadding = PaddingValues(bottom = bottomSpace),
+        ) {
+            if (top != null) item(key = "one-hand-top") { top() }
+            stickyHeader(key = "one-hand-bar") { ThumbBar(title = title, onBack = onBack, actions = actions) }
             content()
         }
     }
 }
 
-/** The row of icon buttons that rides at the head of a list, on the side of the thumb. */
+/**
+ * The frame of every screen that is a fixed set of rows (a settings branch,
+ * a form). It behaves as [OneHandList] does: the bar on top, the rows
+ * scrolling under it, the whole screen able to come down to the thumb.
+ */
 @Composable
-fun ThumbActions(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    Row(
+fun OneHandColumn(
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    onBack: (() -> Unit)? = null,
+    actions: (@Composable RowScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val pull = rememberThumbPull()
+    val scroll = rememberScrollState()
+    val leftHand = LocalOneHand.current.hand == Hand.LEFT
+    val markColor = MaterialTheme.colorScheme.primary
+
+    Box(
         modifier = modifier
-            .fillMaxWidth()
-            /** Opaque, so rows scrolling beneath the docked actions do not show through. */
-            .background(MaterialTheme.colorScheme.background)
-            .heightIn(min = MinTouchTarget)
-            .padding(horizontal = 12.dp),
-        horizontalArrangement = LocalOneHand.current.hand.side,
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
+            .fillMaxSize()
+            .clipToBounds()
+            .nestedScroll(pull.connection),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .offset { IntOffset(0, pull.offsetPx.roundToInt()) },
+        ) {
+            ThumbBar(title = title, onBack = onBack, actions = actions)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .drawThumbScrollbar(scroll, markColor, atStart = leftHand)
+                    .verticalScroll(scroll),
+                content = content,
+            )
+        }
+    }
+}
+
+/**
+ * Sleek, compact bottom navigation bar with minimal vertical height.
+ */
+@Composable
+fun CompactNavigationBar(
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    windowInsets: WindowInsets = WindowInsets.navigationBars,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Surface(
+        color = containerColor,
+        contentColor = contentColor,
+        tonalElevation = 2.dp,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(windowInsets)
+                .height(MinTouchTarget)
+                .selectableGroup()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
+    }
+}
+
+/**
+ * Compact navigation item with clear active indicator pill and concise label.
+ */
+@Composable
+fun RowScope.CompactNavItem(
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val contentColor = if (selected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Column(
+        modifier = modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            Box(
+                modifier = if (selected) {
+                    Modifier
+                        .background(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = CircleShape,
+                        )
+                        .padding(horizontal = 14.dp, vertical = 2.dp)
+                } else {
+                    Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                icon()
+            }
+            Spacer(Modifier.height(2.dp))
+            ProvideTextStyle(
+                MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            ) {
+                label()
+            }
+        }
+    }
 }
 
 /**

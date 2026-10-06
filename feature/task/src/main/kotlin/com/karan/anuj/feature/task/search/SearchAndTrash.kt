@@ -3,12 +3,10 @@ package com.karan.anuj.feature.task.search
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -50,7 +48,7 @@ import com.karan.anuj.core.domain.task.SearchTasksUseCase
 import com.karan.anuj.core.domain.task.Task
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.MinTouchTarget
-import com.karan.anuj.core.ui.components.ScreenHeader
+import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.Day
@@ -124,52 +122,51 @@ fun SearchScreen(
 
     UndoSnackbars(viewModel.undoable, snackbar, viewModel::undo)
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ScreenHeader(
-            title = stringResource(R.string.search_title),
-            onBack = onBack,
-            backLabel = stringResource(R.string.task_back),
-        )
-        OutlinedTextField(
-            value = query,
-            onValueChange = viewModel::setQuery,
-            placeholder = { Text(stringResource(R.string.search_hint)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { viewModel.setQuery("") }) {
-                        Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.search_clear))
+    OneHandList(
+        title = stringResource(R.string.search_title),
+        onBack = onBack,
+    ) {
+        item(key = "search_field") {
+            OutlinedTextField(
+                value = query,
+                onValueChange = viewModel::setQuery,
+                placeholder = { Text(stringResource(R.string.search_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { viewModel.setQuery("") }) {
+                            Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.search_clear))
+                        }
                     }
-                }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = ScreenPadding)
-                .focusRequester(focus),
-        )
-        Spacer(Modifier.height(8.dp))
-
-        if (query.isNotBlank() && results.isEmpty()) {
-            Text(
-                stringResource(R.string.search_empty),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(ScreenPadding),
+                    .padding(horizontal = ScreenPadding, vertical = 8.dp)
+                    .focusRequester(focus),
             )
+        }
+
+        if (query.isNotBlank() && results.isEmpty()) {
+            item(key = "search_empty") {
+                Text(
+                    stringResource(R.string.search_empty),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(ScreenPadding),
+                )
+            }
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(results, key = { it.id.value }) { task ->
-                    TaskRow(
-                        task = task,
-                        today = today,
-                        onToggleDone = { viewModel.toggleDone(task) },
-                        onClick = { onOpenTask(task.id) },
-                    )
-                }
+            items(results, key = { it.id.value }) { task ->
+                TaskRow(
+                    task = task,
+                    today = today,
+                    onToggleDone = { viewModel.toggleDone(task) },
+                    onClick = { onOpenTask(task.id) },
+                )
             }
         }
     }
@@ -218,54 +215,52 @@ fun TrashScreen(
     var confirmingAll by rememberSaveable { mutableStateOf(false) }
     val list = trashed
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ScreenHeader(
-            title = stringResource(R.string.trash_title),
-            onBack = onBack,
-            backLabel = stringResource(R.string.task_back),
-        ) {
+    OneHandList(
+        title = stringResource(R.string.trash_title),
+        onBack = onBack,
+        actions = {
             if (!list.isNullOrEmpty()) {
                 TextButton(onClick = { confirmingAll = true }) { Text(stringResource(R.string.trash_empty_all)) }
             }
-        }
-
+        },
+    ) {
         if (list != null && list.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ScreenPadding, vertical = 48.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(stringResource(R.string.trash_empty_title), style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.trash_empty_body),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
+            item(key = "trash_empty") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ScreenPadding, vertical = 48.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(stringResource(R.string.trash_empty_title), style = MaterialTheme.typography.titleLarge)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.trash_empty_body),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(list.orEmpty(), key = { it.id.value }) { task ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = MinTouchTarget)
-                            .padding(start = ScreenPadding, end = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            task.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = { viewModel.restore(task.id) }) { Text(stringResource(R.string.trash_restore)) }
-                        IconButton(onClick = { confirmingId = task.id.value }) {
-                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.trash_delete_forever))
-                        }
+            items(list.orEmpty(), key = { it.id.value }) { task ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = MinTouchTarget)
+                        .padding(start = ScreenPadding, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        task.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { viewModel.restore(task.id) }) { Text(stringResource(R.string.trash_restore)) }
+                    IconButton(onClick = { confirmingId = task.id.value }) {
+                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.trash_delete_forever))
                     }
                 }
             }

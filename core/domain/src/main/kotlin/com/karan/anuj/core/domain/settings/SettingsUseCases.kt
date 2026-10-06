@@ -34,6 +34,8 @@ class UpdateSettingUseCase @Inject constructor(
 
     suspend fun handSide(side: HandSide) = tracked { repository.setHandSide(side) }
 
+    suspend fun thumbReach(reach: ThumbReach) = tracked { repository.setThumbReach(reach) }
+
     suspend fun lowerLists(lower: Boolean) = tracked { repository.setLowerLists(lower) }
 
     suspend fun appLock(enabled: Boolean) = tracked { repository.setAppLockEnabled(enabled) }
@@ -67,6 +69,7 @@ class UpdateSettingUseCase @Inject constructor(
         "colourStyle" to colourStyle.name,
         "textScale" to textScale.name,
         "handSide" to handSide.name,
+        "thumbReach" to thumbReach.name,
         "lowerLists" to lowerLists.toString(),
         "appLockEnabled" to appLockEnabled.toString(),
         "onboardingDone" to onboardingDone.toString(),

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -74,9 +73,11 @@ import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.MoreRow
-import com.karan.anuj.core.ui.components.ScreenHeader
+import com.karan.anuj.core.ui.components.OneHandColumn
+import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SectionTitle
+import com.karan.anuj.core.ui.components.ThumbBar
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.CarryOverSheet
 import com.karan.anuj.feature.task.common.Day
@@ -140,18 +141,22 @@ fun TaskDetailScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         when (val current = state) {
-            TaskDetailUiState.Loading -> DetailHeader(onBack = onBack)
+            TaskDetailUiState.Loading -> ThumbBar(title = stringResource(R.string.detail_title), onBack = onBack)
             TaskDetailUiState.Gone -> {
-                DetailHeader(onBack = onBack)
-                Text(
-                    stringResource(R.string.detail_gone),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(ScreenPadding),
-                )
+                OneHandColumn(
+                    title = stringResource(R.string.detail_title),
+                    onBack = onBack,
+                ) {
+                    Text(
+                        stringResource(R.string.detail_gone),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(ScreenPadding),
+                    )
+                }
             }
             is TaskDetailUiState.Loaded ->
                 LoadedTask(current.detail, current.day, current.preferences, viewModel, onBack, onOpenTask, onPlaySteps, extraFields)
@@ -177,16 +182,6 @@ private fun RemovedPartSnackbars(viewModel: TaskDetailViewModel, snackbar: Snack
     }
 }
 
-/** @param routine a task that repeats is called a routine everywhere, here too */
-@Composable
-private fun DetailHeader(onBack: () -> Unit, routine: Boolean = false) {
-    ScreenHeader(
-        title = stringResource(if (routine) R.string.kind_routine else R.string.detail_title),
-        onBack = onBack,
-        backLabel = stringResource(R.string.task_back),
-    )
-}
-
 @Composable
 private fun LoadedTask(
     detail: TaskDetail,
@@ -206,10 +201,13 @@ private fun LoadedTask(
     var openPhotoId by rememberSaveable { mutableStateOf<String?>(null) }
     val closeSheet = { sheet = DetailSheet.NONE }
     val copyName = stringResource(R.string.detail_copy_name, task.name)
+    val title = stringResource(if (task.repetition != null) R.string.kind_routine else R.string.detail_title)
 
-    DetailHeader(onBack = onBack, routine = task.repetition != null)
-
-    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
+    OneHandList(
+        title = title,
+        onBack = onBack,
+        bottomSpace = 48.dp,
+    ) {
         detail.parent?.let { parent ->
             item(key = "parent") {
                 TextButton(onClick = { onOpenTask(parent.id) }, modifier = Modifier.padding(horizontal = 12.dp)) {

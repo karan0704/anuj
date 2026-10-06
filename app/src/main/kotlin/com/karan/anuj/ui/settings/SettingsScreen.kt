@@ -1,12 +1,8 @@
 package com.karan.anuj.ui.settings
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,10 +23,11 @@ import com.karan.anuj.core.domain.settings.ColourStyle
 import com.karan.anuj.core.domain.settings.HandSide
 import com.karan.anuj.core.domain.settings.TextScale
 import com.karan.anuj.core.domain.settings.ThemeMode
+import com.karan.anuj.core.domain.settings.ThumbReach
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.FieldRow
-import com.karan.anuj.core.ui.components.ScreenHeader
+import com.karan.anuj.core.ui.components.OneHandColumn
 import com.karan.anuj.core.ui.components.SwitchRow
 import com.karan.anuj.feature.reminder.settings.ReminderSettingsRows
 import com.karan.anuj.feature.task.settings.TaskSettingsRows
@@ -54,22 +51,18 @@ enum class SettingsSection(val route: String, @StringRes val title: Int, @String
 /** The root of the settings tree: one row per branch and nothing else. */
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onOpen: (SettingsSection) -> Unit) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        ScreenHeader(
-            title = stringResource(R.string.settings_title),
-            onBack = onBack,
-            backLabel = stringResource(R.string.settings_back),
-        )
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-            SettingsSection.entries.forEach { section ->
-                FieldRow(
-                    label = stringResource(section.summary),
-                    value = stringResource(section.title),
-                    onClick = { onOpen(section) },
-                    valueFirst = true,
-                )
-                HorizontalDivider()
-            }
+    OneHandColumn(
+        title = stringResource(R.string.settings_title),
+        onBack = onBack,
+    ) {
+        SettingsSection.entries.forEach { section ->
+            FieldRow(
+                label = stringResource(section.summary),
+                value = stringResource(section.title),
+                onClick = { onOpen(section) },
+                valueFirst = true,
+            )
+            HorizontalDivider()
         }
     }
 }
@@ -97,28 +90,23 @@ fun SettingsSectionScreen(
     onOpenReminderCheck: () -> Unit,
     onOpenHistory: () -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        ScreenHeader(
-            title = stringResource(section.title),
-            onBack = onBack,
-            backLabel = stringResource(R.string.settings_back),
-        )
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-            when (section) {
-                SettingsSection.DISPLAY -> DisplaySettingsRows()
-                SettingsSection.TASKS -> TaskSettingsRows()
-                SettingsSection.REMINDERS -> ReminderSettingsRows(
-                    onOpenNotifications = onOpenNotifications,
-                    onOpenRegular = onOpenRegularReminders,
-                    onOpenCheck = onOpenReminderCheck,
-                )
-                SettingsSection.LOCK -> LockSettingsRows(lockAvailable, onAppLockToggled)
-                SettingsSection.BACKUP -> BackupSettingsRows()
-                SettingsSection.STORAGE -> StorageSettingsRows(onOpenHistory)
-                /** Places and voice each have a full screen of their own in their feature; the root rows open those directly. */
-                SettingsSection.PLACES, SettingsSection.VOICE -> Unit
-            }
-            Spacer(Modifier.height(24.dp))
+    OneHandColumn(
+        title = stringResource(section.title),
+        onBack = onBack,
+    ) {
+        when (section) {
+            SettingsSection.DISPLAY -> DisplaySettingsRows()
+            SettingsSection.TASKS -> TaskSettingsRows()
+            SettingsSection.REMINDERS -> ReminderSettingsRows(
+                onOpenNotifications = onOpenNotifications,
+                onOpenRegular = onOpenRegularReminders,
+                onOpenCheck = onOpenReminderCheck,
+            )
+            SettingsSection.LOCK -> LockSettingsRows(lockAvailable, onAppLockToggled)
+            SettingsSection.BACKUP -> BackupSettingsRows()
+            SettingsSection.STORAGE -> StorageSettingsRows(onOpenHistory)
+            /** Places and voice each have a full screen of their own in their feature; the root rows open those directly. */
+            SettingsSection.PLACES, SettingsSection.VOICE -> Unit
         }
     }
 }
@@ -134,6 +122,12 @@ private fun ThemeMode.labelRes(): Int = when (this) {
 private fun ColourStyle.labelRes(): Int = when (this) {
     ColourStyle.TEAL -> R.string.colours_teal
     ColourStyle.IVORY -> R.string.colours_ivory
+    ColourStyle.CHAMPAGNE_ROSE -> R.string.colours_champagne_rose
+    ColourStyle.SAGE_STONE -> R.string.colours_sage_stone
+    ColourStyle.SOFT_LAVENDER -> R.string.colours_soft_lavender
+    ColourStyle.WARM_MOCHA -> R.string.colours_warm_mocha
+    ColourStyle.MISTY_BLUE -> R.string.colours_misty_blue
+    ColourStyle.PEACH_DUSK -> R.string.colours_peach_dusk
 }
 
 @StringRes
@@ -150,8 +144,15 @@ private fun HandSide.labelRes(): Int = when (this) {
     HandSide.LEFT -> R.string.hand_left
 }
 
+@StringRes
+private fun ThumbReach.labelRes(): Int = when (this) {
+    ThumbReach.COMPACT -> R.string.reach_compact
+    ThumbReach.BALANCED -> R.string.reach_balanced
+    ThumbReach.DEEP -> R.string.reach_deep
+}
+
 /** Which choice sheet is open. Saved across rotation so the sheet does not vanish mid-choice. */
-private enum class DisplaySheet { NONE, THEME, COLOURS, TEXT_SIZE, HAND }
+private enum class DisplaySheet { NONE, THEME, COLOURS, TEXT_SIZE, HAND, THUMB_REACH }
 
 /** How the app looks and how it is laid out for the hand. Every value is a chip or a switch. */
 @Composable
@@ -164,6 +165,7 @@ private fun DisplaySettingsRows(viewModel: SettingsViewModel = hiltViewModel()) 
     FieldRow(stringResource(R.string.settings_colours), stringResource(settings.colourStyle.labelRes()), { sheet = DisplaySheet.COLOURS })
     FieldRow(stringResource(R.string.settings_text_size), stringResource(settings.textScale.labelRes()), { sheet = DisplaySheet.TEXT_SIZE })
     FieldRow(stringResource(R.string.settings_hand), stringResource(settings.handSide.labelRes()), { sheet = DisplaySheet.HAND })
+    FieldRow(stringResource(R.string.settings_thumb_reach), stringResource(settings.thumbReach.labelRes()), { sheet = DisplaySheet.THUMB_REACH })
     SwitchRow(
         label = stringResource(R.string.settings_lower_lists),
         detail = stringResource(R.string.settings_lower_lists_detail),
@@ -223,6 +225,15 @@ private fun DisplaySettingsRows(viewModel: SettingsViewModel = hiltViewModel()) 
                 stringResource(R.string.settings_hand_note),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        DisplaySheet.THUMB_REACH -> AnujBottomSheet(onDismiss = close, title = stringResource(R.string.settings_thumb_reach)) {
+            ChoiceChips(
+                options = ThumbReach.entries,
+                selected = settings.thumbReach,
+                label = { stringResource(it.labelRes()) },
+                onSelect = viewModel::setThumbReach,
             )
         }
     }

@@ -5,13 +5,10 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
@@ -37,8 +34,8 @@ import com.karan.anuj.core.domain.reminder.Reminder
 import com.karan.anuj.core.domain.reminder.ReminderTestUseCase
 import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.MinTouchTarget
+import com.karan.anuj.core.ui.components.OneHandColumn
 import com.karan.anuj.core.ui.components.PrimaryButton
-import com.karan.anuj.core.ui.components.ScreenHeader
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SectionTitle
@@ -150,51 +147,51 @@ fun ReminderCheckScreen(
         onPauseOrDispose {}
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ScreenHeader(title = stringResource(R.string.check_title), onBack = onBack, backLabel = stringResource(R.string.reminder_back))
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-            state.items.forEach { item -> CheckRow(item, onFix = { item.fix?.let(open) }) }
+    OneHandColumn(
+        title = stringResource(R.string.check_title),
+        onBack = onBack,
+    ) {
+        state.items.forEach { item -> CheckRow(item, onFix = { item.fix?.let(open) }) }
 
-            viewModel.makerTip?.let { tip ->
-                HorizontalDivider()
-                SectionTitle(stringResource(R.string.maker_title))
-                Text(
-                    stringResource(tip),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = ScreenPadding),
-                )
-                TextButton(onClick = { open(viewModel.appSettings()) }, modifier = Modifier.padding(horizontal = 12.dp)) {
-                    Text(stringResource(R.string.maker_open))
-                }
-            }
-
+        viewModel.makerTip?.let { tip ->
             HorizontalDivider()
-            SectionTitle(stringResource(R.string.test_title))
-            Column(modifier = Modifier.padding(horizontal = ScreenPadding)) {
-                Text(stringResource(R.string.test_body), style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(8.dp))
-                ChoiceChips(
-                    options = ReminderCheckViewModel.DELAY_CHOICES,
-                    selected = state.delaySeconds,
-                    label = { delayLabel(it) },
-                    onSelect = viewModel::setDelay,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = when (val test = state.test) {
-                        TestState.NotStarted -> ""
-                        TestState.Waiting -> stringResource(R.string.test_waiting)
-                        is TestState.Arrived ->
-                            if (test.secondsLate <= ON_TIME_SECONDS) stringResource(R.string.test_on_time)
-                            else stringResource(R.string.test_late, test.secondsLate)
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(Modifier.height(8.dp))
-                PrimaryButton(text = stringResource(R.string.test_send), onClick = { viewModel.sendTest(testTitle) })
-                Spacer(Modifier.height(24.dp))
+            SectionTitle(stringResource(R.string.maker_title))
+            Text(
+                stringResource(tip),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(horizontal = ScreenPadding),
+            )
+            TextButton(onClick = { open(viewModel.appSettings()) }, modifier = Modifier.padding(horizontal = 12.dp)) {
+                Text(stringResource(R.string.maker_open))
             }
+        }
+
+        HorizontalDivider()
+        SectionTitle(stringResource(R.string.test_title))
+        Column(modifier = Modifier.padding(horizontal = ScreenPadding)) {
+            Text(stringResource(R.string.test_body), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            ChoiceChips(
+                options = ReminderCheckViewModel.DELAY_CHOICES,
+                selected = state.delaySeconds,
+                label = { delayLabel(it) },
+                onSelect = viewModel::setDelay,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = when (val test = state.test) {
+                    TestState.NotStarted -> ""
+                    TestState.Waiting -> stringResource(R.string.test_waiting)
+                    is TestState.Arrived ->
+                        if (test.secondsLate <= ON_TIME_SECONDS) stringResource(R.string.test_on_time)
+                        else stringResource(R.string.test_late, test.secondsLate)
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(8.dp))
+            PrimaryButton(text = stringResource(R.string.test_send), onClick = { viewModel.sendTest(testTitle) })
+            Spacer(Modifier.height(24.dp))
         }
     }
 }

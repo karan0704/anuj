@@ -97,7 +97,11 @@ class MainActivity : FragmentActivity() {
                         )
 
                         else -> CompositionLocalProvider(
-                            LocalOneHand provides OneHand(Hand.named(current.settings.handSide.name), current.settings.lowerLists),
+                            LocalOneHand provides OneHand(
+                                hand = Hand.named(current.settings.handSide.name),
+                                lowerLists = current.settings.lowerLists,
+                                reachFraction = current.settings.thumbReach.fraction,
+                            ),
                         ) {
                             AnujApp(
                                 lockAvailable = lockAvailable,

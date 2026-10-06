@@ -6,7 +6,16 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
  * The set of colours the app is drawn in. Each has a light and a dark form,
  * so this choice and [ThemeMode] are independent.
  */
-enum class ColourStyle { TEAL, IVORY }
+enum class ColourStyle {
+    TEAL,
+    IVORY,
+    CHAMPAGNE_ROSE,
+    SAGE_STONE,
+    SOFT_LAVENDER,
+    WARM_MOCHA,
+    MISTY_BLUE,
+    PEACH_DUSK,
+}
 
 /** Which thumb the screens are laid out for: it decides the side the add button and a list's actions sit on. */
 enum class HandSide { RIGHT, LEFT }
@@ -22,11 +31,21 @@ enum class TextScale(val factor: Float) {
     EXTRA_LARGE(1.3f),
 }
 
+/**
+ * How far down the screen lists and menus start, bringing content to the thumb.
+ */
+enum class ThumbReach(val fraction: Float) {
+    COMPACT(0.20f),
+    BALANCED(0.33f),
+    DEEP(0.48f),
+}
+
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val colourStyle: ColourStyle = ColourStyle.TEAL,
     val textScale: TextScale = TextScale.NORMAL,
     val handSide: HandSide = HandSide.RIGHT,
+    val thumbReach: ThumbReach = ThumbReach.BALANCED,
     /** A list starts part of the way down the screen, within the thumb's reach, and rises as it is scrolled. */
     val lowerLists: Boolean = true,
     val appLockEnabled: Boolean = false,

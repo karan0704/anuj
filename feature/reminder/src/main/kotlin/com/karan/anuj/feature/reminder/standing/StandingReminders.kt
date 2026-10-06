@@ -5,12 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -54,12 +52,13 @@ import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.ClockDialog
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.MinTouchTarget
+import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.PrimaryButton
-import com.karan.anuj.core.ui.components.ScreenHeader
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.ToggleChips
 import com.karan.anuj.core.ui.components.clockLabel
+import com.karan.anuj.core.ui.components.withinThumbReach
 import com.karan.anuj.feature.reminder.R
 import com.karan.anuj.feature.reminder.common.GroupLabel
 import com.karan.anuj.feature.reminder.common.NaggingPicker
@@ -169,39 +168,35 @@ fun StandingRemindersScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ScreenHeader(
-            title = stringResource(R.string.regular_title),
-            onBack = onBack,
-            backLabel = stringResource(R.string.reminder_back),
-        )
-        LazyColumn(modifier = Modifier.weight(1f)) {
-            if (state.reminders.isEmpty()) {
-                item(key = "empty") {
-                    Text(
-                        stringResource(R.string.regular_empty),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 16.dp),
-                    )
-                }
-            }
-            items(state.reminders, key = { it.id.value }) { reminder ->
-                StandingRow(
-                    reminder = reminder,
-                    onOpen = { editingId = reminder.id.value },
-                    onEnabled = { on -> viewModel.update(reminder.id) { it.copy(enabled = on) } },
+    OneHandList(
+        title = stringResource(R.string.regular_title),
+        onBack = onBack,
+    ) {
+        if (state.reminders.isEmpty()) {
+            item(key = "empty") {
+                Text(
+                    stringResource(R.string.regular_empty),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 16.dp),
                 )
             }
-            item(key = "add") {
-                Column(modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 16.dp)) {
-                    GroupLabel(stringResource(R.string.regular_add))
-                    Row(horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
-                        Presets.take(2).forEach { PresetChip(it, viewModel::add) }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
-                        Presets.drop(2).forEach { PresetChip(it, viewModel::add) }
-                    }
+        }
+        items(state.reminders, key = { it.id.value }) { reminder ->
+            StandingRow(
+                reminder = reminder,
+                onOpen = { editingId = reminder.id.value },
+                onEnabled = { on -> viewModel.update(reminder.id) { it.copy(enabled = on) } },
+            )
+        }
+        item(key = "add") {
+            Column(modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 16.dp)) {
+                GroupLabel(stringResource(R.string.regular_add))
+                Row(horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
+                    Presets.take(2).forEach { PresetChip(it, viewModel::add) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
+                    Presets.drop(2).forEach { PresetChip(it, viewModel::add) }
                 }
             }
         }
@@ -285,7 +280,7 @@ private fun StandingEditorSheet(
         },
         title = reminder.title,
     ) {
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.withinThumbReach().verticalScroll(rememberScrollState())) {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },

@@ -22,19 +22,31 @@ This file is the hand-over between sessions and between coding tools. It holds w
 * One branch per phase or piece of work, stacked pull requests, nothing committed to `main`. Commit format is in `commit-format.md`; no AI attribution lines.
 * The pull requests are open and stacked in this order, none merged yet: #1 `phase-0-foundation`, #2 `phase-1-tasks`, #3 `phase-2-reminders`, #4 `quality-checks`, #5 `phase-4-voice`, #6 `ui-refresh`. New work branches from `ui-refresh`.
 
-## Where The App Stands (2026-10-04)
+## Where The App Stands (2026-10-06)
 * Package `com.karan.anuj`, database version 6, minimum Android 8 (API 26).
-* **Built**: phase 0 foundation, phase 1 tasks, phase 2 reminders, phase 4 voice (paused, see below), the code checks, and in `ui-refresh`: the Ivory colour set, the one-hand layout, one kind of step, Settings as a tree, History and storage settings with a History screen, and the first part of phase 5 Place. Details are in `features.md`.
-* **Verified on the phone**: the `ui-refresh` build installs over the previous one and opens. Nothing else in it has been checked by hand yet.
+* **Built**: phase 0 foundation, phase 1 tasks, phase 2 reminders, phase 4 voice (paused, see below), the code checks, `ui-refresh`, and on branch `theme-selection` phase A:
+  * Every screen sits in `OneHandList` or `OneHandColumn`: it opens at the top, can be pulled down to the thumb, the title stays on top, the last row rests at the bottom or above the add button. The rule is in `ui.md`, "Thumb-First Screens".
+  * Eight colour sets, light and dark, in Settings, Display.
+  * "How far a screen comes down" (a little, a third, half) and "Pull screens down to the thumb" in Settings, Display.
+  * A slimmer bottom bar, 56dp.
+* **Checked on the computer**: `./gradlew :core:domain:test testDebugUnitTest :app:assembleDebug`, Detekt and the architecture tests pass.
+* **Not yet checked by the developer on the phone**: all of phase A.
+* **The phone**: Redmi Note 9 Pro Max, Android 12, MIUI 14, arm64. Its lock-screen cleaner force-stopped the app for two days (see `features.md`); the developer has since switched that cleaner off.
 
 ## What Is Next, In Order
-1. **Thumb-first scrolling on every screen**, as written in `ui.md` under "Thumb-First Scrolling". This is the developer's latest request and replaces part of the current layout. It is written down, not built.
-2. **His feedback on the `ui-refresh` build**: the Ivory colours, the layout, whether Places reads a position (also with internet and Wi-Fi off), and how late the "you left" notice arrives with the 15 minute background check.
-3. **The rest of phase 5 Place**: Wi-Fi and Bluetooth as optional extra signals, photo proof on a step, the "where did I put it" log, leave-by alerts, the movement sensor, reminders shown in the Today list.
-4. Then the phases in `features.md` in their order (3 Tracking, 6 Scan and shopping, and so on).
+The plan is the lettered table in `features.md`, "Work Agreed On 2026-10-06".
+1. **His feedback on phase A** on the phone.
+2. **Phase R, reliability and size**, on a new branch from `theme-selection`.
+3. **Phases B to F**, in order, each on its own branch.
+4. Then the numbered phases that are left: 3, 6, 7, 8, 9, 10.
+
+## Decisions Of 2026-10-06
+* One branch per phase stays the rule. A phase is committed without asking once the checks pass; nothing is pushed until he says so.
+* A build is installed on the phone when it is connected, and the path of the install file is given as well, because he is not always connected.
+* The offline speech model is left out of the build until he asks for it back (phase 10); the code and the download step stay in the repository.
+* Forgotten app PIN: cleared by a build made for it, not by a fixed password.
 
 ## Paused Or Undecided
 * **Voice is paused until phase 10** by the developer's decision. Leave the voice code as it is. Not to be worked on unless he asks: speech with the internet off (the cause is known: `PhoneSpeechEngine` sets neither `EXTRA_PREFER_OFFLINE` nor a language, so the phone picks a language with no offline pack), calling a contact by voice, choosing the voice, renaming the app after the assistant, reading another app's screen aloud.
-* **The app is 119 MB**, mostly the offline speech model, which is also copied to app storage on first use. Unanswered question to him: leave the model and the listening service out of the build until phase 10?
 * **Unanswered**: which "Life Reset" app he meant as a design reference (the others were Structured, Taskito and Me+).
 * **Asked for, not scheduled**: a small cartoon companion that talks about the tasks; OCR (phase 6); missed-call follow-up.

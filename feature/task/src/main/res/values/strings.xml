@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Shared -->
-    <string name="task_back">Back</string>
     <string name="task_add">Add</string>
     <string name="task_save">Save</string>
     <string name="task_cancel">Cancel</string>

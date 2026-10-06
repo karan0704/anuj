@@ -25,7 +25,7 @@ The app's name is **Anuj** (the project folder and vault folder keep their "Mast
 
 **Requirement Ambiguity Protocol** (what to do while a question is open): if a requirement is unclear, ask the clarifying question — but don't let work sit fully blocked on the answer. Implement the standard / common-practice version of that piece in the meantime, and mark it explicitly as an **assumption pending confirmation** (in code comments, the commit body, and the log/journal entry). Once the developer confirms, revisit that logic and adjust it to match — do not treat the standard version as final until confirmed.
 
-**Thumb First**: the app's first job on screen is to be usable with one thumb, right or left. Anything that is tapped must be able to come down to the thumb; nothing tappable may be stuck at the top of a screen. The full rule, and what is still to be built for it, is in `rules/ui.md` under "Thumb-First Scrolling".
+**Thumb First**: the app's first job on screen is to be usable with one thumb, right or left. Anything that is tapped must be able to come down to the thumb; nothing tappable may be stuck at the top of a screen. A screen opens from the top and can be pulled down to the thumb; the full rule is in `rules/ui.md` under "Thumb-First Screens".
 
 **A User-Facing Value Is A Setting With A Default**: a time, a length, a count, or anything the app would throw away by itself is the user's to change in Settings, and the default must be safe (the app deletes nothing unless asked). See `rules/clean-code.md`.
 

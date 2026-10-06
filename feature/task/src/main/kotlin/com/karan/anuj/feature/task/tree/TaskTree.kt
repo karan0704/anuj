@@ -18,10 +18,10 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -47,11 +47,11 @@ import com.karan.anuj.core.domain.task.TagId
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.task.TaskNode
 import com.karan.anuj.core.domain.task.TaskTree
+import com.karan.anuj.core.ui.components.AddButtonClearance
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.LocalOneHand
 import com.karan.anuj.core.ui.components.OneHandList
-import com.karan.anuj.core.ui.components.ScreenHeader
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.Day
@@ -176,7 +176,8 @@ fun TaskTreeScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         OneHandList(
-            top = { ScreenHeader(title = stringResource(R.string.tasks_title)) },
+            title = stringResource(R.string.tasks_title),
+            bottomSpace = AddButtonClearance,
             actions = {
                 IconButton(onClick = onOpenSearch) {
                     Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.tasks_search))

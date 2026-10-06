@@ -28,6 +28,7 @@ import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.ToggleChips
+import com.karan.anuj.core.ui.components.withinThumbReach
 import com.karan.anuj.feature.reminder.R
 import com.karan.anuj.feature.reminder.common.NaggingPicker
 import com.karan.anuj.feature.reminder.common.StylePicker
@@ -115,7 +116,7 @@ fun TaskReminderField(taskId: TaskId, hasDay: Boolean) {
 
     if (open) {
         AnujBottomSheet(onDismiss = { open = false }, title = stringResource(R.string.remind_title)) {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+            Column(modifier = Modifier.withinThumbReach().verticalScroll(rememberScrollState())) {
                 ToggleChips(
                     /** A time this task already has stays on offer after it has been taken out of the settings. */
                     options = (state.settings.leadChoices + plan.leads).distinct().sorted(),

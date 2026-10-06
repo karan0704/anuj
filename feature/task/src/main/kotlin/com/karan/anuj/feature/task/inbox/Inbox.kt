@@ -44,8 +44,8 @@ import com.karan.anuj.core.domain.task.TaskDraft
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.OneHandList
-import com.karan.anuj.core.ui.components.ScreenHeader
 import com.karan.anuj.core.ui.components.ScreenPadding
+import com.karan.anuj.core.ui.components.ThumbBar
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.Day
 import com.karan.anuj.feature.task.common.SwipeActions
@@ -94,14 +94,13 @@ fun InboxScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         val list = thoughts
         if (list != null && list.isEmpty()) {
-            ScreenHeader(title = stringResource(R.string.inbox_title))
+            ThumbBar(title = stringResource(R.string.inbox_title))
             EmptyInbox(Modifier.weight(1f))
         } else {
             OneHandList(
-                top = { ScreenHeader(title = stringResource(R.string.inbox_title)) },
-                modifier = Modifier.weight(1f),
+                title = stringResource(R.string.inbox_title),
                 /** The thought box is under the list, not over it, so no room has to be left for it. */
-                bottomSpace = 0.dp,
+                modifier = Modifier.weight(1f),
             ) {
                 items(list.orEmpty(), key = { it.id.value }) { task ->
                     SwipeActions(

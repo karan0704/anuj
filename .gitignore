@@ -35,3 +35,7 @@ graphify-out/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Editor build output and per-tool settings
+**/bin/
+.claude/

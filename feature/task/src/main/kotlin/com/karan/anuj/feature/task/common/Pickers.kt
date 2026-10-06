@@ -50,6 +50,7 @@ import com.karan.anuj.core.ui.components.ClockDialog
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.Stepper
+import com.karan.anuj.core.ui.components.withinThumbReach
 import com.karan.anuj.feature.task.R
 import java.time.DayOfWeek
 import java.time.Instant
@@ -237,7 +238,7 @@ fun RepeatSheet(
     val preset = presetOf(rule, daysOff)
 
     AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.detail_repeat)) {
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.withinThumbReach().verticalScroll(rememberScrollState())) {
             FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RepeatPreset.entries.forEach { option ->
                     FilterChip(
@@ -353,7 +354,7 @@ fun CarryOverSheet(
     var showCalendar by rememberSaveable { mutableStateOf(false) }
 
     AnujBottomSheet(onDismiss = onDismiss, title = title) {
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.withinThumbReach().verticalScroll(rememberScrollState())) {
             if (inheritLabel != null) {
                 ChoiceLine(inheritLabel, selected = rule == null, onClick = { onChange(null) })
             }

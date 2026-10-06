@@ -43,13 +43,16 @@
     <string name="settings_colours">Colours</string>
     <string name="settings_colours_note">Each set of colours has a light and a dark form. Theme chooses which one is used.</string>
     <string name="settings_text_size">Text size</string>
-    <string name="settings_back">Back</string>
     <string name="settings_hand">Hand</string>
     <string name="settings_hand_note">The add button and the buttons at the head of a list sit on this side.</string>
     <string name="hand_right">Right hand</string>
     <string name="hand_left">Left hand</string>
-    <string name="settings_lower_lists">Start lists lower</string>
-    <string name="settings_lower_lists_detail">A list begins where your thumb is and rises as you scroll. The clock and titles stay at the top.</string>
+    <string name="settings_thumb_reach">How far a screen comes down</string>
+    <string name="reach_compact">A little</string>
+    <string name="reach_balanced">A third of the screen</string>
+    <string name="reach_deep">Half the screen</string>
+    <string name="settings_lower_lists">Pull screens down to the thumb</string>
+    <string name="settings_lower_lists_detail">A screen opens at the top. Drag it down and the title and first rows come to your thumb.</string>
     <string name="settings_app_lock">App lock</string>
     <string name="settings_app_lock_on">Asks for your fingerprint when you come back</string>
     <string name="settings_lock_after">Lock again after</string>
@@ -162,6 +165,12 @@
 
     <string name="colours_teal">Teal</string>
     <string name="colours_ivory">Ivory</string>
+    <string name="colours_champagne_rose">Champagne Rose</string>
+    <string name="colours_sage_stone">Sage &amp; Stone</string>
+    <string name="colours_soft_lavender">Soft Lavender</string>
+    <string name="colours_warm_mocha">Warm Mocha</string>
+    <string name="colours_misty_blue">Misty Blue</string>
+    <string name="colours_peach_dusk">Peach Dusk</string>
 
     <string name="text_small">Small</string>
     <string name="text_normal">Normal</string>

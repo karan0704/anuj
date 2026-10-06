@@ -44,6 +44,7 @@ import com.karan.anuj.core.domain.task.TagId
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.SecondaryButton
+import com.karan.anuj.core.ui.components.withinThumbReach
 import com.karan.anuj.feature.task.R
 
 /**
@@ -73,7 +74,7 @@ fun TagsSheet(
     }
 
     AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.tags_title)) {
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.withinThumbReach().verticalScroll(rememberScrollState())) {
             FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 allTags.forEach { tag ->
                     if (removing) {

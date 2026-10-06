@@ -9,6 +9,7 @@ interface SettingsRepository {
     suspend fun setColourStyle(style: ColourStyle)
     suspend fun setTextScale(scale: TextScale)
     suspend fun setHandSide(side: HandSide)
+    suspend fun setThumbReach(reach: ThumbReach)
     suspend fun setLowerLists(lower: Boolean)
     suspend fun setAppLockEnabled(enabled: Boolean)
     suspend fun setOnboardingDone(done: Boolean)

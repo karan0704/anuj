@@ -44,6 +44,7 @@ import com.karan.anuj.core.domain.task.Task
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.task.TodayItem
 import com.karan.anuj.core.domain.task.TodayTasks
+import com.karan.anuj.core.ui.components.AddButtonClearance
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.LocalOneHand
 import com.karan.anuj.core.ui.components.MinTouchTarget
@@ -104,8 +105,8 @@ private enum class TodayOverlay { NONE, ADD, DECIDE, STUCK, ADD_STEP, RESCHEDULE
  * The list under the clock on the home screen: what was left undone, what is
  * due today, and what has been finished today.
  *
- * @param header read-only, drawn above the list and never moved by it
- * @param actions the buttons that ride at the head of the list, beside the thumb
+ * @param header read-only, drawn above the bar and scrolled away with the rows
+ * @param actions the buttons in the bar at the head of the list, on the side of the thumb
  * @param onAddReminder opens the screen where a reminder is made, for the add button's "Reminder" choice
  */
 @Composable
@@ -140,7 +141,7 @@ fun TodayTaskList(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        OneHandList(top = header, actions = actions) {
+        OneHandList(top = header, actions = actions, bottomSpace = AddButtonClearance) {
             if (tasks != null && tasks.needsDecision.isEmpty() && tasks.due.isEmpty() && tasks.done.isEmpty()) {
                 item(key = "empty") { EmptyToday() }
             }
