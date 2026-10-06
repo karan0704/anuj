@@ -36,6 +36,10 @@ class UpdateSettingUseCase @Inject constructor(
 
     suspend fun thumbReach(reach: ThumbReach) = tracked { repository.setThumbReach(reach) }
 
+    suspend fun swipeDistance(distance: SwipeDistance) = tracked { repository.setSwipeDistance(distance) }
+
+    suspend fun listGlide(glide: ListGlide) = tracked { repository.setListGlide(glide) }
+
     suspend fun lowerLists(lower: Boolean) = tracked { repository.setLowerLists(lower) }
 
     suspend fun appLock(enabled: Boolean) = tracked { repository.setAppLockEnabled(enabled) }
@@ -70,6 +74,8 @@ class UpdateSettingUseCase @Inject constructor(
         "textScale" to textScale.name,
         "handSide" to handSide.name,
         "thumbReach" to thumbReach.name,
+        "swipeDistance" to swipeDistance.name,
+        "listGlide" to listGlide.name,
         "lowerLists" to lowerLists.toString(),
         "appLockEnabled" to appLockEnabled.toString(),
         "onboardingDone" to onboardingDone.toString(),

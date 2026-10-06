@@ -1,28 +1,18 @@
 package com.karan.anuj.feature.task.tree
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,11 +20,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,12 +34,11 @@ import com.karan.anuj.core.domain.task.TagId
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.task.TaskNode
 import com.karan.anuj.core.domain.task.TaskTree
-import com.karan.anuj.core.ui.components.AddButtonClearance
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceChips
-import com.karan.anuj.core.ui.components.LocalOneHand
-import com.karan.anuj.core.ui.components.OneHandList
+import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.ScreenPadding
+import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.Day
 import com.karan.anuj.feature.task.common.DayClock
@@ -62,7 +48,6 @@ import com.karan.anuj.feature.task.common.TaskActions
 import com.karan.anuj.feature.task.common.TaskActionsViewModel
 import com.karan.anuj.feature.task.common.TaskRow
 import com.karan.anuj.feature.task.common.UndoSnackbars
-import com.karan.anuj.feature.task.quickadd.AddSheet
 import com.karan.anuj.feature.task.templates.TemplateSheet
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -143,30 +128,168 @@ class TaskTreeViewModel @Inject constructor(
 }
 
 /** Which sheet is open over the tree. */
-private enum class TreeOverlay { NONE, ADD, TEMPLATES, TAG_FILTER }
+internal enum class TreeOverlay { NONE, TEMPLATES, TAG_FILTER }
 
 /**
- * Every task, as a tree. The title stays at the top; search and the menu
- * ride at the head of the list. Choosing a tag, the ready-made routines,
- * finished tasks and the trash are all in the menu, so the screen opens
- * with nothing on it but the tasks.
+ * Every task as a tree, for the part of the Tasks screen under "Later".
  *
- * @param onAddReminder opens the screen where a reminder is made, for the add button's "Reminder" choice
+ * The Tasks screen is one list: what needs doing today on top, drawn by the
+ * today part, and everything else under it, drawn from here. This holds the
+ * tree's rows, its lines for the menu and its sheets, so the screen can put
+ * each where it belongs.
  */
+class LaterTasks internal constructor(
+    private val state: TaskTreeUiState,
+    private val viewModel: TaskTreeViewModel,
+    private val onOpenTask: (TaskId) -> Unit,
+    private val overlay: TreeOverlay,
+    private val show: (TreeOverlay) -> Unit,
+) {
+    private val today get() = state.day.date
+    private val tagsById = state.tags.associateBy { it.id }
+
+    /** True once the tree has been read and holds no task at all. */
+    val isEmpty: Boolean get() = state.loaded && state.rows.isEmpty()
+
+    /**
+     * The rows under "Later": every task that is not already shown above.
+     * A task shown above takes its steps with it, so nothing appears twice.
+     */
+    fun rows(scope: LazyListScope, shownAbove: Set<TaskId>) = with(scope) {
+        val rows = state.rows.without(shownAbove)
+        val filter = state.tags.firstOrNull { it.id == state.tagFilter }
+        if (rows.isNotEmpty() || filter != null) {
+            item(key = "later-title") { SectionTitle(stringResource(R.string.tasks_later)) }
+        }
+        /** A chosen tag is shown as the one thing narrowing the list, with its own way out. */
+        if (filter != null) {
+            item(key = "tag-filter") {
+                InputChip(
+                    selected = true,
+                    onClick = { viewModel.setTagFilter(null) },
+                    label = { Text(filter.name) },
+                    leadingIcon = { TagDot(filter.colorIndex) },
+                    trailingIcon = { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.tasks_filter_clear)) },
+                    modifier = Modifier.padding(horizontal = ScreenPadding),
+                )
+            }
+        }
+        items(rows, key = { it.task.id.value }) { node -> TaskLine(node) }
+    }
+
+    /** The steps of a task shown above, when its arrow has been opened there. */
+    fun stepsOf(scope: LazyListScope, id: TaskId) = with(scope) {
+        items(state.rows.under(id), key = { it.task.id.value }) { node -> TaskLine(node) }
+    }
+
+    /** The arrow that opens a task's steps, for a task shown above; null when it has none. */
+    fun stepsArrow(id: TaskId): (@Composable () -> Unit)? {
+        val node = state.rows.firstOrNull { it.task.id == id && it.hasChildren } ?: return null
+        return { ExpandArrow(node) { viewModel.toggleExpanded(id) } }
+    }
+
+    @Composable
+    private fun TaskLine(node: TaskNode) {
+        TreeRow(
+            node = node,
+            state = state,
+            tagsById = tagsById,
+            onToggleDone = { if (node.task.isOpen) viewModel.complete(node.task) else viewModel.reopen(node.task.id) },
+            onTomorrow = { viewModel.moveTo(node.task, today.plusDays(1), countsAsCarry = true) },
+            onOpen = { onOpenTask(node.task.id) },
+            onToggleExpanded = { viewModel.toggleExpanded(node.task.id) },
+        )
+    }
+
+    /**
+     * The tree's lines of the menu: ready-made routines, the tag filter and
+     * finished tasks.
+     *
+     * @param close closes the menu the lines are in
+     */
+    @Composable
+    fun MenuLines(close: () -> Unit) {
+        ChoiceRow(
+            title = stringResource(R.string.tasks_templates),
+            leading = { Icon(Icons.Filled.Star, contentDescription = null) },
+            onClick = {
+                close()
+                show(TreeOverlay.TEMPLATES)
+            },
+        )
+        if (state.tags.isNotEmpty()) {
+            ChoiceRow(
+                title = stringResource(R.string.tasks_filter_tag),
+                leading = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
+                onClick = {
+                    close()
+                    show(TreeOverlay.TAG_FILTER)
+                },
+            )
+        }
+        ChoiceRow(
+            title = stringResource(R.string.tasks_show_finished),
+            detail = stringResource(if (state.showFinished) R.string.tasks_shown else R.string.tasks_hidden),
+            leading = { Icon(Icons.Filled.CheckCircle, contentDescription = null) },
+            onClick = {
+                close()
+                viewModel.setShowFinished(!state.showFinished)
+            },
+        )
+    }
+
+    @Composable
+    fun Sheets() {
+        val closeSheet = { show(TreeOverlay.NONE) }
+        when (overlay) {
+            TreeOverlay.NONE -> Unit
+            TreeOverlay.TEMPLATES -> TemplateSheet(onDismiss = closeSheet)
+            TreeOverlay.TAG_FILTER -> AnujBottomSheet(onDismiss = closeSheet, title = stringResource(R.string.tasks_filter_tag)) {
+                ChoiceChips(
+                    options = listOf<Tag?>(null) + state.tags,
+                    selected = state.tags.firstOrNull { it.id == state.tagFilter },
+                    label = { it?.name ?: stringResource(R.string.tasks_all_tags) },
+                    onSelect = {
+                        viewModel.setTagFilter(it?.id)
+                        closeSheet()
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** The rows left once the tasks in [hidden] and everything under them are taken out. */
+private fun List<TaskNode>.without(hidden: Set<TaskId>): List<TaskNode> {
+    val kept = mutableListOf<TaskNode>()
+    var hiddenDepth: Int? = null
+    forEach { node ->
+        val underHidden = hiddenDepth?.let { node.depth > it } ?: false
+        if (!underHidden) {
+            hiddenDepth = if (node.task.id in hidden) node.depth else null
+            if (hiddenDepth == null) kept += node
+        }
+    }
+    return kept
+}
+
+/** The rows drawn under the task [id]: its steps, and theirs, as far as they are opened. */
+private fun List<TaskNode>.under(id: TaskId): List<TaskNode> {
+    val start = indexOfFirst { it.task.id == id }
+    if (start < 0) return emptyList()
+    val depth = this[start].depth
+    return drop(start + 1).takeWhile { it.depth > depth }
+}
+
+/** Reads the tree for the Tasks screen and keeps its day and its "Undo" messages going. */
 @Composable
-fun TaskTreeScreen(
+fun rememberLaterTasks(
     snackbar: SnackbarHostState,
     onOpenTask: (TaskId) -> Unit,
-    onOpenSearch: () -> Unit,
-    onOpenTrash: () -> Unit,
-    onAddReminder: (() -> Unit)? = null,
     viewModel: TaskTreeViewModel = hiltViewModel(),
-) {
+): LaterTasks {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val today = state.day.date
-    val tagsById = state.tags.associateBy { it.id }
     var overlay by rememberSaveable { mutableStateOf(TreeOverlay.NONE) }
-    var menuOpen by rememberSaveable { mutableStateOf(false) }
 
     LifecycleResumeEffect(Unit) {
         viewModel.refreshDay()
@@ -174,109 +297,16 @@ fun TaskTreeScreen(
     }
     UndoSnackbars(viewModel.undoable, snackbar, viewModel::undo)
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        OneHandList(
-            title = stringResource(R.string.tasks_title),
-            bottomSpace = AddButtonClearance,
-            actions = {
-                IconButton(onClick = onOpenSearch) {
-                    Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.tasks_search))
-                }
-                Box {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.task_more))
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.tasks_templates)) },
-                            onClick = {
-                                menuOpen = false
-                                overlay = TreeOverlay.TEMPLATES
-                            },
-                        )
-                        if (state.tags.isNotEmpty()) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.tasks_filter_tag)) },
-                                onClick = {
-                                    menuOpen = false
-                                    overlay = TreeOverlay.TAG_FILTER
-                                },
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.tasks_show_finished)) },
-                            trailingIcon = { Checkbox(checked = state.showFinished, onCheckedChange = null) },
-                            onClick = {
-                                menuOpen = false
-                                viewModel.setShowFinished(!state.showFinished)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.tasks_trash)) },
-                            onClick = {
-                                menuOpen = false
-                                onOpenTrash()
-                            },
-                        )
-                    }
-                }
-            },
-        ) {
-            /** A chosen tag is shown as the one thing narrowing the list, with its own way out. */
-            state.tags.firstOrNull { it.id == state.tagFilter }?.let { tag ->
-                item(key = "tag-filter") {
-                    InputChip(
-                        selected = true,
-                        onClick = { viewModel.setTagFilter(null) },
-                        label = { Text(tag.name) },
-                        leadingIcon = { TagDot(tag.colorIndex) },
-                        trailingIcon = { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.tasks_filter_clear)) },
-                        modifier = Modifier.padding(horizontal = ScreenPadding),
-                    )
-                }
-            }
-            if (state.loaded && state.rows.isEmpty()) item(key = "empty") { EmptyTree() }
-            items(state.rows, key = { it.task.id.value }) { node ->
-                TreeRow(
-                    node = node,
-                    state = state,
-                    tagsById = tagsById,
-                    onToggleDone = { if (node.task.isOpen) viewModel.complete(node.task) else viewModel.reopen(node.task.id) },
-                    onTomorrow = { viewModel.moveTo(node.task, today.plusDays(1), countsAsCarry = true) },
-                    onOpen = { onOpenTask(node.task.id) },
-                    onToggleExpanded = { viewModel.toggleExpanded(node.task.id) },
-                )
-            }
-        }
+    return LaterTasks(state, viewModel, onOpenTask, overlay) { overlay = it }
+}
 
-        FloatingActionButton(
-            onClick = { overlay = TreeOverlay.ADD },
-            modifier = Modifier
-                .align(LocalOneHand.current.hand.corner)
-                .padding(ScreenPadding),
-        ) {
-            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.quick_add_open))
-        }
-    }
-
-    when (overlay) {
-        TreeOverlay.NONE -> Unit
-        TreeOverlay.ADD -> AddSheet(defaultDate = today, onDismiss = { overlay = TreeOverlay.NONE }, onAddReminder = onAddReminder)
-        TreeOverlay.TEMPLATES -> TemplateSheet(onDismiss = { overlay = TreeOverlay.NONE })
-        TreeOverlay.TAG_FILTER -> AnujBottomSheet(
-            onDismiss = { overlay = TreeOverlay.NONE },
-            title = stringResource(R.string.tasks_filter_tag),
-        ) {
-            ChoiceChips(
-                options = listOf<Tag?>(null) + state.tags,
-                selected = state.tags.firstOrNull { it.id == state.tagFilter },
-                label = { it?.name ?: stringResource(R.string.tasks_all_tags) },
-                onSelect = {
-                    viewModel.setTagFilter(it?.id)
-                    overlay = TreeOverlay.NONE
-                },
-            )
-        }
+@Composable
+private fun ExpandArrow(node: TaskNode, onToggle: () -> Unit) {
+    IconButton(onClick = onToggle) {
+        Icon(
+            if (node.expanded) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = stringResource(if (node.expanded) R.string.tasks_collapse else R.string.tasks_expand, node.task.name),
+        )
     }
 }
 
@@ -290,17 +320,7 @@ private fun TreeRow(
     onOpen: () -> Unit,
     onToggleExpanded: () -> Unit,
 ) {
-    val expandArrow: @Composable () -> Unit = {
-        IconButton(onClick = onToggleExpanded) {
-            Icon(
-                if (node.expanded) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = stringResource(
-                    if (node.expanded) R.string.tasks_collapse else R.string.tasks_expand,
-                    node.task.name,
-                ),
-            )
-        }
-    }
+    val expandArrow: @Composable () -> Unit = { ExpandArrow(node, onToggleExpanded) }
     val row: @Composable () -> Unit = {
         TaskRow(
             task = node.task,
@@ -324,24 +344,5 @@ private fun TreeRow(
         )
     } else {
         row()
-    }
-}
-
-@Composable
-private fun EmptyTree() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = ScreenPadding, vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(R.string.tasks_empty_title), style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.tasks_empty_body),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
     }
 }

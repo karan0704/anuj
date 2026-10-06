@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,9 +15,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -64,6 +66,7 @@ import com.karan.anuj.feature.task.common.TaskRow
 import com.karan.anuj.feature.task.common.UndoSnackbars
 import com.karan.anuj.feature.task.quickadd.AddSheet
 import com.karan.anuj.feature.task.quickadd.QuickAddSheet
+import com.karan.anuj.feature.task.tree.rememberLaterTasks
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
@@ -102,23 +105,29 @@ class TodayViewModel @Inject constructor(
 private enum class TodayOverlay { NONE, ADD, DECIDE, STUCK, ADD_STEP, RESCHEDULE }
 
 /**
- * The list under the clock on the home screen: what was left undone, what is
- * due today, and what has been finished today.
+ * The Tasks screen, the one the app opens on. It is a single list: what was
+ * left undone and needs a decision, what is due today, every other task as a
+ * tree under "Later", and what has been finished today. A task is shown once:
+ * one that is due today is left out of the tree.
  *
  * @param header read-only, drawn above the bar and scrolled away with the rows
- * @param actions the buttons in the bar at the head of the list, on the side of the thumb
+ * @param onOpenSearch opens the search screen
+ * @param menuLines the lines the app adds to the menu under the screen's own, such as Settings
  * @param onAddReminder opens the screen where a reminder is made, for the add button's "Reminder" choice
  */
 @Composable
-fun TodayTaskList(
+fun TasksScreen(
     snackbar: SnackbarHostState,
     onOpenTask: (TaskId) -> Unit,
+    onOpenSearch: () -> Unit,
     modifier: Modifier = Modifier,
     header: @Composable () -> Unit = {},
-    actions: (@Composable RowScope.() -> Unit)? = null,
+    menuLines: @Composable (close: () -> Unit) -> Unit = {},
     onAddReminder: (() -> Unit)? = null,
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
+    val later = rememberLaterTasks(snackbar, onOpenTask)
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val today = state.day.date
     var overlay by rememberSaveable { mutableStateOf(TodayOverlay.NONE) }
@@ -141,8 +150,21 @@ fun TodayTaskList(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        OneHandList(top = header, actions = actions, bottomSpace = AddButtonClearance) {
-            if (tasks != null && tasks.needsDecision.isEmpty() && tasks.due.isEmpty() && tasks.done.isEmpty()) {
+        val shownToday = tasks?.let { all -> (all.needsDecision + all.due).map { it.task.id }.toSet() }.orEmpty()
+        OneHandList(
+            top = header,
+            title = stringResource(R.string.tasks_title),
+            actions = {
+                IconButton(onClick = onOpenSearch) {
+                    Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.tasks_search))
+                }
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.tasks_menu))
+                }
+            },
+            bottomSpace = AddButtonClearance,
+        ) {
+            if (tasks != null && shownToday.isEmpty() && tasks.done.isEmpty() && later.isEmpty) {
                 item(key = "empty") { EmptyToday() }
             }
 
@@ -172,20 +194,26 @@ fun TodayTaskList(
 
             if (tasks != null && tasks.due.isNotEmpty()) {
                 item(key = "due-title") { SectionTitle(stringResource(R.string.today_due_title)) }
-                items(tasks.due, key = { "due-${it.task.id.value}" }) { item ->
-                    DueRow(
-                        item = item,
-                        today = today,
-                        onDone = { viewModel.complete(item.task) },
-                        onTomorrow = { viewModel.moveTo(item.task, today.plusDays(1), countsAsCarry = true) },
-                        onOpen = { onOpenTask(item.task.id) },
-                        onStuck = {
-                            overlayTaskId = item.task.id.value
-                            overlay = TodayOverlay.STUCK
-                        },
-                    )
+                tasks.due.forEach { item ->
+                    item(key = "due-${item.task.id.value}") {
+                        DueRow(
+                            item = item,
+                            today = today,
+                            stepsArrow = later.stepsArrow(item.task.id),
+                            onDone = { viewModel.complete(item.task) },
+                            onTomorrow = { viewModel.moveTo(item.task, today.plusDays(1), countsAsCarry = true) },
+                            onOpen = { onOpenTask(item.task.id) },
+                            onStuck = {
+                                overlayTaskId = item.task.id.value
+                                overlay = TodayOverlay.STUCK
+                            },
+                        )
+                    }
+                    later.stepsOf(this, item.task.id)
                 }
             }
+
+            later.rows(this, shownAbove = shownToday)
 
             if (tasks != null && tasks.done.isNotEmpty()) {
                 item(key = "done-title") {
@@ -206,6 +234,15 @@ fun TodayTaskList(
                 .padding(ScreenPadding),
         ) {
             Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.quick_add_open))
+        }
+    }
+
+    later.Sheets()
+    if (menuOpen) {
+        val closeMenu = { menuOpen = false }
+        AnujBottomSheet(onDismiss = closeMenu, title = stringResource(R.string.tasks_menu)) {
+            later.MenuLines(closeMenu)
+            menuLines(closeMenu)
         }
     }
 
@@ -290,6 +327,7 @@ private fun DueRow(
     onTomorrow: () -> Unit,
     onOpen: () -> Unit,
     onStuck: () -> Unit,
+    stepsArrow: (@Composable () -> Unit)? = null,
 ) {
     Column {
         SwipeActions(
@@ -298,7 +336,14 @@ private fun DueRow(
             leftLabel = stringResource(R.string.task_swipe_tomorrow),
             onSwipeLeft = onTomorrow,
         ) {
-            TaskRow(task = item.task, today = today, progress = item.progress, onToggleDone = onDone, onClick = onOpen)
+            TaskRow(
+                task = item.task,
+                today = today,
+                progress = item.progress,
+                onToggleDone = onDone,
+                onClick = onOpen,
+                trailing = stepsArrow,
+            )
         }
         if (item.stuck) {
             AssistChip(

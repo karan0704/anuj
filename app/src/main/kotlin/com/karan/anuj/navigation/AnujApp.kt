@@ -3,8 +3,8 @@ package com.karan.anuj.navigation
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MailOutline
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -13,12 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -37,9 +34,9 @@ import com.karan.anuj.core.ui.components.CompactNavItem
 import com.karan.anuj.core.ui.components.CompactNavigationBar
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.feature.place.settings.PlacesScreen
-import com.karan.anuj.feature.reminder.health.StoppedNotice
 import com.karan.anuj.feature.place.task.TaskPlaceField
 import com.karan.anuj.feature.reminder.health.ReminderCheckScreen
+import com.karan.anuj.feature.reminder.health.StoppedNotice
 import com.karan.anuj.feature.reminder.routine.RoutinePlayerScreen
 import com.karan.anuj.feature.reminder.routine.RoutinePlayerViewModel
 import com.karan.anuj.feature.reminder.settings.NotificationSettingsScreen
@@ -50,11 +47,10 @@ import com.karan.anuj.feature.task.detail.TaskDetailViewModel
 import com.karan.anuj.feature.task.inbox.InboxScreen
 import com.karan.anuj.feature.task.search.SearchScreen
 import com.karan.anuj.feature.task.search.TrashScreen
-import com.karan.anuj.feature.task.tree.TaskTreeScreen
-import com.karan.anuj.feature.voice.assistant.AssistantSheet
 import com.karan.anuj.feature.voice.dictate.DictationButton
 import com.karan.anuj.feature.voice.settings.VoiceSettingsScreen
 import com.karan.anuj.ui.history.HistoryScreen
+import com.karan.anuj.ui.home.AppMenuButton
 import com.karan.anuj.ui.home.HomeLinks
 import com.karan.anuj.ui.home.HomeScreen
 import com.karan.anuj.ui.settings.SettingsScreen
@@ -63,16 +59,16 @@ import com.karan.anuj.ui.settings.SettingsSectionScreen
 
 /**
  * A tab in the bottom bar: the three places that are used all day. Settings
- * is not one of them; it is opened from the home menu and has a tree of its own.
+ * is not one of them; it is opened from the menu of any tab and has a tree of its own.
  */
 private enum class TopLevelDestination(
     val route: String,
     @StringRes val label: Int,
     val icon: ImageVector,
 ) {
-    HOME("home", R.string.nav_home, Icons.Filled.Home),
-    TASKS("tasks", R.string.nav_tasks, Icons.AutoMirrored.Filled.List),
+    HOME("home", R.string.nav_tasks, Icons.AutoMirrored.Filled.List),
     INBOX("inbox", R.string.nav_inbox, Icons.Filled.MailOutline),
+    REMINDERS("reminders", R.string.nav_reminders, Icons.Filled.Notifications),
 }
 
 /** Screens that open on top of a tab and are left with the back arrow. */
@@ -117,8 +113,8 @@ fun AnujApp(
     /** One host for the whole app, so an "Undo" message looks and sits the same on every screen. */
     val snackbar = remember { SnackbarHostState() }
     val openTask: (TaskId) -> Unit = { navController.navigate(Routes.task(it)) }
-    /** The assistant is a sheet over whichever tab is showing, not a screen of its own. */
-    var assistantOpen by rememberSaveable { mutableStateOf(false) }
+    val openTrash = { navController.navigate(Routes.TRASH) }
+    val openSettings = { navController.navigate(Routes.SETTINGS) }
 
     LifecycleStartEffect(Unit) {
         onForeground()
@@ -154,13 +150,6 @@ fun AnujApp(
                             label = { Text(stringResource(destination.label)) },
                         )
                     }
-                    /** "Ask" opens the assistant. It sits in the bar so the thumb reaches it from every tab. */
-                    CompactNavItem(
-                        selected = false,
-                        onClick = { assistantOpen = true },
-                        icon = { Icon(painterResource(R.drawable.ic_ask), contentDescription = null) },
-                        label = { Text(stringResource(R.string.nav_ask)) },
-                    )
                 }
             }
         },
@@ -181,23 +170,24 @@ fun AnujApp(
                     onOpenTask = openTask,
                     links = HomeLinks(
                         search = { navController.navigate(Routes.SEARCH) },
-                        reminders = { navController.navigate(Routes.REGULAR_REMINDERS) },
-                        trash = { navController.navigate(Routes.TRASH) },
-                        settings = { navController.navigate(Routes.SETTINGS) },
+                        reminders = { navController.switchTab(TopLevelDestination.REMINDERS.route) },
+                        trash = openTrash,
+                        settings = openSettings,
                     ),
                 )
             }
-            composable(TopLevelDestination.TASKS.route) {
-                TaskTreeScreen(
+            composable(TopLevelDestination.INBOX.route) {
+                InboxScreen(
                     snackbar = snackbar,
                     onOpenTask = openTask,
-                    onOpenSearch = { navController.navigate(Routes.SEARCH) },
-                    onOpenTrash = { navController.navigate(Routes.TRASH) },
-                    onAddReminder = { navController.navigate(Routes.REGULAR_REMINDERS) },
+                    actions = { AppMenuButton(onOpenTrash = openTrash, onOpenSettings = openSettings) },
                 )
             }
-            composable(TopLevelDestination.INBOX.route) {
-                InboxScreen(snackbar = snackbar, onOpenTask = openTask)
+            composable(TopLevelDestination.REMINDERS.route) {
+                StandingRemindersScreen(
+                    snackbar = snackbar,
+                    actions = { AppMenuButton(onOpenTrash = openTrash, onOpenSettings = openSettings) },
+                )
             }
 
             composable(Routes.SETTINGS) {
@@ -270,9 +260,6 @@ fun AnujApp(
                 TrashScreen(onBack = navController::popBackStack)
             }
         }
-        }
-        if (assistantOpen) {
-            AssistantSheet(onDismiss = { assistantOpen = false }, onOpenTask = openTask)
         }
         StoppedNotice(onOpenCheck = { navController.navigate(Routes.REMINDER_CHECK) })
     }

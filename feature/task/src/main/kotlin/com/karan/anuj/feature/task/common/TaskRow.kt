@@ -21,11 +21,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +47,7 @@ import com.karan.anuj.core.domain.task.Priority
 import com.karan.anuj.core.domain.task.Tag
 import com.karan.anuj.core.domain.task.TagId
 import com.karan.anuj.core.domain.task.Task
+import com.karan.anuj.core.ui.components.LocalOneHand
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.feature.task.R
@@ -187,7 +190,10 @@ fun TagDot(colorIndex: Int, modifier: Modifier = Modifier, size: Dp = 10.dp) {
 
 /**
  * Wraps a row so it can be swiped: to the right for [onSwipeRight], to the
- * left for [onSwipeLeft]. The row always slides back into place; it leaves
+ * left for [onSwipeLeft]. The swipe only acts once the row has been dragged
+ * the share of the screen the user chose in Settings; a short drag or a
+ * quick flick lets it slide back, so a row is not finished by a brush of
+ * the thumb. The row always slides back into place; it leaves
  * the list when the data behind it changes, which keeps a swipe and its
  * "Undo" from fighting over the row.
  *
@@ -207,16 +213,25 @@ fun SwipeActions(
     val currentRight by rememberUpdatedState(onSwipeRight)
     val currentLeft by rememberUpdatedState(onSwipeLeft)
 
+    val farEnough = LocalOneHand.current.swipeFraction
+    /** The state is asked how far the row has come from inside its own callback, so it is reached through this. */
+    val swipe = remember { arrayOfNulls<SwipeToDismissBoxState>(1) }
     val state = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
-            when (value) {
-                SwipeToDismissBoxValue.StartToEnd -> currentRight()
-                SwipeToDismissBoxValue.EndToStart -> currentLeft?.invoke()
-                SwipeToDismissBoxValue.Settled -> Unit
+            /** A flick asks for the action however short the drag was; only the distance counts here. */
+            val dragged = swipe[0]?.progress ?: 1f
+            if (dragged >= farEnough) {
+                when (value) {
+                    SwipeToDismissBoxValue.StartToEnd -> currentRight()
+                    SwipeToDismissBoxValue.EndToStart -> currentLeft?.invoke()
+                    SwipeToDismissBoxValue.Settled -> Unit
+                }
             }
             false
         },
+        positionalThreshold = { width -> width * farEnough },
     )
+    swipe[0] = state
     /**
      * For someone using a screen reader a swipe is not discoverable, so the
      * same two actions are offered as named actions on the row, and the

@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.karan.anuj.core.domain.settings.AppSettings
 import com.karan.anuj.core.domain.settings.ColourStyle
 import com.karan.anuj.core.domain.settings.HandSide
+import com.karan.anuj.core.domain.settings.ListGlide
 import com.karan.anuj.core.domain.settings.ObserveSettingsUseCase
+import com.karan.anuj.core.domain.settings.SwipeDistance
 import com.karan.anuj.core.domain.settings.TextScale
 import com.karan.anuj.core.domain.settings.ThemeMode
 import com.karan.anuj.core.domain.settings.ThumbReach
@@ -42,6 +44,14 @@ class SettingsViewModel @Inject constructor(
 
     fun setThumbReach(reach: ThumbReach) {
         writes.launch { updateSetting.thumbReach(reach) }
+    }
+
+    fun setSwipeDistance(distance: SwipeDistance) {
+        writes.launch { updateSetting.swipeDistance(distance) }
+    }
+
+    fun setListGlide(glide: ListGlide) {
+        writes.launch { updateSetting.listGlide(glide) }
     }
 
     fun setLowerLists(lower: Boolean) {

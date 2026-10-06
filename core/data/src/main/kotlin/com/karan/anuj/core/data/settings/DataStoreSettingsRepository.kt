@@ -11,7 +11,9 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.karan.anuj.core.domain.settings.AppSettings
 import com.karan.anuj.core.domain.settings.ColourStyle
 import com.karan.anuj.core.domain.settings.HandSide
+import com.karan.anuj.core.domain.settings.ListGlide
 import com.karan.anuj.core.domain.settings.SettingsRepository
+import com.karan.anuj.core.domain.settings.SwipeDistance
 import com.karan.anuj.core.domain.settings.TextScale
 import com.karan.anuj.core.domain.settings.ThemeMode
 import com.karan.anuj.core.domain.settings.ThumbReach
@@ -42,6 +44,8 @@ class DataStoreSettingsRepository @Inject constructor(
                 textScale = enumOr(prefs[TEXT_SCALE], TextScale.NORMAL),
                 handSide = enumOr(prefs[HAND_SIDE], HandSide.RIGHT),
                 thumbReach = enumOr(prefs[THUMB_REACH], ThumbReach.BALANCED),
+                swipeDistance = enumOr(prefs[SWIPE_DISTANCE], SwipeDistance.HALF),
+                listGlide = enumOr(prefs[LIST_GLIDE], ListGlide.MEDIUM),
                 lowerLists = prefs[LOWER_LISTS] ?: true,
                 appLockEnabled = prefs[APP_LOCK] ?: false,
                 onboardingDone = prefs[ONBOARDING_DONE] ?: false,
@@ -71,6 +75,14 @@ class DataStoreSettingsRepository @Inject constructor(
 
     override suspend fun setThumbReach(reach: ThumbReach) {
         context.settingsStore.edit { it[THUMB_REACH] = reach.name }
+    }
+
+    override suspend fun setSwipeDistance(distance: SwipeDistance) {
+        context.settingsStore.edit { it[SWIPE_DISTANCE] = distance.name }
+    }
+
+    override suspend fun setListGlide(glide: ListGlide) {
+        context.settingsStore.edit { it[LIST_GLIDE] = glide.name }
     }
 
     override suspend fun setLowerLists(lower: Boolean) {
@@ -112,6 +124,8 @@ class DataStoreSettingsRepository @Inject constructor(
         val TEXT_SCALE = stringPreferencesKey("text_scale")
         val HAND_SIDE = stringPreferencesKey("hand_side")
         val THUMB_REACH = stringPreferencesKey("thumb_reach")
+        val SWIPE_DISTANCE = stringPreferencesKey("swipe_distance")
+        val LIST_GLIDE = stringPreferencesKey("list_glide")
         val LOWER_LISTS = booleanPreferencesKey("lower_lists")
         val APP_LOCK = booleanPreferencesKey("app_lock_enabled")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")

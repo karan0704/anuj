@@ -610,6 +610,9 @@ enum class AnujPalette(internal val light: ColorScheme, internal val dark: Color
     PEACH_DUSK(PeachDuskLight, PeachDuskDark),
     ;
 
+    /** The colour this set is known by, for the dot it is picked from. */
+    fun accent(dark: Boolean): Color = (if (dark) this.dark else light).primary
+
     companion object {
         /**
          * The saved choice arrives by name, because this module does not know

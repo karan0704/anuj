@@ -56,15 +56,16 @@ This replaces the request of 2026-10-04 ("a list starts from the bottom", "no ti
 * A sheet's scrolling content takes `Modifier.withinThumbReach()`, which keeps the sheet below the thumb line so its first field opens within reach. **Assumption pending confirmation**: the developer asked that the name box of the reminder editor "get scrolled till the height I have set"; a sheet cannot be dragged down without closing, so it is held below that height instead.
 * `ScreenHeader` remains only for the routine player, which is not a list.
 
-**Agreed, not built yet (phase B in `features.md`)**
-* One Tasks tab in place of Today and Tasks: clock, needs a decision, Today, Later (the tree), done today; no task shown twice.
-* Bottom bar: Tasks, Inbox, Reminders. "Ask" leaves the bar; voice settings stay.
-* Choosing a tab animates its icon; the dark square shown on a tap is removed.
-* The menu opens as a bottom sheet with an icon on every line, and holds Settings on every tab.
-* A swipe must cross a set share of the screen width before it acts (default 50%, a setting); a flick alone does nothing.
-* Trash: a round-arrow icon instead of the word "Restore", well apart from the delete icon.
-* One value out of an ordered few (text size, how far a screen comes down, swipe distance, minutes, counts) is picked on a strip of dots, at most six to a line. Chips stay for unordered choices and for lists where several can be on. Colours are picked from dots in each theme's real colour.
-* The eight colour sets need stronger, more distinct colours on bars, cards and buttons.
+**Navigation and controls (phase B, built 2026-10-06)**
+* **One Tasks tab**, the screen the app opens on (`TasksScreen` in `feature/task/today`): the clock, tasks left over that need a decision, Today, Later (every other task as a tree, from `LaterTasks` in `feature/task/tree`), done today. A task is shown once: one that is due today is left out of Later and takes its steps with it, and its arrow opens those steps in place.
+* **Bottom bar: Tasks, Inbox, Reminders.** "Ask" is not in the bar; the assistant's code and the voice settings are untouched.
+* **Choosing a tab** makes its icon spring up and its pill fade in. A tap shows no flash of its own.
+* **A menu is a bottom sheet with an icon on every line** (`ChoiceRow` with `leading`), never a dropdown at the top. Every tab's menu ends with the app's own lines, Trash and Settings (`AppMenuLines` in `app/ui/home`); a feature's screen takes them as a slot and never knows the routes.
+* **A swipe acts only past a set share of the screen's width** (Settings, Display, "How far to swipe a row": a third, half, most of the way; half unless changed). A flick alone does nothing.
+* **One value out of an ordered few is picked on a strip of dots** (`DotStrip` in `core/ui/components/DotStrip.kt`), at most six to a line. Chips stay for unordered choices and for lists where several can be on. A colour set is picked from dots in its own colour (`ColourDots`). So far the strip is used for text size, how far a screen comes down, swipe distance and how far a flick carries a list; ordered chips in other settings (minutes, counts, sizes) are still chips and move over when their screen is next touched.
+* **A flick carries every list equally far**, by one rule (`rememberGlide`), and the lowered screen coasts by the same rule. How far is a setting (Settings, Display, "How far a flick carries a list").
+
+**Asked for and set aside by the developer on 2026-10-06** (not to be built until he asks again): a round-arrow icon in place of the word "Restore" in the trash; stronger, more distinct colours across the eight sets.
 
 ## Layout That Stays Aligned (the Instagram / Discord feel)
 * **Every full screen sits in `AnujScaffold`** (`core/ui/components/AnujScaffold.kt`). It draws edge to edge, keeps content clear of the status and navigation bars, and lifts content above the keyboard. Do not use a bare `Scaffold` or hand-rolled inset padding in a feature.
@@ -72,7 +73,7 @@ This replaces the request of 2026-10-04 ("a list starts from the bottom", "no ti
 * **Short input and choices open in `AnujBottomSheet`** (`core/ui/components/AnujBottomSheet.kt`), the equivalent of an RBSheet: opens fully in one motion, closes on swipe down or tap outside, content moves up with the keyboard.
 * **Shared controls, not one-off ones**: `PrimaryButton`, `SecondaryButton`, `ChoiceChips` (one of many), `ToggleChips` (any of many) and `MinTouchTarget` from `core/ui/components/Controls.kt`, so spacing and sizes match on every screen. A chip row is never laid out by hand: the shared ones leave the gap between wrapped rows, and a hand-made one without it shows the rows touching.
 * **Consistent spacing**: 24dp screen side padding, 16dp between groups, 8dp between related items.
-* **Bottom tab bar for the areas used all day** (Today, Tasks, Inbox, and Ask); a new area adds one entry to `TopLevelDestination` in `app/.../navigation/AnujApp.kt`. The bar is hidden on pushed screens (one task, search, trash, settings), where the back arrow is the single way out. Settings is not a tab: it opens from the menu on Today and is a tree, one row per branch (`SettingsSection`) and one screen per branch.
+* **Bottom tab bar for the areas used all day** (Tasks, Inbox, Reminders); a new area adds one entry to `TopLevelDestination` in `app/.../navigation/AnujApp.kt`. The bar is hidden on pushed screens (one task, search, trash, settings), where the back arrow is the single way out. Settings is not a tab: it opens from the menu of any tab and is a tree, one row per branch (`SettingsSection`) and one screen per branch.
 * **Screen titles come from the frame** (`OneHandList` or `OneHandColumn`, which draw `ThumbBar`), group labels `SectionTitle`, tap-to-change values `FieldRow`, on/off values `SwitchRow`, numbers `Stepper`, times `ClockDialog` (all in `core/ui/components`). A feature's settings are a composable of `FieldRow`s that a Settings branch screen hosts — see `TaskSettingsRows` and `ReminderSettingsRows`. A feature with a full settings screen of its own (Places, Voice) is opened straight from its row in the Settings root.
 * **One "Undo" host**: `AnujApp` owns the single `SnackbarHostState` and passes it to screens; a screen never creates its own.
 * **Swipe needs a twin**: anything a swipe does must also be a named screen-reader action on the row and reachable by a tap. `SwipeActions` in `feature/task/common/TaskRow.kt` does this; use it rather than a bare `SwipeToDismissBox`.

@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -141,11 +142,15 @@ private val Presets = listOf(
  * Reminders that are not tied to a task: medication, water, meals, or
  * anything else that comes round at set times. One is added by tapping a
  * ready-made chip and then adjusted; nothing has to be written.
+ *
+ * @param onBack null when the screen is a tab, which has no back arrow
+ * @param actions the buttons the app puts in the bar, such as its menu
  */
 @Composable
 fun StandingRemindersScreen(
     snackbar: SnackbarHostState,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
+    actions: (@Composable RowScope.() -> Unit)? = null,
     viewModel: StandingRemindersViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -171,6 +176,7 @@ fun StandingRemindersScreen(
     OneHandList(
         title = stringResource(R.string.regular_title),
         onBack = onBack,
+        actions = actions,
     ) {
         if (state.reminders.isEmpty()) {
             item(key = "empty") {

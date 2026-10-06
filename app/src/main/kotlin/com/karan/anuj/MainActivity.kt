@@ -101,6 +101,8 @@ class MainActivity : FragmentActivity() {
                                 hand = Hand.named(current.settings.handSide.name),
                                 lowerLists = current.settings.lowerLists,
                                 reachFraction = current.settings.thumbReach.fraction,
+                                glideFriction = current.settings.listGlide.friction,
+                                swipeFraction = current.settings.swipeDistance.fraction,
                             ),
                         ) {
                             AnujApp(

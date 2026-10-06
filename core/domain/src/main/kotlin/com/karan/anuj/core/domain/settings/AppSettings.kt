@@ -40,12 +40,31 @@ enum class ThumbReach(val fraction: Float) {
     DEEP(0.48f),
 }
 
+/** How far across the screen a row must be dragged before the swipe acts, as a share of the screen's width. */
+enum class SwipeDistance(val fraction: Float) {
+    SHORT(0.3f),
+    HALF(0.5f),
+    LONG(0.7f),
+}
+
+/**
+ * How far a flick carries a list. [friction] is how soon the list slows
+ * down: one is the plain rate, and a smaller number runs on for longer.
+ */
+enum class ListGlide(val friction: Float) {
+    SHORT(1f),
+    MEDIUM(0.6f),
+    LONG(0.4f),
+}
+
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val colourStyle: ColourStyle = ColourStyle.TEAL,
     val textScale: TextScale = TextScale.NORMAL,
     val handSide: HandSide = HandSide.RIGHT,
     val thumbReach: ThumbReach = ThumbReach.BALANCED,
+    val swipeDistance: SwipeDistance = SwipeDistance.HALF,
+    val listGlide: ListGlide = ListGlide.MEDIUM,
     /** A list starts part of the way down the screen, within the thumb's reach, and rises as it is scrolled. */
     val lowerLists: Boolean = true,
     val appLockEnabled: Boolean = false,

@@ -1,6 +1,7 @@
 package com.karan.anuj.ui.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.HorizontalDivider
@@ -21,14 +22,19 @@ import com.karan.anuj.R
 import com.karan.anuj.core.domain.settings.AppSettings
 import com.karan.anuj.core.domain.settings.ColourStyle
 import com.karan.anuj.core.domain.settings.HandSide
+import com.karan.anuj.core.domain.settings.ListGlide
+import com.karan.anuj.core.domain.settings.SwipeDistance
 import com.karan.anuj.core.domain.settings.TextScale
 import com.karan.anuj.core.domain.settings.ThemeMode
 import com.karan.anuj.core.domain.settings.ThumbReach
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceChips
+import com.karan.anuj.core.ui.components.ColourDots
+import com.karan.anuj.core.ui.components.DotStrip
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.OneHandColumn
 import com.karan.anuj.core.ui.components.SwitchRow
+import com.karan.anuj.core.ui.theme.AnujPalette
 import com.karan.anuj.feature.reminder.settings.ReminderSettingsRows
 import com.karan.anuj.feature.task.settings.TaskSettingsRows
 
@@ -151,10 +157,28 @@ private fun ThumbReach.labelRes(): Int = when (this) {
     ThumbReach.DEEP -> R.string.reach_deep
 }
 
-/** Which choice sheet is open. Saved across rotation so the sheet does not vanish mid-choice. */
-private enum class DisplaySheet { NONE, THEME, COLOURS, TEXT_SIZE, HAND, THUMB_REACH }
+@StringRes
+private fun SwipeDistance.labelRes(): Int = when (this) {
+    SwipeDistance.SHORT -> R.string.swipe_short
+    SwipeDistance.HALF -> R.string.swipe_half
+    SwipeDistance.LONG -> R.string.swipe_long
+}
 
-/** How the app looks and how it is laid out for the hand. Every value is a chip or a switch. */
+@StringRes
+private fun ListGlide.labelRes(): Int = when (this) {
+    ListGlide.SHORT -> R.string.glide_short
+    ListGlide.MEDIUM -> R.string.glide_medium
+    ListGlide.LONG -> R.string.glide_long
+}
+
+/** Which choice sheet is open. Saved across rotation so the sheet does not vanish mid-choice. */
+private enum class DisplaySheet { NONE, THEME, COLOURS, TEXT_SIZE, HAND, THUMB_REACH, SWIPE_DISTANCE, LIST_GLIDE }
+
+/**
+ * How the app looks and how it is laid out for the hand. A value with an
+ * order is picked on a strip of dots, a colour set by its colour, anything
+ * else by a chip or a switch.
+ */
 @Composable
 private fun DisplaySettingsRows(viewModel: SettingsViewModel = hiltViewModel()) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -166,6 +190,12 @@ private fun DisplaySettingsRows(viewModel: SettingsViewModel = hiltViewModel()) 
     FieldRow(stringResource(R.string.settings_text_size), stringResource(settings.textScale.labelRes()), { sheet = DisplaySheet.TEXT_SIZE })
     FieldRow(stringResource(R.string.settings_hand), stringResource(settings.handSide.labelRes()), { sheet = DisplaySheet.HAND })
     FieldRow(stringResource(R.string.settings_thumb_reach), stringResource(settings.thumbReach.labelRes()), { sheet = DisplaySheet.THUMB_REACH })
+    FieldRow(
+        label = stringResource(R.string.settings_swipe_distance),
+        value = stringResource(settings.swipeDistance.labelRes()),
+        onClick = { sheet = DisplaySheet.SWIPE_DISTANCE },
+    )
+    FieldRow(stringResource(R.string.settings_list_glide), stringResource(settings.listGlide.labelRes()), { sheet = DisplaySheet.LIST_GLIDE })
     SwitchRow(
         label = stringResource(R.string.settings_lower_lists),
         detail = stringResource(R.string.settings_lower_lists_detail),
@@ -186,10 +216,18 @@ private fun DisplaySettingsRows(viewModel: SettingsViewModel = hiltViewModel()) 
         }
 
         DisplaySheet.COLOURS -> AnujBottomSheet(onDismiss = close, title = stringResource(R.string.settings_colours)) {
-            /** The sheet is drawn in the app's theme, so a tapped chip shows its colours at once. */
-            ChoiceChips(
+            /** The sheet is drawn in the app's theme, so a tapped dot shows its colours at once. */
+            val dark = isSystemInDarkTheme().let { system ->
+                when (settings.themeMode) {
+                    ThemeMode.SYSTEM -> system
+                    ThemeMode.LIGHT -> false
+                    ThemeMode.DARK -> true
+                }
+            }
+            ColourDots(
                 options = ColourStyle.entries,
                 selected = settings.colourStyle,
+                colour = { AnujPalette.named(it.name).accent(dark) },
                 label = { stringResource(it.labelRes()) },
                 onSelect = viewModel::setColourStyle,
             )
@@ -202,14 +240,14 @@ private fun DisplaySettingsRows(viewModel: SettingsViewModel = hiltViewModel()) 
         }
 
         DisplaySheet.TEXT_SIZE -> AnujBottomSheet(onDismiss = close, title = stringResource(R.string.settings_text_size)) {
-            ChoiceChips(
+            DotStrip(
                 options = TextScale.entries,
                 selected = settings.textScale,
                 label = { stringResource(it.labelRes()) },
                 onSelect = viewModel::setTextScale,
             )
             Spacer(Modifier.height(16.dp))
-            /** Drawn inside the themed app, so it shows the chosen size as soon as a chip is tapped. */
+            /** Drawn inside the themed app, so it shows the chosen size as soon as a dot is tapped. */
             Text(stringResource(R.string.settings_text_size_preview), style = MaterialTheme.typography.bodyLarge)
         }
 
@@ -229,11 +267,35 @@ private fun DisplaySettingsRows(viewModel: SettingsViewModel = hiltViewModel()) 
         }
 
         DisplaySheet.THUMB_REACH -> AnujBottomSheet(onDismiss = close, title = stringResource(R.string.settings_thumb_reach)) {
-            ChoiceChips(
+            DotStrip(
                 options = ThumbReach.entries,
                 selected = settings.thumbReach,
                 label = { stringResource(it.labelRes()) },
                 onSelect = viewModel::setThumbReach,
+            )
+        }
+
+        DisplaySheet.SWIPE_DISTANCE -> AnujBottomSheet(onDismiss = close, title = stringResource(R.string.settings_swipe_distance)) {
+            DotStrip(
+                options = SwipeDistance.entries,
+                selected = settings.swipeDistance,
+                label = { stringResource(it.labelRes()) },
+                onSelect = viewModel::setSwipeDistance,
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                stringResource(R.string.settings_swipe_distance_note),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        DisplaySheet.LIST_GLIDE -> AnujBottomSheet(onDismiss = close, title = stringResource(R.string.settings_list_glide)) {
+            DotStrip(
+                options = ListGlide.entries,
+                selected = settings.listGlide,
+                label = { stringResource(it.labelRes()) },
+                onSelect = viewModel::setListGlide,
             )
         }
     }

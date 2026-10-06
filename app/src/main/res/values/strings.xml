@@ -3,15 +3,12 @@
     <string name="app_name">Anuj</string>
 
     <!-- Bottom bar -->
-    <string name="nav_home">Today</string>
     <string name="nav_tasks">Tasks</string>
     <string name="nav_inbox">Inbox</string>
-    <string name="nav_ask">Ask</string>
+    <string name="nav_reminders">Reminders</string>
 
     <!-- Home -->
-    <string name="home_search">Search</string>
     <string name="home_menu">Menu</string>
-    <string name="home_menu_reminders">Reminders</string>
     <string name="home_menu_trash">Trash</string>
 
     <!-- Lock -->
@@ -51,6 +48,15 @@
     <string name="reach_compact">A little</string>
     <string name="reach_balanced">A third of the screen</string>
     <string name="reach_deep">Half the screen</string>
+    <string name="settings_swipe_distance">How far to swipe a row</string>
+    <string name="settings_swipe_distance_note">A row is only finished or moved once it has been dragged this far across the screen. Let go sooner and it slides back.</string>
+    <string name="swipe_short">A third</string>
+    <string name="swipe_half">Half</string>
+    <string name="swipe_long">Most of the way</string>
+    <string name="settings_list_glide">How far a flick carries a list</string>
+    <string name="glide_short">Short</string>
+    <string name="glide_medium">Medium</string>
+    <string name="glide_long">Long</string>
     <string name="settings_lower_lists">Pull screens down to the thumb</string>
     <string name="settings_lower_lists_detail">A screen opens at the top. Drag it down and the title and first rows come to your thumb.</string>
     <string name="settings_app_lock">App lock</string>

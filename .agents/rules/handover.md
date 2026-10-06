@@ -30,15 +30,16 @@ This file is the hand-over between sessions and between coding tools. It holds w
   * "How far a screen comes down" (a little, a third, half) and "Pull screens down to the thumb" in Settings, Display.
   * A slimmer bottom bar, 56dp.
 * On branch `reliability-size` (from `theme-selection`), phase R: the notice that the phone had stopped the app and what was missed, a Reminder check row for it, fuller advice for Xiaomi phones, a build for arm64 only without the speech model (32 MB instead of 120 MB).
+* On branch `navigation-controls` (from `reliability-size`), phase B: one Tasks tab, the bar as Tasks, Inbox, Reminders, the tab animation, menus as sheets with icons, swipe distance, the strip of dots, colour dots, and one glide for every list with a setting for its length.
 * **Checked on the computer**: `./gradlew :core:domain:test testDebugUnitTest :app:assembleDebug`, Detekt and the architecture tests pass.
-* **Not yet checked by the developer on the phone**: all of phase A and phase R. The stop notice can only be seen after the phone really stops the app (Settings, Apps, Anuj, Force stop, wait past a reminder's time, open the app).
+* **Not yet checked by the developer on the phone**: all of phases A, R and B. The stop notice can only be seen after the phone really stops the app (Settings, Apps, Anuj, Force stop, wait past a reminder's time, open the app).
 * **The phone**: Redmi Note 9 Pro Max, Android 12, MIUI 14, arm64. Its lock-screen cleaner force-stopped the app for two days (see `features.md`); the developer has since switched that cleaner off.
 
 ## What Is Next, In Order
 The plan is the lettered table in `features.md`, "Work Agreed On 2026-10-06".
 1. **His feedback on phase A** on the phone.
 2. **The shrunk build left over from phase R**: keep rules for the encrypted database and the speech library, then a run on the phone before it replaces the debug build.
-3. **Phases B to F**, in order, each on its own branch from the one before (`reliability-size` first).
+3. **Phases D, E and F**, in order, each on its own branch from the one before (`navigation-controls` first). Phase C (the app's own PIN), the trash icons and the stronger colours are set aside until he asks.
 4. Then the numbered phases that are left: 3, 6, 7, 8, 9, 10.
 
 ## Decisions Of 2026-10-06

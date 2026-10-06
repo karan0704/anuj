@@ -2,6 +2,7 @@ package com.karan.anuj.feature.task.inbox
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -84,6 +85,7 @@ class InboxViewModel @Inject constructor(
 fun InboxScreen(
     snackbar: SnackbarHostState,
     onOpenTask: (TaskId) -> Unit,
+    actions: (@Composable RowScope.() -> Unit)? = null,
     viewModel: InboxViewModel = hiltViewModel(),
 ) {
     val thoughts by viewModel.thoughts.collectAsStateWithLifecycle()
@@ -94,11 +96,12 @@ fun InboxScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         val list = thoughts
         if (list != null && list.isEmpty()) {
-            ThumbBar(title = stringResource(R.string.inbox_title))
+            ThumbBar(title = stringResource(R.string.inbox_title), actions = actions)
             EmptyInbox(Modifier.weight(1f))
         } else {
             OneHandList(
                 title = stringResource(R.string.inbox_title),
+                actions = actions,
                 /** The thought box is under the list, not over it, so no room has to be left for it. */
                 modifier = Modifier.weight(1f),
             ) {

@@ -1,14 +1,12 @@
 package com.karan.anuj.ui.home
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,8 +23,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.karan.anuj.R
 import com.karan.anuj.core.domain.task.TaskId
+import com.karan.anuj.core.ui.components.AnujBottomSheet
+import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.ScreenPadding
-import com.karan.anuj.feature.task.today.TodayTaskList
+import com.karan.anuj.feature.task.today.TasksScreen
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -53,7 +53,7 @@ private fun rememberNow(): LocalDateTime {
     return now
 }
 
-/** The places the home menu leads to. One callback each, so the screen knows nothing of routes. */
+/** The places the home screen and its menu lead to. One callback each, so the screen knows nothing of routes. */
 class HomeLinks(
     val search: () -> Unit,
     val reminders: () -> Unit,
@@ -62,9 +62,9 @@ class HomeLinks(
 )
 
 /**
- * The clock, with today's tasks under it. The clock is only read, so it
- * scrolls away with the rows; search and the menu are tapped, so they sit
- * in the bar, which stays in view and comes down to the thumb with the list.
+ * The screen the app opens on: the clock, and under it every task, today's
+ * first. The clock is only read, so it scrolls away with the rows; search and
+ * the menu are tapped, so they sit in the bar, which stays in view.
  */
 @Composable
 fun HomeScreen(
@@ -72,33 +72,55 @@ fun HomeScreen(
     onOpenTask: (TaskId) -> Unit,
     links: HomeLinks,
 ) {
-    var menuOpen by rememberSaveable { mutableStateOf(false) }
-    val go = { open: () -> Unit ->
-        menuOpen = false
-        open()
-    }
-
-    TodayTaskList(
+    TasksScreen(
         snackbar = snackbar,
         onOpenTask = onOpenTask,
+        onOpenSearch = links.search,
         header = { Clock() },
-        actions = {
-            IconButton(onClick = links.search) {
-                Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.home_search))
-            }
-            Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.home_menu))
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.home_menu_reminders)) }, onClick = { go(links.reminders) })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.home_menu_trash)) }, onClick = { go(links.trash) })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.settings_title)) }, onClick = { go(links.settings) })
-                }
-            }
-        },
+        menuLines = { close -> AppMenuLines(close, onOpenTrash = links.trash, onOpenSettings = links.settings) },
         onAddReminder = links.reminders,
     )
+}
+
+/**
+ * The lines every tab's menu ends with. They are the app's own, because only
+ * the app knows the way to the trash and to Settings.
+ *
+ * @param close closes the menu the lines are in
+ */
+@Composable
+fun AppMenuLines(close: () -> Unit, onOpenTrash: () -> Unit, onOpenSettings: () -> Unit) {
+    ChoiceRow(
+        title = stringResource(R.string.home_menu_trash),
+        leading = { Icon(Icons.Filled.Delete, contentDescription = null) },
+        onClick = {
+            close()
+            onOpenTrash()
+        },
+    )
+    ChoiceRow(
+        title = stringResource(R.string.settings_title),
+        leading = { Icon(Icons.Filled.Settings, contentDescription = null) },
+        onClick = {
+            close()
+            onOpenSettings()
+        },
+    )
+}
+
+/** The menu button for a tab that has no lines of its own to add: it opens a sheet holding [AppMenuLines]. */
+@Composable
+fun AppMenuButton(onOpenTrash: () -> Unit, onOpenSettings: () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) {
+        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.home_menu))
+    }
+    if (open) {
+        val close = { open = false }
+        AnujBottomSheet(onDismiss = close, title = stringResource(R.string.home_menu)) {
+            AppMenuLines(close, onOpenTrash, onOpenSettings)
+        }
+    }
 }
 
 @Composable

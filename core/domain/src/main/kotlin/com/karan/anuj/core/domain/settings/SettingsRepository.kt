@@ -10,6 +10,8 @@ interface SettingsRepository {
     suspend fun setTextScale(scale: TextScale)
     suspend fun setHandSide(side: HandSide)
     suspend fun setThumbReach(reach: ThumbReach)
+    suspend fun setSwipeDistance(distance: SwipeDistance)
+    suspend fun setListGlide(glide: ListGlide)
     suspend fun setLowerLists(lower: Boolean)
     suspend fun setAppLockEnabled(enabled: Boolean)
     suspend fun setOnboardingDone(done: Boolean)

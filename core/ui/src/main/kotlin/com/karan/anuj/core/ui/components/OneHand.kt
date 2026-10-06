@@ -1,9 +1,12 @@
 package com.karan.anuj.core.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.DecayAnimationSpec
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.spring
@@ -13,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +41,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -71,12 +76,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -106,16 +113,19 @@ enum class Hand(val corner: Alignment) {
  * @property lowerLists whether a screen can be pulled down toward the thumb
  * @property reachFraction how far down the screen the title comes when pulled, as a share of the screen's height
  * @property glideFriction how soon a flicked list slows down; smaller runs on for longer. One is the plain rate
+ * @property swipeFraction how far across the screen a row must be dragged before a swipe acts, as a share of its width
  */
 data class OneHand(
     val hand: Hand = Hand.RIGHT,
     val lowerLists: Boolean = true,
     val reachFraction: Float = DEFAULT_REACH_FRACTION,
     val glideFriction: Float = DEFAULT_GLIDE_FRICTION,
+    val swipeFraction: Float = DEFAULT_SWIPE_FRACTION,
 )
 
 private const val DEFAULT_REACH_FRACTION = 0.33f
 private const val DEFAULT_GLIDE_FRICTION = 0.6f
+private const val DEFAULT_SWIPE_FRACTION = 0.5f
 
 /** Supplied once by the app shell, from the user's settings. */
 val LocalOneHand = staticCompositionLocalOf { OneHand() }
@@ -125,6 +135,9 @@ val LocalOneHand = staticCompositionLocalOf { OneHand() }
  * so the last row comes to rest a little above the button instead of under it.
  */
 val AddButtonClearance: Dp = 96.dp
+
+/** How much larger the icon of the chosen tab is drawn. */
+private const val CHOSEN_TAB_ICON_SCALE = 1.15f
 
 private val ScrollThumbWidth = 4.dp
 private val ScrollThumbInset = 3.dp
@@ -522,7 +535,9 @@ fun CompactNavigationBar(
 }
 
 /**
- * Compact navigation item with clear active indicator pill and concise label.
+ * One tab of the bottom bar. Choosing it makes its icon spring up a little
+ * and its pill fade in; a tap shows no flash of its own, since the tab
+ * changing is the answer to the tap.
  */
 @Composable
 fun RowScope.CompactNavItem(
@@ -537,27 +552,39 @@ fun RowScope.CompactNavItem(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) CHOSEN_TAB_ICON_SCALE else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "tab icon",
+    )
+    val pill by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        label = "tab pill",
+    )
     Column(
         modifier = modifier
             .weight(1f)
             .fillMaxHeight()
-            .clickable(onClick = onClick)
+            .selectable(
+                selected = selected,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            )
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         CompositionLocalProvider(LocalContentColor provides contentColor) {
             Box(
-                modifier = if (selected) {
-                    Modifier
-                        .background(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = CircleShape,
-                        )
-                        .padding(horizontal = 14.dp, vertical = 2.dp)
-                } else {
-                    Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
-                },
+                modifier = Modifier
+                    .background(color = pill, shape = CircleShape)
+                    .padding(horizontal = 14.dp, vertical = 2.dp)
+                    .graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 icon()

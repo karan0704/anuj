@@ -212,8 +212,7 @@ class AppJourneyTest {
         tapLabel("Back")
         waitForText("Today · 0 of 1 steps · High")
 
-        // The tree: a routine expands to show its steps.
-        tapText("Tasks")
+        // A routine due today opens in place to show its steps, and nothing is listed twice.
         tapLabel("Show steps of Morning routine")
         waitForText("Brush teeth")
 
@@ -252,7 +251,7 @@ class AppJourneyTest {
         tapText("More")
         tapText("Move to trash")
         waitForNoText("Buy milk")
-        tapLabel("More")
+        tapLabel("Menu")
         tapText("Trash")
         waitForText("Buy milk")
         tapText("Restore")
@@ -260,8 +259,7 @@ class AppJourneyTest {
         tapLabel("Back")
         waitForText("Buy milk")
 
-        // Settings is opened from the home menu and is a tree: the first screen only names its branches.
-        tapExactText("Today")
+        // Settings is opened from the menu of any tab and is a tree: the first screen only names its branches.
         tapLabel("Menu")
         tapText("Settings")
         waitForText("Theme, colours, text size, which hand")
@@ -272,7 +270,7 @@ class AppJourneyTest {
         waitForText("Right hand")
         waitForText("Pull screens down to the thumb")
         tapText("Colours")
-        tapText("Ivory")
+        tapLabel("Ivory")
         tapLabel("Back")
         tapText("Theme, colours, text size, which hand")
         waitForText("Ivory")
@@ -358,11 +356,9 @@ class AppJourneyTest {
         tapLabel("Back")
         tapLabel("Back")
 
-        // The assistant by tap: a shortcut asks the same question a voice would.
-        tapExactText("Ask")
-        waitForText("Tap to talk")
-        tapText("Tell me the list of tasks")
-        waitForText("You said: Tell me the list of tasks")
+        // Reminders are a tab of their own: the one made from Settings is there.
+        tapExactText("Reminders")
+        waitForText("Every 2 h, 9:00 am to 9:00 pm")
     }
 
     private companion object {

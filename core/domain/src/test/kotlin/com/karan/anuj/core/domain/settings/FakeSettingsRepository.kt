@@ -14,6 +14,8 @@ class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRep
     override suspend fun setTextScale(scale: TextScale) = state.update { it.copy(textScale = scale) }
     override suspend fun setHandSide(side: HandSide) = state.update { it.copy(handSide = side) }
     override suspend fun setThumbReach(reach: ThumbReach) = state.update { it.copy(thumbReach = reach) }
+    override suspend fun setSwipeDistance(distance: SwipeDistance) = state.update { it.copy(swipeDistance = distance) }
+    override suspend fun setListGlide(glide: ListGlide) = state.update { it.copy(listGlide = glide) }
     override suspend fun setLowerLists(lower: Boolean) = state.update { it.copy(lowerLists = lower) }
     override suspend fun setAppLockEnabled(enabled: Boolean) = state.update { it.copy(appLockEnabled = enabled) }
     override suspend fun setOnboardingDone(done: Boolean) = state.update { it.copy(onboardingDone = done) }
