@@ -28,6 +28,14 @@ The offline speech model is left out of the build while voice is paused. Setting
 
 Needs JDK 17 and the Android SDK (platform 36).
 
+## A copy for someone to try
+
+```
+./gradlew :app:assembleDebug -Panuj.testCopyLastDay=2026-11-06
+```
+
+The app built this way stops opening the day after the one given. Leave the day out for your own build. The check uses the phone's own date and is part of the code, so it stops ordinary use, not someone determined to get round it.
+
 ## Checking the code
 
 ```

@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.karan.anuj.core.domain.settings.ThemeMode
+import com.karan.anuj.core.domain.trial.TestCopy
 import com.karan.anuj.core.security.BiometricAuthenticator
 import com.karan.anuj.core.security.LockState
 import com.karan.anuj.core.ui.components.Hand
@@ -31,7 +32,9 @@ import com.karan.anuj.feature.reminder.platform.ReminderLinks
 import com.karan.anuj.navigation.AnujApp
 import com.karan.anuj.ui.lock.LockScreen
 import com.karan.anuj.ui.onboarding.OnboardingScreen
+import com.karan.anuj.ui.trial.TestCopyEndedScreen
 import dagger.hilt.android.AndroidEntryPoint
+import java.time.LocalDate
 import javax.inject.Inject
 
 /**
@@ -86,6 +89,9 @@ class MainActivity : FragmentActivity() {
                     val current = root
                     val lockAvailable = authenticator.isAvailable(this)
                     when {
+                        /** A test copy past its last day shows nothing else, whatever is stored or however it is locked. */
+                        TestCopy.endingOn(BuildConfig.TEST_COPY_LAST_DAY).hasEnded(LocalDate.now()) -> TestCopyEndedScreen()
+
                         current == null || current.lock == LockState.CHECKING -> Unit
 
                         current.lock == LockState.LOCKED -> LockScreen(onUnlockRequested = ::promptUnlock)

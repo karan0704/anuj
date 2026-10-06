@@ -12,6 +12,8 @@
     <string name="home_menu_trash">Trash</string>
 
     <!-- Lock -->
+    <string name="test_copy_ended_title">This test copy has ended</string>
+    <string name="test_copy_ended_body">It was made to be tried for a limited time, and that time is over. What you entered is still on this phone. Ask the person who gave it to you for a new copy.</string>
     <string name="lock_title">Anuj is locked</string>
     <string name="lock_body">Unlock to see your tasks and notes.</string>
     <string name="lock_unlock">Unlock</string>

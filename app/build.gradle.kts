@@ -18,6 +18,13 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
+        /** The last day a test copy opens; empty for a build that never ends. See gradle.properties. */
+        buildConfigField(
+            "String",
+            "TEST_COPY_LAST_DAY",
+            "\"${providers.gradleProperty("anuj.testCopyLastDay").getOrElse("")}\"",
+        )
+
         /** Native code is only packed for the chip types named in gradle.properties. */
         ndk {
             abiFilters += providers.gradleProperty("anuj.abis").getOrElse("arm64-v8a").split(",").map { it.trim() }
@@ -42,6 +49,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     /** The app's own test drives the real screens on the computer with Robolectric, which needs the Android resources. */

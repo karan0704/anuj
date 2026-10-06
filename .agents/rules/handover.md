@@ -16,6 +16,7 @@ This file is the hand-over between sessions and between coding tools. It holds w
 * **Never suggest uninstalling the app without warning that it deletes his data.**
 * **Do not drive the phone's screen** (taps, swipes, screenshots) without asking: he is often using the same phone to follow the session. Installing a build and reading the crash log are fine.
 * The check that must pass before a commit: `./gradlew :core:domain:test testDebugUnitTest :app:assembleDebug`. The wider report (Detekt, Lint, duplicates, architecture tests, dependency advice, coverage) is `./gradlew qualityCheck`; its report paths are in `README.md`.
+* **A copy for someone else to try** is built with `./gradlew :app:assembleDebug -Panuj.testCopyLastDay=<yyyy-mm-dd>`; it stops opening the day after. Never install such a copy on the developer's own phone: once it ends it shows only the "ended" screen until an ordinary build is installed over it (the data is kept).
 * If the build fails with "Could not find class file for ..." after a class was deleted, the generated Hilt code is stale: run `./gradlew :core:domain:clean :app:clean` and build again.
 
 ## Git
