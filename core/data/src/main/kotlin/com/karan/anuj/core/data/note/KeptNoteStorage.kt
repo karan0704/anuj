@@ -1,5 +1,6 @@
 package com.karan.anuj.core.data.note
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Entity
@@ -36,7 +37,7 @@ data class KeptNoteEntity(
     val title: String = "",
     val text: String = "",
     val taskId: String? = null,
-    val pinned: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val pinned: Boolean = false,
     @Embedded val stamps: StampColumns,
 )
 

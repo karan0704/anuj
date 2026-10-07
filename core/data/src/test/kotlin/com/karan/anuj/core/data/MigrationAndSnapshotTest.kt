@@ -258,6 +258,22 @@ class MigrationAndSnapshotTest {
     }
 
     @Test
+    fun `a version 9 database upgrades with its notes kept, none of them pinned`() = runTest {
+        createDatabaseAtVersion(9, "upgrade9.db") {
+            it.execSQL("INSERT INTO kept_note (id, title, text, createdAt, updatedAt) VALUES ('n', 'Trip', 'pack charger', 1, 1)")
+        }
+
+        val upgraded = openCurrent("upgrade9.db")
+        val kept = upgraded.keptNoteDao().get("n")!!
+
+        assertEquals("pack charger", kept.text)
+        assertEquals(false, kept.pinned)
+        upgraded.keptNoteDao().upsert(kept.copy(pinned = true))
+        assertEquals(true, upgraded.keptNoteDao().get("n")!!.pinned)
+        assertEquals(AnujDatabase.VERSION, upgraded.openHelper.readableDatabase.version)
+    }
+
+    @Test
     fun `a version 2 database upgrades with its tasks kept and reminders working`() = runTest {
         createDatabaseAtVersion(2, "upgrade2.db") {
             it.execSQL(

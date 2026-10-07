@@ -80,26 +80,41 @@ object Migrations {
         }
     }
 
-    /** Version 9 adds the notes that stand on their own and the daily records of tracked things. Nothing existing is altered. */
+    /** Version 9 adds the notes that stand on their own. Nothing existing is altered. */
     val FROM_8_TO_9 = object : Migration(8, 9) {
         override fun migrate(db: SupportSQLiteDatabase) {
             VERSION_9_STATEMENTS.forEach(db::execSQL)
         }
     }
 
-    val ALL: Array<Migration> =
-        arrayOf(FROM_1_TO_2, FROM_2_TO_3, FROM_3_TO_4, FROM_4_TO_5, FROM_5_TO_6, FROM_6_TO_7, FROM_7_TO_8, FROM_8_TO_9)
+    /**
+     * Version 10 lets a note be kept at the top of the list (one column,
+     * with a default, so no note is rewritten) and adds the daily records
+     * of tracked things. Nothing is lost.
+     */
+    val FROM_9_TO_10 = object : Migration(9, 10) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            VERSION_10_STATEMENTS.forEach(db::execSQL)
+        }
+    }
 
-    /** Copied from the exported schema `9.json`. */
-    private val VERSION_9_STATEMENTS = listOf(
-        "CREATE TABLE IF NOT EXISTS `kept_note` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `text` TEXT NOT NULL, " +
-            "`taskId` TEXT, `pinned` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
-            "`deletedAt` INTEGER, PRIMARY KEY(`id`))",
-        "CREATE INDEX IF NOT EXISTS `index_kept_note_updatedAt` ON `kept_note` (`updatedAt`)",
+    val ALL: Array<Migration> = arrayOf(
+        FROM_1_TO_2, FROM_2_TO_3, FROM_3_TO_4, FROM_4_TO_5, FROM_5_TO_6, FROM_6_TO_7, FROM_7_TO_8, FROM_8_TO_9, FROM_9_TO_10,
+    )
+
+    private val VERSION_10_STATEMENTS = listOf(
+        "ALTER TABLE `kept_note` ADD COLUMN `pinned` INTEGER NOT NULL DEFAULT 0",
         "CREATE TABLE IF NOT EXISTS `track_entry` (`id` TEXT NOT NULL, `tracker` TEXT NOT NULL, `amount` REAL, " +
             "`text` TEXT NOT NULL, `at` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
             "`deletedAt` INTEGER, PRIMARY KEY(`id`))",
         "CREATE INDEX IF NOT EXISTS `index_track_entry_at` ON `track_entry` (`at`)",
+    )
+
+    /** Copied from the exported schema `9.json`. */
+    private val VERSION_9_STATEMENTS = listOf(
+        "CREATE TABLE IF NOT EXISTS `kept_note` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `text` TEXT NOT NULL, " +
+            "`taskId` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`id`))",
+        "CREATE INDEX IF NOT EXISTS `index_kept_note_updatedAt` ON `kept_note` (`updatedAt`)",
     )
 
     /** Copied from the exported schema `8.json`. */
