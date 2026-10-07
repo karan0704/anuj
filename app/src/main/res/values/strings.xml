@@ -22,6 +22,15 @@
     <!-- Tracking -->
     <string name="track_title">Track</string>
     <string name="track_detail">Water, sleep, food, weight, blood pressure, steps, journal</string>
+    <string name="track_days_before">Last 6 days:   %1$s</string>
+    <string name="agenda_title">Coming up</string>
+    <string name="agenda_detail">Every task with a day, day by day</string>
+    <string name="agenda_empty">No task has a day yet.</string>
+    <string name="agenda_earlier">Earlier, still open</string>
+    <string name="agenda_today">Today</string>
+    <string name="agenda_tomorrow">Tomorrow</string>
+    <string name="track_steps_auto_on">Counting by itself: on</string>
+    <string name="track_steps_auto_off">Count by itself: tap to allow</string>
     <string name="track_nothing_yet">Nothing yet today</string>
     <string name="track_add_amount">+ %1$s</string>
     <string name="track_remove">Remove %1$s</string>

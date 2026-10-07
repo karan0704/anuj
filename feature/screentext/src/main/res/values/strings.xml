@@ -25,6 +25,10 @@
     <string name="kept_setup">Open with the power button</string>
     <string name="kept_setup_on">On. Hold the power button over any app.</string>
     <string name="kept_setup_off">Off. Tap, then choose Anuj as the digital assistant app.</string>
+    <string name="kept_photo">Read text from a photo</string>
+    <string name="kept_photo_idle">Pick a photo of a page, a bill or a label. Its text is saved below.</string>
+    <string name="kept_photo_no_text">No text was found in that photo. Tap to try another.</string>
+    <string name="kept_from_photo">Photo</string>
     <string name="kept_buttons">Buttons under the text</string>
     <string name="kept_list">Saved</string>
     <string name="kept_empty">Nothing saved yet. Text you save from a screen is listed here, with the app it came from.</string>

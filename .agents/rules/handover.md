@@ -63,6 +63,12 @@ This file is the hand-over between sessions and between coding tools. It holds w
 * A morning routine is already possible (a repeating task with steps, or Tasks menu, Add a routine); he asked how, so the Guide may need a part for it.
 * Asked for and NOT built: places leaving list with a leaving-time check and a ring when walking away; scanning pages and receipts, shopping, bills; phone-use limits and focus mode; calendar, timeline, simple mode; a widget that shows tasks; tracking history, charts, targets and a step counter from the sensor; the animated tour; the smaller items listed under 2026-10-07.
 
+## Added Later On 2026-10-08
+* Coming up (Menu): tasks by day. Tracking: the last six days on each card, and steps counted from the phone sensor (permission asked from the Steps card; read on opening Track and by `StepCountWorker` every 30 minutes).
+* Read text from a photo, on the Screen text screen.
+* The build of commit after `c735d7d` is on the phone and starts; its screens have not been looked at by him yet.
+* Still not built: places leaving list and walking-away ring; phone-use limits and focus mode; shopping and bills; a camera scan screen; a month grid; simple mode; a widget that lists tasks; charts and targets; the animated tour; the small items of 2026-10-07.
+
 ## What Is Next, In Order
 The plan is the lettered table in `features.md`, "Work Agreed On 2026-10-06".
 1. **His feedback on phase A** on the phone.

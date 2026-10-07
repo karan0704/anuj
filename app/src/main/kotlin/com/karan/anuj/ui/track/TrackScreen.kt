@@ -1,5 +1,9 @@
 package com.karan.anuj.ui.track
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,12 +24,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -36,9 +43,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.karan.anuj.R
+import com.karan.anuj.core.domain.track.CountStepsUseCase
 import com.karan.anuj.core.domain.track.DeleteTrackEntryUseCase
 import com.karan.anuj.core.domain.track.ObserveTrackedDayUseCase
 import com.karan.anuj.core.domain.track.RecordTrackEntryUseCase
+import com.karan.anuj.core.domain.track.StepSource
 import com.karan.anuj.core.domain.track.TrackEntry
 import com.karan.anuj.core.domain.track.TrackSummary
 import com.karan.anuj.core.domain.track.TrackedDay
@@ -49,6 +58,7 @@ import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.core.ui.components.fieldCard
+import com.karan.anuj.steps.StepCountWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.DecimalFormat
 import java.time.Instant
@@ -82,21 +92,35 @@ class TrackViewModel @Inject constructor(
     private val record: RecordTrackEntryUseCase,
     private val deleteEntry: DeleteTrackEntryUseCase,
     private val writes: TrackWrites,
+    private val countSteps: CountStepsUseCase,
+    private val stepSource: StepSource,
 ) : ViewModel() {
+
+    val canCountSteps: Boolean get() = stepSource.available
+    val mayCountSteps: Boolean get() = stepSource.permitted
+
+    /** Brings the Steps card up to date with what the phone has counted since the last reading. */
+    fun readSteps() = writes.launch { countSteps() }
 
     /** The day is fixed when the screen opens: today, in the phone's own time zone. */
     private val zone = ZoneId.systemDefault()
-    private val dayStart = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
-    private val dayEnd = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+    private val today = LocalDate.now(zone)
+
+    private fun startOf(date: LocalDate) = date.atStartOfDay(zone).toInstant().toEpochMilli()
 
     val day: StateFlow<List<TrackedDay>> =
-        observeDay(dayStart, dayEnd).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        observeDay(startOf(today), startOf(today.plusDays(1)), (DAYS_BEFORE downTo 1).map { startOf(today.minusDays(it.toLong())) }).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun add(tracker: Tracker, amount: Double) = writes.launch { record.amount(tracker, amount) }
 
     fun add(tracker: Tracker, said: String) = writes.launch { record.words(tracker, said) }
 
     fun delete(entry: TrackEntry) = writes.launch { deleteEntry(entry.id) }
+
+    private companion object {
+        /** How many days before today each card looks back over. */
+        const val DAYS_BEFORE = 6
+    }
 }
 
 /**
@@ -121,6 +145,17 @@ private val Words: Map<Tracker, TrackerWords> = mapOf(
 private val AmountFormat = DecimalFormat("#,##0.#")
 private val EntryTimeFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 
+/** A day in the short row of days before: just the figure, or a mark that something or nothing was written. */
+private fun TrackSummary.brief(): String = when (this) {
+    TrackSummary.Nothing -> NOTHING_MARK
+    is TrackSummary.Total -> if (amount == 0.0) NOTHING_MARK else AmountFormat.format(amount)
+    is TrackSummary.Latest -> AmountFormat.format(amount)
+    is TrackSummary.Words -> text
+    is TrackSummary.Count -> if (entries == 0) NOTHING_MARK else entries.toString()
+}
+
+private const val NOTHING_MARK = "–"
+
 @Composable
 private fun TrackSummary.worded(words: TrackerWords): String = when (this) {
     TrackSummary.Nothing -> stringResource(R.string.track_nothing_yet)
@@ -138,6 +173,16 @@ private fun TrackSummary.worded(words: TrackerWords): String = when (this) {
 @Composable
 fun TrackScreen(onBack: () -> Unit, viewModel: TrackViewModel = hiltViewModel()) {
     val day by viewModel.day.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var counting by remember { mutableStateOf(viewModel.mayCountSteps) }
+    val startCounting = {
+        counting = true
+        viewModel.readSteps()
+        StepCountWorker.schedule(context)
+    }
+    val askToCount = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) startCounting() }
+    /** Each time the screen is opened the phone's count is read, so the figure shown is of this moment. */
+    LaunchedEffect(Unit) { if (viewModel.canCountSteps && viewModel.mayCountSteps) startCounting() }
     OneHandList(title = stringResource(R.string.track_title), onBack = onBack) {
         items(day, key = { it.tracker.key }) { tracked ->
             val words = Words[tracked.tracker] ?: return@items
@@ -147,6 +192,16 @@ fun TrackScreen(onBack: () -> Unit, viewModel: TrackViewModel = hiltViewModel())
                 onAmount = { viewModel.add(tracked.tracker, it) },
                 onSaid = { viewModel.add(tracked.tracker, it) },
                 onDelete = viewModel::delete,
+                automatic = if (tracked.tracker == Tracker.Steps && viewModel.canCountSteps) {
+                    {
+                        AssistChip(
+                            onClick = { if (!counting && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) askToCount.launch(Manifest.permission.ACTIVITY_RECOGNITION) },
+                            label = { Text(stringResource(if (counting) R.string.track_steps_auto_on else R.string.track_steps_auto_off)) },
+                        )
+                    }
+                } else {
+                    null
+                },
             )
         }
     }
@@ -160,6 +215,7 @@ private fun TrackerCard(
     onAmount: (Double) -> Unit,
     onSaid: (String) -> Unit,
     onDelete: (TrackEntry) -> Unit,
+    automatic: (@Composable () -> Unit)? = null,
 ) {
     val tracker = tracked.tracker
     var typed by rememberSaveable(tracker.key) { mutableStateOf("") }
@@ -178,7 +234,15 @@ private fun TrackerCard(
         Column(verticalArrangement = Arrangement.spacedBy(TextGap)) {
             Text(stringResource(words.name), style = MaterialTheme.typography.titleMedium)
             Text(tracked.summary.worded(words), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            if (tracked.before.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.track_days_before, tracked.before.joinToString("   ") { it.brief() }),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
+        automatic?.invoke()
         if (tracker.quickAmounts.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 tracker.quickAmounts.forEach { amount ->

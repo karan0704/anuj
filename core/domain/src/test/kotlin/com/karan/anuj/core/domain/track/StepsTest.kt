@@ -1,0 +1,102 @@
+package com.karan.anuj.core.domain.track
+
+import java.time.ZoneOffset
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class StepsTest {
+
+    private val saved = mutableMapOf<String, TrackEntry>()
+    private val entries = object : TrackRepository {
+        override fun observeBetween(fromMillis: Long, untilMillis: Long): Flow<List<TrackEntry>> = flowOf(saved.values.toList())
+        override suspend fun get(id: String): TrackEntry? = saved[id]
+        override suspend fun save(entry: TrackEntry) {
+            saved[entry.id] = entry
+        }
+    }
+    private var phoneTotal: Long? = 0
+    private var allowed = true
+    private val phone = object : StepSource {
+        override val available = true
+        override val permitted get() = allowed
+        override suspend fun totalSinceBoot(): Long? = phoneTotal
+    }
+    private var remembered: Long? = null
+    private val store = object : StepReadingStore {
+        override suspend fun last(): Long? = remembered
+        override suspend fun save(total: Long) {
+            remembered = total
+        }
+    }
+    private var now = MILLIS_PER_DAY * 10 + 1_000
+    private val count = CountStepsUseCase(phone, store, entries, { now }, { ZoneOffset.UTC })
+
+    private fun stepsOn(day: Long) = saved[CountStepsUseCase.AUTOMATIC_ID_PREFIX + day]?.amount
+
+    @Test
+    fun `the first reading only sets the starting point`() = runTest {
+        phoneTotal = 4_000
+        count()
+
+        assertNull(stepsOn(10))
+        assertEquals(4_000L, remembered)
+    }
+
+    @Test
+    fun `steps between readings add up in one entry for the day`() = runTest {
+        phoneTotal = 4_000
+        count()
+        phoneTotal = 4_300
+        count()
+        phoneTotal = 5_000
+        count()
+
+        assertEquals(1_000.0, stepsOn(10))
+        assertEquals(1, saved.size)
+    }
+
+    @Test
+    fun `after a restart the phone counts from nothing, and all of it was walked`() = runTest {
+        phoneTotal = 4_000
+        count()
+        phoneTotal = 120
+        count()
+
+        assertEquals(120.0, stepsOn(10))
+    }
+
+    @Test
+    fun `a new day gets its own entry`() = runTest {
+        phoneTotal = 100
+        count()
+        phoneTotal = 600
+        count()
+        now += MILLIS_PER_DAY
+        phoneTotal = 900
+        count()
+
+        assertEquals(500.0, stepsOn(10))
+        assertEquals(300.0, stepsOn(11))
+    }
+
+    @Test
+    fun `nothing is read without permission, and an unreadable sensor changes nothing`() = runTest {
+        allowed = false
+        phoneTotal = 500
+        count()
+        assertNull(remembered)
+
+        allowed = true
+        phoneTotal = null
+        count()
+        assertNull(remembered)
+    }
+
+    private companion object {
+        const val MILLIS_PER_DAY = 86_400_000L
+    }
+}

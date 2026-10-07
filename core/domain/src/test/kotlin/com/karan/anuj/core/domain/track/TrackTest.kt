@@ -72,6 +72,22 @@ class TrackTest {
     }
 
     @Test
+    fun `the days before are summed up one by one, oldest first, and kept out of today`() = runTest {
+        now = 150
+        record.amount(Tracker.Water, 1.0)
+        now = 250
+        record.amount(Tracker.Water, 1.0)
+        record.amount(Tracker.Water, 1.0)
+        now = 350
+        record.amount(Tracker.Water, 1.0)
+
+        val water = day(300, 400, earlierDayStarts = listOf(100, 200)).first().first { it.tracker == Tracker.Water }
+
+        assertEquals(TrackSummary.Total(1.0), water.summary)
+        assertEquals(listOf(TrackSummary.Total(1.0), TrackSummary.Total(2.0)), water.before)
+    }
+
+    @Test
     fun `a deleted entry and one from another day are left out`() = runTest {
         record.amount(Tracker.Water, 1.0)
         now = 5_000

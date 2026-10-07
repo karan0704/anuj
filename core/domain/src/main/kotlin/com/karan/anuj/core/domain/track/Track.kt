@@ -107,19 +107,39 @@ interface TrackRepository {
     suspend fun save(entry: TrackEntry)
 }
 
-/** One tracker's day: what was recorded and what it comes to. */
-data class TrackedDay(val tracker: Tracker, val entries: List<TrackEntry>, val summary: TrackSummary)
+/**
+ * One tracker's day: what was recorded and what it comes to.
+ *
+ * @property before what each of the days leading up to this one came to, oldest first
+ */
+data class TrackedDay(
+    val tracker: Tracker,
+    val entries: List<TrackEntry>,
+    val summary: TrackSummary,
+    val before: List<TrackSummary> = emptyList(),
+)
 
 class ObserveTrackedDayUseCase @Inject constructor(private val entries: TrackRepository) {
-    /** Every tracker, in showing order, with its entries of the day; a tracker with none is still listed. */
-    operator fun invoke(dayStartMillis: Long, dayEndMillis: Long): Flow<List<TrackedDay>> =
-        entries.observeBetween(dayStartMillis, dayEndMillis).map { recorded ->
+    /**
+     * Every tracker, in showing order, with its entries of the day; a tracker
+     * with none is still listed.
+     *
+     * @param earlierDayStarts the instants at which each of the days before began, oldest first;
+     * each runs up to the start of the next, and the last up to [dayStartMillis]. The days are
+     * given as instants and not counted in hours, because a day the clocks change on is not 24 hours long
+     */
+    operator fun invoke(dayStartMillis: Long, dayEndMillis: Long, earlierDayStarts: List<Long> = emptyList()): Flow<List<TrackedDay>> {
+        val edges = earlierDayStarts + dayStartMillis
+        return entries.observeBetween(edges.first(), dayEndMillis).map { recorded ->
             val byTracker = recorded.groupBy { it.tracker }
             Tracker.all.map { tracker ->
                 val own = byTracker[tracker].orEmpty()
-                TrackedDay(tracker, own, tracker.summary(own))
+                val today = own.filter { it.at >= dayStartMillis }
+                val before = edges.zipWithNext { from, until -> tracker.summary(own.filter { it.at in from until until }) }
+                TrackedDay(tracker, today, tracker.summary(today), before)
             }
         }
+    }
 }
 
 class RecordTrackEntryUseCase @Inject constructor(

@@ -4,7 +4,9 @@ import android.app.assist.AssistStructure
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Rect
+import android.net.Uri
 import android.view.View
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -13,6 +15,8 @@ import com.karan.anuj.core.domain.screentext.Box
 import com.karan.anuj.core.domain.screentext.ClipSource
 import com.karan.anuj.core.domain.screentext.TextLine
 import com.karan.anuj.core.domain.screentext.TextPart
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -67,7 +71,7 @@ internal fun AssistStructure.source(context: Context): ClipSource {
  * rectangle for every word, which the app's own report does not.
  */
 @Singleton
-class PictureTextReader @Inject constructor() {
+class PictureTextReader @Inject constructor(@ApplicationContext private val context: Context) {
 
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
@@ -90,6 +94,22 @@ class PictureTextReader @Inject constructor() {
                 }
                 .addOnFailureListener { if (waiting.isActive) waiting.resume(emptyList()) }
         }
+    }
+
+    /**
+     * Reads the text of a photo the user picked, line by line from the top.
+     *
+     * @return the text, empty when the photo could not be opened or has no text
+     */
+    suspend fun readPhoto(photo: Uri): String {
+        val picture = withContext(Dispatchers.IO) {
+            try {
+                context.contentResolver.openInputStream(photo)?.use(BitmapFactory::decodeStream)
+            } catch (_: IOException) {
+                null
+            }
+        } ?: return ""
+        return read(picture, scale = 1f).sortedWith(compareBy({ it.box.top }, { it.box.left })).joinToString("\n") { it.text }
     }
 
     private fun Rect.scaled(scale: Float) = Box(left * scale, top * scale, right * scale, bottom * scale)

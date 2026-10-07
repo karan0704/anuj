@@ -6,15 +6,18 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -81,6 +84,12 @@ fun ScreenTextScreen(onBack: () -> Unit, viewModel: KeptViewModel = hiltViewMode
     val clips by viewModel.clips.collectAsStateWithLifecycle()
     val actions by viewModel.actions.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf<ScreenClip?>(null) }
+    val photo by viewModel.photo.collectAsStateWithLifecycle()
+    val fromPhoto = stringResource(R.string.kept_from_photo)
+    /** The phone's own photo picker: it needs no permission, and hands over only the one photo chosen. */
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picked ->
+        if (picked != null) viewModel.readPhoto(picked, fromPhoto)
+    }
     var query by rememberSaveable { mutableStateOf("") }
     /** Looked for in the title, the text and the name of the app it came from. */
     val shown = remember(clips, query) {
@@ -101,6 +110,19 @@ fun ScreenTextScreen(onBack: () -> Unit, viewModel: KeptViewModel = hiltViewMode
                 label = stringResource(R.string.kept_setup),
                 value = stringResource(if (isAssistant) R.string.kept_setup_on else R.string.kept_setup_off),
                 onClick = context::openAssistantChoice,
+            )
+        }
+        item(key = "photo") {
+            FieldRow(
+                label = stringResource(R.string.kept_photo),
+                value = stringResource(
+                    when (photo) {
+                        PhotoReading.IDLE -> R.string.kept_photo_idle
+                        PhotoReading.READING -> R.string.take_reading
+                        PhotoReading.NO_TEXT -> R.string.kept_photo_no_text
+                    },
+                ),
+                onClick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             )
         }
         item(key = "buttons") { SectionTitle(stringResource(R.string.kept_buttons)) }
