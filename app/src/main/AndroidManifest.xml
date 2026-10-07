@@ -42,6 +42,31 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+            Opened by the home-screen button. It is see-through and holds only the add-a-task
+            sheet, so adding a task does not bring the whole app up; it is kept out of the list
+            of recent apps because there is nothing in it to come back to.
+        -->
+        <activity
+            android:name=".widget.AddTaskActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Anuj.SeeThrough"
+            android:windowSoftInputMode="adjustResize" />
+
+        <receiver
+            android:name=".widget.AddTaskWidget"
+            android:exported="false"
+            android:label="@string/widget_add_task">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_add_task_info" />
+        </receiver>
     </application>
 
 </manifest>

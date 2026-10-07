@@ -4,6 +4,8 @@ import android.app.assist.AssistContent
 import android.app.assist.AssistStructure
 import android.content.Context
 import android.graphics.Bitmap
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.Bundle
 import android.service.voice.VoiceInteractionSession
 import android.view.View
@@ -96,6 +98,14 @@ internal class TakeTextSession(context: Context) : VoiceInteractionSession(conte
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val state = TakeState()
 
+    /**
+     * Asking the phone for the sound, for a short while, is how whatever is
+     * playing underneath (a reel, a video, music) is told to pause. It is
+     * given back when the window closes, which lets the player carry on.
+     */
+    private val quiet = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).build()
+    private val sound get() = context.getSystemService(AudioManager::class.java)
+
     /** The timer of the newest message in the panel, so an older one cannot wipe a newer message early. */
     private var saying: Job? = null
 
@@ -120,6 +130,7 @@ internal class TakeTextSession(context: Context) : VoiceInteractionSession(conte
         val metrics = context.resources.displayMetrics
         val answers = listOf(SHOW_WITH_ASSIST, SHOW_WITH_SCREENSHOT).count { showFlags and it != 0 }
         state.begin(Box(0f, 0f, metrics.widthPixels.toFloat(), metrics.heightPixels.toFloat()), answers)
+        sound.requestAudioFocus(quiet)
         owner.reach(Lifecycle.Event.ON_RESUME)
     }
 
@@ -169,6 +180,7 @@ internal class TakeTextSession(context: Context) : VoiceInteractionSession(conte
     override fun onHide() {
         scope.coroutineContext.job.cancelChildren()
         state.clear()
+        sound.abandonAudioFocusRequest(quiet)
         owner.reach(Lifecycle.Event.ON_STOP)
         super.onHide()
     }

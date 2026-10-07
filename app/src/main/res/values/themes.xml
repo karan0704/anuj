@@ -4,4 +4,11 @@
     <style name="Theme.Anuj" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/launch_background</item>
     </style>
+
+    <!-- For a screen that is only a sheet over whatever was there before. -->
+    <style name="Theme.Anuj.SeeThrough" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
 </resources>

@@ -15,6 +15,10 @@
     <string name="key_word_right_name">Forward one word</string>
     <string name="key_line_end">→|</string>
     <string name="key_line_end_name">End of line</string>
+    <string name="key_up">↑</string>
+    <string name="key_up_name">Up one line</string>
+    <string name="key_down">↓</string>
+    <string name="key_down_name">Down one line</string>
     <string name="key_select_word">Word</string>
     <string name="key_select_all">All</string>
     <string name="key_copy">Copy</string>

@@ -37,8 +37,8 @@ import com.karan.anuj.core.ui.components.CompactNavItem
 import com.karan.anuj.core.ui.components.CompactNavigationBar
 import com.karan.anuj.core.ui.components.LocalThumbCalls
 import com.karan.anuj.core.ui.components.LocalThumbRest
-import com.karan.anuj.core.ui.components.ThumbRest
 import com.karan.anuj.core.ui.components.LocalVoiceInput
+import com.karan.anuj.core.ui.components.ThumbRest
 import com.karan.anuj.feature.place.settings.PlacesScreen
 import com.karan.anuj.feature.place.task.TaskPlaceField
 import com.karan.anuj.feature.reminder.health.ReminderCheckScreen
@@ -58,6 +58,7 @@ import com.karan.anuj.feature.task.search.SearchScreen
 import com.karan.anuj.feature.task.search.TrashScreen
 import com.karan.anuj.feature.voice.dictate.DictationButton
 import com.karan.anuj.feature.voice.settings.VoiceSettingsScreen
+import com.karan.anuj.ui.backup.BackupNudge
 import com.karan.anuj.ui.guide.GuideScreen
 import com.karan.anuj.ui.history.HistoryScreen
 import com.karan.anuj.ui.home.AppMenuButton
@@ -306,6 +307,7 @@ fun AnujApp(
         }
         }
         StoppedNotice(onOpenCheck = { navController.navigate(Routes.REMINDER_CHECK) })
+        BackupNudge(snackbar = snackbar, onOpenBackup = { navController.navigate(SettingsSection.BACKUP.route) })
     }
 }
 

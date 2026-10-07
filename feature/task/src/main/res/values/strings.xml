@@ -12,6 +12,7 @@
     <string name="task_mark_done">Mark %1$s as done</string>
     <string name="task_done_message">Done: %1$s</string>
     <string name="task_deleted_message">Moved to trash: %1$s</string>
+    <string name="tasks_deleted_message">Tasks moved to trash: %1$s</string>
     <string name="task_moved_message">Moved: %1$s</string>
     <string name="task_removed_message">Removed: %1$s</string>
     <string name="task_swipe_done">Done</string>
@@ -80,6 +81,13 @@
     <string name="tasks_later">Later</string>
     <string name="notes_title">Notes</string>
     <string name="notes_one">Note</string>
+    <string name="notes_search">Search notes</string>
+    <string name="notes_none_found">No note has those words.</string>
+    <string name="notes_order_newest">Newest first</string>
+    <string name="notes_order_name">A to Z</string>
+    <string name="notes_pin">Keep at the top</string>
+    <string name="notes_unpin">Stop keeping at the top</string>
+    <string name="notes_pinned">Kept at the top</string>
     <string name="notes_empty">No notes yet. Tap the round plus button to write one.</string>
     <string name="notes_untitled">Untitled</string>
     <string name="notes_add">New note</string>

@@ -93,7 +93,8 @@ object Migrations {
     /** Copied from the exported schema `9.json`. */
     private val VERSION_9_STATEMENTS = listOf(
         "CREATE TABLE IF NOT EXISTS `kept_note` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `text` TEXT NOT NULL, " +
-            "`taskId` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`id`))",
+            "`taskId` TEXT, `pinned` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+            "`deletedAt` INTEGER, PRIMARY KEY(`id`))",
         "CREATE INDEX IF NOT EXISTS `index_kept_note_updatedAt` ON `kept_note` (`updatedAt`)",
     )
 

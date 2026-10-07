@@ -29,6 +29,24 @@ data class TextCursor(val text: String, val start: Int, val end: Int = start) {
 
     fun wordRight(): TextCursor = at(wordEndAfter(to))
 
+    /** To the same place along the line above; on the first line, to its start. */
+    fun up(): TextCursor {
+        val line = text.lastIndexOf('\n', from - 1) + 1
+        if (line == 0) return at(0)
+        val lineAbove = text.lastIndexOf('\n', line - 2) + 1
+        return at(lineAbove + min(from - line, line - 1 - lineAbove))
+    }
+
+    /** To the same place along the line below; on the last line, to its end. */
+    fun down(): TextCursor {
+        val lineEnd = text.indexOf('\n', to)
+        if (lineEnd < 0) return at(text.length)
+        val along = to - (text.lastIndexOf('\n', to - 1) + 1)
+        val lineBelow = lineEnd + 1
+        val lineBelowEnd = text.indexOf('\n', lineBelow).takeIf { it >= 0 } ?: text.length
+        return at(min(lineBelow + along, lineBelowEnd))
+    }
+
     fun lineStart(): TextCursor = at(text.lastIndexOf('\n', from - 1) + 1)
 
     fun lineEnd(): TextCursor = at(text.indexOf('\n', to).takeIf { it >= 0 } ?: text.length)

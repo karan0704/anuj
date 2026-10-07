@@ -36,6 +36,7 @@ data class KeptNoteEntity(
     val title: String = "",
     val text: String = "",
     val taskId: String? = null,
+    val pinned: Boolean = false,
     @Embedded val stamps: StampColumns,
 )
 
@@ -51,9 +52,9 @@ interface KeptNoteDao {
     suspend fun upsert(note: KeptNoteEntity)
 }
 
-private fun KeptNoteEntity.toDomain() = KeptNote(NoteId(id), title, text, taskId?.let(::TaskId), stamps.toDomain())
+private fun KeptNoteEntity.toDomain() = KeptNote(NoteId(id), title, text, taskId?.let(::TaskId), pinned, stamps.toDomain())
 
-private fun KeptNote.toEntity() = KeptNoteEntity(id.value, title, text, taskId?.value, StampColumns.from(stamps))
+private fun KeptNote.toEntity() = KeptNoteEntity(id.value, title, text, taskId?.value, pinned, StampColumns.from(stamps))
 
 /** The DAO is taken lazily and only touched on the IO dispatcher, because the first use opens the encrypted database. */
 class RoomKeptNoteRepository @Inject constructor(

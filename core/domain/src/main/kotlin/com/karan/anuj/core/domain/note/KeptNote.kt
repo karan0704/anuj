@@ -19,16 +19,35 @@ value class NoteId(val value: String)
  *
  * @property title what it is listed under; the first line of the text when none was given
  * @property taskId the task made from this note, once one has been
+ * @property pinned kept at the top of the list
  */
 data class KeptNote(
     val id: NoteId,
     val title: String,
     val text: String,
     val taskId: TaskId? = null,
+    val pinned: Boolean = false,
     val stamps: RecordStamps,
 ) {
     /** What the list shows for it: its title, or failing that the first line that says something. */
     val heading: String get() = title.ifBlank { text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty() }.trim()
+}
+
+/** How the notes under the pinned ones are arranged. */
+enum class NoteOrder { NEWEST, NAME }
+
+/**
+ * The notes to show: those containing [query] in their title or text (all
+ * of them when it is blank), pinned ones first, the rest by [order].
+ */
+fun List<KeptNote>.arranged(query: String, order: NoteOrder): List<KeptNote> {
+    val wanted = query.trim()
+    val found = if (wanted.isEmpty()) this else filter { it.title.contains(wanted, ignoreCase = true) || it.text.contains(wanted, ignoreCase = true) }
+    val byOrder: Comparator<KeptNote> = when (order) {
+        NoteOrder.NEWEST -> compareByDescending { it.stamps.updatedAt }
+        NoteOrder.NAME -> compareBy { it.heading.lowercase() }
+    }
+    return found.sortedWith(compareByDescending<KeptNote> { it.pinned }.then(byOrder))
 }
 
 interface KeptNoteRepository {
@@ -85,6 +104,14 @@ class DeleteNoteUseCase @Inject constructor(
     suspend operator fun invoke(id: NoteId) {
         val note = notes.get(id) ?: return
         notes.save(note.copy(stamps = note.stamps.deleted(time.nowMillis())))
+    }
+}
+
+class PinNoteUseCase @Inject constructor(private val notes: KeptNoteRepository) {
+    /** Pinning is not an edit of the note, so its place among the newest does not change. */
+    suspend operator fun invoke(id: NoteId, pinned: Boolean) {
+        val note = notes.get(id) ?: return
+        if (note.pinned != pinned) notes.save(note.copy(pinned = pinned))
     }
 }
 

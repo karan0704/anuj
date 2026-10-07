@@ -255,7 +255,7 @@ fun TasksScreen(
                 selection = selection,
                 onSelectAll = { selection.take(everyTask.map { it.id }) },
                 onDelete = {
-                    everyTask.filter { it.id in selection }.forEach(viewModel::delete)
+                    viewModel.deleteAll(everyTask.filter { it.id in selection })
                     selection.clear()
                 },
                 modifier = Modifier

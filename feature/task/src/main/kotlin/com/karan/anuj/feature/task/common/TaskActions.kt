@@ -31,6 +31,12 @@ sealed interface TaskUndo {
 
     data class Completed(override val taskName: String, val undo: CompletionUndo) : TaskUndo
     data class Deleted(override val taskName: String, val id: TaskId) : TaskUndo
+
+    /** Several tasks moved to the trash in one go; undoing brings every one of them back. */
+    data class DeletedMany(val ids: List<TaskId>) : TaskUndo {
+        /** The message for this names how many, since there is no one name to give. */
+        override val taskName: String get() = ids.size.toString()
+    }
     data class Moved(
         override val taskName: String,
         val id: TaskId,
@@ -62,6 +68,11 @@ class TaskActions @Inject constructor(
         return TaskUndo.Deleted(task.name, task.id)
     }
 
+    suspend fun deleteAll(tasks: List<Task>): TaskUndo? {
+        tasks.forEach { deleteTask(it.id) }
+        return tasks.takeIf { it.isNotEmpty() }?.let { TaskUndo.DeletedMany(it.map(Task::id)) }
+    }
+
     suspend fun moveTo(task: Task, date: LocalDate?, countsAsCarry: Boolean): TaskUndo {
         moveTask(task.id, date, countsAsCarry)
         return TaskUndo.Moved(task.name, task.id, task.dueDate, task.carryCount)
@@ -72,6 +83,7 @@ class TaskActions @Inject constructor(
     suspend fun undo(action: TaskUndo) = when (action) {
         is TaskUndo.Completed -> undoCompletion(action.undo)
         is TaskUndo.Deleted -> restoreTask(action.id)
+        is TaskUndo.DeletedMany -> action.ids.forEach { restoreTask(it) }
         is TaskUndo.Moved -> updateTask(action.id) {
             it.copy(dueDate = action.previousDate, carryCount = action.previousCarryCount)
         }
@@ -90,6 +102,8 @@ abstract class TaskActionsViewModel(private val actions: TaskActions) : ViewMode
     fun complete(task: Task) = act { actions.complete(task) }
 
     fun delete(task: Task) = act { actions.delete(task) }
+
+    fun deleteAll(tasks: List<Task>) = act { actions.deleteAll(tasks) }
 
     fun moveTo(task: Task, date: LocalDate?, countsAsCarry: Boolean) = act { actions.moveTo(task, date, countsAsCarry) }
 
@@ -139,6 +153,7 @@ fun UndoSnackbars(
                     when (action) {
                         is TaskUndo.Completed -> R.string.task_done_message
                         is TaskUndo.Deleted -> R.string.task_deleted_message
+                        is TaskUndo.DeletedMany -> R.string.tasks_deleted_message
                         is TaskUndo.Moved -> R.string.task_moved_message
                     },
                     action.taskName,

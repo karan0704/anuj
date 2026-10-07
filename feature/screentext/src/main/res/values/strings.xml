@@ -28,6 +28,8 @@
     <string name="kept_buttons">Buttons under the text</string>
     <string name="kept_list">Saved</string>
     <string name="kept_empty">Nothing saved yet. Text you save from a screen is listed here, with the app it came from.</string>
+    <string name="kept_search">Search saved text</string>
+    <string name="kept_none_found">Nothing saved has those words.</string>
     <string name="kept_from_unknown">Unknown app</string>
     <string name="kept_name">Title</string>
     <string name="kept_delete">Delete</string>

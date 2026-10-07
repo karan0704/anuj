@@ -2,4 +2,6 @@
 <resources>
     <color name="launch_background">#FAFDFC</color>
     <color name="launcher_background">#00696B</color>
+    <color name="widget_fill">#FFE7F2EF</color>
+    <color name="widget_text">#FF12312B</color>
 </resources>

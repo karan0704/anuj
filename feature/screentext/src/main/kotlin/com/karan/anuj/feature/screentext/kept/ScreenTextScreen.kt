@@ -81,6 +81,12 @@ fun ScreenTextScreen(onBack: () -> Unit, viewModel: KeptViewModel = hiltViewMode
     val clips by viewModel.clips.collectAsStateWithLifecycle()
     val actions by viewModel.actions.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf<ScreenClip?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    /** Looked for in the title, the text and the name of the app it came from. */
+    val shown = remember(clips, query) {
+        val wanted = query.trim()
+        if (wanted.isEmpty()) clips else clips.filter { clip -> listOf(clip.title, clip.text, clip.source.appName).any { it.contains(wanted, ignoreCase = true) } }
+    }
 
     /** Read again on every return to the screen, because the choice is made in the phone's settings, not here. */
     var isAssistant by remember { mutableStateOf(context.isThePhonesAssistant()) }
@@ -107,17 +113,30 @@ fun ScreenTextScreen(onBack: () -> Unit, viewModel: KeptViewModel = hiltViewMode
             )
         }
         item(key = "saved") { SectionTitle(stringResource(R.string.kept_list)) }
-        if (clips.isEmpty()) {
+        if (clips.isNotEmpty()) {
+            item(key = "search") {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text(stringResource(R.string.kept_search)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ScreenPadding, vertical = 4.dp),
+                )
+            }
+        }
+        if (shown.isEmpty()) {
             item(key = "empty") {
                 Text(
-                    stringResource(R.string.kept_empty),
+                    stringResource(if (clips.isEmpty()) R.string.kept_empty else R.string.kept_none_found),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
                 )
             }
         }
-        items(clips, key = { it.id.value }) { clip ->
+        items(shown, key = { it.id.value }) { clip ->
             ChoiceRow(
                 title = clip.title,
                 detail = "${clip.source.appName.ifEmpty { stringResource(R.string.kept_from_unknown) }} · ${keptAt(clip)}",

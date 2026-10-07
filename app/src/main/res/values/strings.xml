@@ -18,6 +18,14 @@
     <string name="guide_detail">How to use Anuj, in short steps</string>
     <string name="menu_screen_text">Screen text</string>
     <string name="menu_notes">Notes</string>
+    <string name="widget_add_task">+  Add a task</string>
+    <string name="widget_add_task_about">Adds a task to Anuj without opening the app</string>
+    <string name="backup_nudge_never">Nothing is backed up yet</string>
+    <plurals name="backup_nudge_days">
+        <item quantity="one">Last backup was %d day ago</item>
+        <item quantity="other">Last backup was %d days ago</item>
+    </plurals>
+    <string name="backup_nudge_open">Back up</string>
     <string name="menu_screen_text_detail">Take text off the screen of any app</string>
     <string name="guide_screen_text">Screen text</string>
     <string-array name="guide_screen_text_steps">

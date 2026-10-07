@@ -30,6 +30,15 @@ class TextCursorTest {
     }
 
     @Test
+    fun `up and down keep the place along the line, and stop at the first and last lines`() {
+        assertEquals(2, TextCursor(text, 11).up().end)
+        assertEquals(0, TextCursor(text, 5).up().end)
+        assertEquals(12, TextCursor(text, 3).down().end)
+        assertEquals(text.length, TextCursor(text, 12).down().end)
+        assertEquals("a line can be shorter than the one left", 2, TextCursor("ab\nlonger", 8).up().end)
+    }
+
+    @Test
     fun `select word takes the word under the cursor`() {
         assertEquals("milk", TextCursor(text, 5).selectWord().selected)
         assertEquals("buy", TextCursor(text, 3).selectWord().selected)

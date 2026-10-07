@@ -92,8 +92,8 @@ private val MenuGap = 12.dp
 private val MenuButton = 48.dp
 
 /** How dark the picture goes: lightly all over while nothing is boxed, and more outside a drawn box. */
-private const val SCRIM_LIGHT = 0.3f
-private const val SCRIM_OUTSIDE_BOX = 0.55f
+private const val SCRIM_LIGHT = 0.5f
+private const val SCRIM_OUTSIDE_BOX = 0.65f
 private const val NO_PICTURE_BACKGROUND = 0.85f
 private const val CHOSEN_FILL = 0.4f
 
