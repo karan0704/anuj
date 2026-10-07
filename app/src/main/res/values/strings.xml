@@ -23,8 +23,9 @@
         <item>Once only: open Menu, then Screen text, tap Open with the power button, and choose Anuj as the digital assistant app.</item>
         <item>In any app, hold the power button. A frame appears over the screen.</item>
         <item>Drag a corner of the frame until it fits the text you want. Drag the middle to move it.</item>
-        <item>Tap a marked line to leave it out.</item>
-        <item>Tap Copy, Search, Save, To Inbox or Share.</item>
+        <item>Everything inside the frame is selected. For only a part, tap a word, then drag the two handles to where the part starts and ends.</item>
+        <item>Tap Copy, Save or To Inbox as many times as you like. The frame stays open until you press back.</item>
+        <item>Search and Share open another app, so they close the frame.</item>
         <item>Saved text is under Menu, then Screen text, with the name of the app it came from.</item>
     </string-array>
     <string name="guide_which">Is it a task or a reminder?</string>

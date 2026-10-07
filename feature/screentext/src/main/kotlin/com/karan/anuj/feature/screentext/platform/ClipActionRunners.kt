@@ -48,6 +48,13 @@ interface ClipActionRunner {
     val icon: ImageVector
 
     /**
+     * True when pressing the button opens something else on the phone. The frame
+     * sits over every other app, so it has to close for that to be seen;
+     * otherwise it stays, ready for the next piece of text.
+     */
+    val opensElsewhere: Boolean get() = false
+
+    /**
      * @param action the stored row for this button, for what the user has set on it
      * @return a message to show once it is done, or null when what happened is already plain to see
      */
@@ -109,6 +116,7 @@ class SearchText @Inject constructor(@ApplicationContext private val context: Co
     override val kind = ClipActionKind.SEARCH
     override val label = R.string.action_search
     override val icon = Icons.Filled.Search
+    override val opensElsewhere = true
 
     override suspend fun run(taken: TakenText, action: ClipAction): Int? {
         val address = action.address.replace(ClipAction.TEXT_MARK, Uri.encode(taken.text))
@@ -151,6 +159,7 @@ class ShareText @Inject constructor(@ApplicationContext private val context: Con
     override val kind = ClipActionKind.SHARE
     override val label = R.string.action_share
     override val icon = Icons.Filled.Share
+    override val opensElsewhere = true
 
     override suspend fun run(taken: TakenText, action: ClipAction): Int? {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, taken.text)

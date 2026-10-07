@@ -30,34 +30,56 @@ class ScreenTextTest {
         assertEquals(Box(600f, 1600f, 1000f, 2000f), frame.moved(900f, 5000f, screen))
     }
 
-    @Test
-    fun `text the app reported is used when it is inside the frame`() {
-        val heading = TextLine("Heading", Box(100f, 100f, 400f, 150f))
-        val text = ScreenText(fromApp = listOf(heading), fromPicture = listOf(TextLine("Headlng", Box(100f, 105f, 300f, 145f))))
+    private val picture = listOf(
+        TextLine(
+            "Green Park",
+            Box(0f, 300f, 400f, 350f),
+            listOf(TextPart("Green", Box(0f, 300f, 180f, 350f)), TextPart("Park", Box(200f, 300f, 400f, 350f))),
+        ),
+        TextLine(
+            "Flat 12",
+            Box(0f, 100f, 300f, 150f),
+            listOf(TextPart("Flat", Box(0f, 100f, 150f, 150f)), TextPart("12", Box(170f, 100f, 300f, 150f))),
+        ),
+    )
 
-        assertEquals(listOf(heading), text.inside(Box(50f, 50f, 600f, 300f)))
+    @Test
+    fun `words come back in reading order with their line breaks kept`() {
+        val words = ScreenText(fromPicture = picture).words(screen)
+
+        assertEquals(listOf("Flat", "12", "Green", "Park"), words.map { it.text })
+        assertEquals("Flat 12\nGreen Park", words.joined())
     }
 
     @Test
-    fun `a paragraph the frame cuts through gives only the lines inside, read from the picture`() {
-        val paragraph = TextLine("one two three", Box(0f, 100f, 1000f, 400f))
-        val lines = listOf(
-            TextLine("one", Box(0f, 100f, 300f, 200f)),
-            TextLine("two", Box(0f, 200f, 300f, 300f)),
-            TextLine("three", Box(0f, 300f, 300f, 400f)),
-        )
-        val text = ScreenText(fromApp = listOf(paragraph), fromPicture = lines)
+    fun `only the words inside the frame are taken, even from the middle of a line`() {
+        val words = ScreenText(fromPicture = picture).words(Box(160f, 90f, 420f, 360f))
 
-        assertEquals(listOf("two"), text.inside(Box(0f, 190f, 400f, 310f)).map { it.text })
+        assertEquals("12\nPark", words.joined())
     }
 
     @Test
-    fun `text inside an image comes from the picture, in reading order`() {
-        val text = ScreenText(
-            fromPicture = listOf(TextLine("below", Box(10f, 300f, 200f, 350f)), TextLine("above", Box(10f, 100f, 200f, 150f))),
-        )
+    fun `the picture is used whenever it was read, and the report of the app when it was not`() {
+        val reported = listOf(TextLine("Call mum today", Box(0f, 0f, 140f, 50f)))
 
-        assertEquals(listOf("above", "below"), text.inside(screen).map { it.text })
+        assertEquals("Flat 12\nGreen Park", ScreenText(reported, picture).words(screen).joined())
+        assertEquals(listOf("Call", "mum", "today"), ScreenText(reported).words(screen).map { it.text })
+    }
+
+    @Test
+    fun `a run without word positions shares its width out by word length`() {
+        val parts = TextLine("ab cdef", Box(0f, 0f, 70f, 10f)).parts()
+
+        assertEquals(listOf(Box(0f, 0f, 20f, 10f), Box(30f, 0f, 70f, 10f)), parts.map { it.box })
+    }
+
+    @Test
+    fun `a finger under a line means the nearest word of that line, not of the next`() {
+        val words = ScreenText(fromPicture = picture).words(screen)
+
+        assertEquals(1, words.nearestTo(290f, 170f))
+        assertEquals(2, words.nearestTo(50f, 320f))
+        assertEquals(null, emptyList<TextWord>().nearestTo(0f, 0f))
     }
 
     @Test

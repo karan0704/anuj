@@ -4,6 +4,7 @@ import android.app.assist.AssistStructure
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.view.View
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -11,6 +12,7 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.karan.anuj.core.domain.screentext.Box
 import com.karan.anuj.core.domain.screentext.ClipSource
 import com.karan.anuj.core.domain.screentext.TextLine
+import com.karan.anuj.core.domain.screentext.TextPart
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -61,8 +63,8 @@ internal fun AssistStructure.source(context: Context): ClipSource {
 
 /**
  * Reads the text off a picture, on the phone, without the internet. This is
- * the only way to get text that is part of an image, and it gives one
- * rectangle per line, which the app's own report does not.
+ * the only way to get text that is part of an image, and it gives a
+ * rectangle for every word, which the app's own report does not.
  */
 @Singleton
 class PictureTextReader @Inject constructor() {
@@ -81,13 +83,16 @@ class PictureTextReader @Inject constructor() {
                 .addOnSuccessListener { result ->
                     val lines = result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
                         val box = line.boundingBox ?: return@mapNotNull null
-                        TextLine(line.text, Box(box.left * scale, box.top * scale, box.right * scale, box.bottom * scale))
+                        val words = line.elements.mapNotNull { word -> word.boundingBox?.let { TextPart(word.text, it.scaled(scale)) } }
+                        TextLine(line.text, box.scaled(scale), words)
                     }
                     if (waiting.isActive) waiting.resume(lines)
                 }
                 .addOnFailureListener { if (waiting.isActive) waiting.resume(emptyList()) }
         }
     }
+
+    private fun Rect.scaled(scale: Float) = Box(left * scale, top * scale, right * scale, bottom * scale)
 
     /** A screen picture is usually held by the graphics chip, where its pixels cannot be read; this gives a copy that can. */
     private fun Bitmap.readable(): Bitmap? =

@@ -39,6 +39,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
@@ -57,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.karan.anuj.core.domain.screentext.Box as ScreenBox
 import com.karan.anuj.core.domain.screentext.ClipAction
 import com.karan.anuj.core.domain.screentext.Corner
+import com.karan.anuj.core.domain.screentext.TextWord
 import com.karan.anuj.core.domain.settings.ThemeMode
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.theme.AnujPalette
@@ -70,10 +74,14 @@ private val CornerReach = 44.dp
 
 /** The frame is never made smaller than this on a side, so two corners never end up under one finger. */
 private val SmallestFrame = 64.dp
-private val CornerArm = 22.dp
+private val CornerArm = 26.dp
+private val CornerBend = 14.dp
 private val CornerStroke = 5.dp
-private val EdgeStroke = 1.5.dp
-private val LineRounding = 4.dp
+private val WordRounding = 4.dp
+
+/** A handle is a thin stem down the side of its word and a round knob under it, big enough to see past a thumb. */
+private val HandleKnob = 9.dp
+private val HandleStem = 2.dp
 
 /** How much of the screen height the frame's lower edge may reach before the panel moves out of its way to the top. */
 private const val PANEL_MOVES_UP_AT = 0.7f
@@ -124,7 +132,8 @@ internal fun TakeOverlay(state: TakeState, desk: TakeDesk, onRun: (ClipAction) -
 
 /**
  * The picture of the screen with everything outside the frame dimmed, the
- * text inside it marked, and the four corners to drag.
+ * selected words marked, the four corners to drag, and, once a word has
+ * been tapped, the two handles that mark where the selected part ends.
  *
  * The window this is drawn in may start below the status bar, so everything
  * is shifted by where the window really is: the picture then lies exactly
@@ -137,6 +146,7 @@ private fun FramedScreen(state: TakeState) {
     val density = LocalDensity.current
     val reach = with(density) { CornerReach.toPx() }
     val smallest = with(density) { SmallestFrame.toPx() }
+    val handleDrop = with(density) { HandleKnob.toPx() }
     val accent = MaterialTheme.colorScheme.primary
 
     Canvas(
@@ -144,11 +154,11 @@ private fun FramedScreen(state: TakeState) {
             .fillMaxSize()
             .onGloballyPositioned { origin = it.positionOnScreen() }
             .pointerInput(Unit) {
-                detectTapGestures { at -> state.toggleAt(at.x + origin.x, at.y + origin.y) }
+                detectTapGestures { at -> state.tapAt(at.x + origin.x, at.y + origin.y) }
             }
-            .pointerInput(reach, smallest) {
+            .pointerInput(reach, smallest, handleDrop) {
                 detectDragGestures(
-                    onDragStart = { at -> state.grab(at.x + origin.x, at.y + origin.y, reach) },
+                    onDragStart = { at -> state.grab(at.x + origin.x, at.y + origin.y, reach, handleDrop) },
                     onDragEnd = state::release,
                     onDragCancel = state::release,
                 ) { change, by ->
@@ -166,18 +176,11 @@ private fun FramedScreen(state: TakeState) {
                 drawRect(Color.Black.copy(alpha = NO_PICTURE_BACKGROUND), size = Size(screen.width, screen.height))
             }
             drawScrimAround(state.frame, screen)
-            state.lines.forEach { line ->
-                val box = line.box
-                val topLeft = Offset(box.left, box.top)
-                val size = Size(box.width, box.height)
-                val rounding = CornerRadius(LineRounding.toPx())
-                if (state.isChosen(line)) {
-                    drawRoundRect(accent.copy(alpha = CHOSEN_FILL), topLeft, size, rounding)
-                } else {
-                    drawRoundRect(Color.White, topLeft, size, rounding, style = Stroke(EdgeStroke.toPx()))
-                }
-            }
+            drawChosen(state.chosen, accent)
             drawFrame(state.frame)
+            Handle.entries.forEach { handle ->
+                state.footOf(handle)?.let { (x, y) -> drawHandle(Offset(x, y), state.chosen.heightAt(handle), accent) }
+            }
         }
     }
 }
@@ -190,18 +193,55 @@ private fun DrawScope.drawScrimAround(frame: ScreenBox, screen: ScreenBox) {
     drawRect(scrim, Offset(frame.right, frame.top), Size(screen.width - frame.right, frame.height))
 }
 
-/** A thin edge all round, and at each corner a thick angle whose two arms run along the edges, as a handle to drag. */
+/** How tall the word a handle stands beside is, which is how long its stem is drawn. */
+private fun List<TextWord>.heightAt(handle: Handle): Float =
+    (if (handle == Handle.START) firstOrNull() else lastOrNull())?.box?.height ?: 0f
+
+/**
+ * The selected words, marked a line at a time: the words of one line that
+ * follow each other are covered by one band, so a selection reads as a
+ * run of text and not as a row of separate boxes.
+ */
+private fun DrawScope.drawChosen(chosen: List<TextWord>, accent: Color) {
+    val rounding = CornerRadius(WordRounding.toPx())
+    chosen.groupBy { it.line }.values.forEach { line ->
+        val left = line.minOf { it.box.left }
+        val top = line.minOf { it.box.top }
+        val right = line.maxOf { it.box.right }
+        val bottom = line.maxOf { it.box.bottom }
+        drawRoundRect(accent.copy(alpha = CHOSEN_FILL), Offset(left, top), Size(right - left, bottom - top), rounding)
+    }
+}
+
+/**
+ * Four corner marks and nothing between them. Each is two arms that run
+ * along the frame's edges and meet in a bend, drawn thick with round ends,
+ * so it reads as something to take hold of.
+ */
 private fun DrawScope.drawFrame(frame: ScreenBox) {
-    drawRect(Color.White, Offset(frame.left, frame.top), Size(frame.width, frame.height), style = Stroke(EdgeStroke.toPx()))
     val arm = CornerArm.toPx()
-    val stroke = CornerStroke.toPx()
+    val bend = CornerBend.toPx()
+    val stroke = Stroke(CornerStroke.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
     Corner.entries.forEach { corner ->
         val tip = Offset(if (corner.isLeft) frame.left else frame.right, if (corner.isTop) frame.top else frame.bottom)
-        val along = if (corner.isLeft) arm else -arm
-        val down = if (corner.isTop) arm else -arm
-        drawLine(Color.White, tip, tip + Offset(along, 0f), stroke)
-        drawLine(Color.White, tip, tip + Offset(0f, down), stroke)
+        val along = if (corner.isLeft) 1f else -1f
+        val down = if (corner.isTop) 1f else -1f
+        val mark = Path().apply {
+            moveTo(tip.x, tip.y + down * arm)
+            lineTo(tip.x, tip.y + down * bend)
+            quadraticTo(tip.x, tip.y, tip.x + along * bend, tip.y)
+            lineTo(tip.x + along * arm, tip.y)
+        }
+        drawPath(mark, Color.White, style = stroke)
     }
+}
+
+/** @param foot where the stem meets the foot of the text; the knob hangs under it */
+private fun DrawScope.drawHandle(foot: Offset, wordHeight: Float, accent: Color) {
+    val knob = HandleKnob.toPx()
+    drawLine(accent, foot.copy(y = foot.y - wordHeight), foot, HandleStem.toPx())
+    drawCircle(accent, knob, foot.copy(y = foot.y + knob))
+    drawCircle(Color.White, knob, foot.copy(y = foot.y + knob), style = Stroke(HandleStem.toPx()))
 }
 
 /** One button of the panel: the stored row it runs, and how it is drawn. */
@@ -219,6 +259,7 @@ private fun Panel(state: TakeState, buttons: List<PanelButton>, onRun: (ClipActi
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = when {
+                        state.said != null -> stringResource(state.said ?: R.string.take_reading)
                         state.reading -> stringResource(R.string.take_reading)
                         !state.shared -> stringResource(R.string.take_nothing_shared)
                         chosen.isEmpty() -> stringResource(R.string.take_no_text)

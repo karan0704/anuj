@@ -12,6 +12,9 @@ import com.karan.anuj.core.domain.screentext.Corner
 import com.karan.anuj.core.domain.screentext.ScreenText
 import com.karan.anuj.core.domain.screentext.TakenText
 import com.karan.anuj.core.domain.screentext.TextLine
+import com.karan.anuj.core.domain.screentext.TextWord
+import com.karan.anuj.core.domain.screentext.joined
+import com.karan.anuj.core.domain.screentext.nearestTo
 import kotlin.math.hypot
 
 /** Where a new frame sits on the screen, as shares of its width and height: wide, and around the middle. */
@@ -19,17 +22,32 @@ private const val FRAME_SIDE = 0.08f
 private const val FRAME_TOP = 0.3f
 private const val FRAME_BOTTOM = 0.6f
 
-/** What a finger that has come down on the frame is holding. */
+/** One of the two handles that mark where the selected part starts and where it ends. */
+internal enum class Handle { START, END }
+
+/** What a finger that has come down is holding, and what moving it does. */
 private sealed interface Hold {
-    fun apply(frame: Box, dx: Float, dy: Float, screen: Box, smallest: Float): Box
+    fun TakeState.move(dx: Float, dy: Float, smallest: Float)
 
     data class OfCorner(val corner: Corner) : Hold {
-        override fun apply(frame: Box, dx: Float, dy: Float, screen: Box, smallest: Float) =
-            frame.dragged(corner, dx, dy, screen, smallest)
+        override fun TakeState.move(dx: Float, dy: Float, smallest: Float) = reframe(frame.dragged(corner, dx, dy, screen, smallest))
     }
 
     data object OfWhole : Hold {
-        override fun apply(frame: Box, dx: Float, dy: Float, screen: Box, smallest: Float) = frame.moved(dx, dy, screen)
+        override fun TakeState.move(dx: Float, dy: Float, smallest: Float) = reframe(frame.moved(dx, dy, screen))
+    }
+
+    /**
+     * A handle hangs under its word, so the finger on it is below the text.
+     * [x] and [y] follow the point on the text the handle stands for, not
+     * the finger, so the word picked is the one the handle is seen to be at.
+     */
+    class OfHandle(val handle: Handle, var x: Float, var y: Float) : Hold {
+        override fun TakeState.move(dx: Float, dy: Float, smallest: Float) {
+            x += dx
+            y += dy
+            stretch(handle, x, y)
+        }
     }
 }
 
@@ -56,20 +74,31 @@ internal class TakeState {
     var shared by mutableStateOf(true)
         private set
 
+    /** What the last button pressed has to say ("Copied"), until it is cleared. */
+    var said by mutableStateOf<Int?>(null)
+
     private var text by mutableStateOf(ScreenText())
     private var source = ClipSource()
-    private var leftOut by mutableStateOf(emptySet<TextLine>())
     private var hold: Hold? = null
 
-    /** Every piece of text inside the frame, top to bottom. */
-    val lines: List<TextLine> by derivedStateOf { text.inside(frame) }
+    /** Every word inside the frame, in reading order. */
+    val words: List<TextWord> by derivedStateOf { text.words(frame) }
 
-    /** The pieces that will be taken: those inside the frame the user has not tapped away. */
-    val chosen: List<TextLine> by derivedStateOf { lines.filterNot { it in leftOut } }
+    /**
+     * The part of [words] the user has narrowed the selection to, as places
+     * in that list. Null until a word is tapped: everything inside the frame
+     * is selected then.
+     */
+    var part by mutableStateOf<IntRange?>(null)
+        private set
 
-    fun isChosen(line: TextLine): Boolean = line !in leftOut
+    /** The words that will be taken. */
+    val chosen: List<TextWord> by derivedStateOf {
+        val range = part
+        if (range == null) words else words.subList(range.first.coerceAtMost(words.size), (range.last + 1).coerceAtMost(words.size))
+    }
 
-    fun taken(): TakenText = TakenText(chosen.joinToString("\n") { it.text }, source)
+    fun taken(): TakenText = TakenText(chosen.joined(), source)
 
     /** A fresh start for a new call of the assistant. */
     fun begin(screen: Box, answersExpected: Int) {
@@ -94,6 +123,7 @@ internal class TakeState {
 
     fun pictureAnswered(lines: List<TextLine>) {
         text = text.copy(fromPicture = lines)
+        part = null
         answered()
     }
 
@@ -106,29 +136,51 @@ internal class TakeState {
         picture = null
         text = ScreenText()
         source = ClipSource()
-        leftOut = emptySet()
+        part = null
         hold = null
+        said = null
         awaited = 0
     }
 
-    fun frameWholeScreen() {
-        frame = screen
-    }
+    fun frameWholeScreen() = reframe(screen)
 
-    /** A tap on a piece of text leaves it out, and a second tap takes it back in. */
-    fun toggleAt(x: Float, y: Float) {
-        val line = lines.lastOrNull { it.box.contains(x, y) } ?: return
-        leftOut = if (line in leftOut) leftOut - line else leftOut + line
+    /** A changed frame holds different words, so a part picked in the old one means nothing in the new. */
+    fun reframe(to: Box) {
+        frame = to
+        part = null
     }
 
     /**
-     * A finger came down at ([x], [y]). It takes hold of the nearest corner
-     * when one is within [reach]; otherwise of the whole frame when it is
-     * inside it; otherwise of nothing.
+     * A tap on a word narrows the selection to that word and brings up the
+     * two handles. A tap anywhere else goes back to everything in the frame.
      */
-    fun grab(x: Float, y: Float, reach: Float) {
+    fun tapAt(x: Float, y: Float) {
+        val index = words.indexOfLast { it.box.contains(x, y) }
+        part = if (index >= 0) index..index else null
+    }
+
+    /** Where a handle's stem meets the text: the outer edge of the first or last selected word, at its foot. */
+    fun footOf(handle: Handle): Pair<Float, Float>? {
+        if (part == null) return null
+        val word = (if (handle == Handle.START) chosen.firstOrNull() else chosen.lastOrNull()) ?: return null
+        return (if (handle == Handle.START) word.box.left else word.box.right) to word.box.bottom
+    }
+
+    /**
+     * A finger came down at ([x], [y]). It takes hold of a handle when one
+     * is within [reach], since they are the smallest things to hit; then of
+     * the nearest corner; then, when inside the frame, of the whole frame.
+     *
+     * @param handleDrop how far under the text the middle of a handle's knob is drawn
+     */
+    fun grab(x: Float, y: Float, reach: Float, handleDrop: Float) {
+        val handle = Handle.entries
+            .mapNotNull { handle -> footOf(handle)?.let { (footX, footY) -> Triple(handle, footX, footY) } }
+            .minByOrNull { (_, footX, footY) -> hypot(x - footX, y - (footY + handleDrop)) }
+            ?.takeIf { (_, footX, footY) -> hypot(x - footX, y - (footY + handleDrop)) <= reach }
         val nearest = Corner.entries.minBy { it.distanceTo(x, y) }
         hold = when {
+            handle != null -> Hold.OfHandle(handle.first, handle.second, handle.third - middleOfWordAbove(handle.first))
             nearest.distanceTo(x, y) <= reach -> Hold.OfCorner(nearest)
             frame.contains(x, y) -> Hold.OfWhole
             else -> null
@@ -136,11 +188,26 @@ internal class TakeState {
     }
 
     fun drag(dx: Float, dy: Float, smallest: Float) {
-        frame = hold?.apply(frame, dx, dy, screen, smallest) ?: return
+        hold?.run { move(dx, dy, smallest) }
     }
 
     fun release() {
         hold = null
+    }
+
+    /** Moves one end of the selected part to the word at ([x], [y]); an end cannot pass the other one. */
+    fun stretch(handle: Handle, x: Float, y: Float) {
+        val range = part ?: return
+        val index = words.nearestTo(x, y) ?: return
+        part = when (handle) {
+            Handle.START -> index.coerceAtMost(range.last)..range.last
+            Handle.END -> range.first..index.coerceAtLeast(range.first)
+        }
+    }
+
+    private fun middleOfWordAbove(handle: Handle): Float {
+        val word = (if (handle == Handle.START) chosen.firstOrNull() else chosen.lastOrNull()) ?: return 0f
+        return word.box.height / 2
     }
 
     private fun Corner.distanceTo(x: Float, y: Float): Float =

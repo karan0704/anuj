@@ -7,7 +7,6 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.service.voice.VoiceInteractionSession
 import android.view.View
-import android.widget.Toast
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
@@ -32,9 +31,11 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,7 +82,8 @@ private class WindowOwner : LifecycleOwner, SavedStateRegistryOwner {
 /**
  * One call of the assistant. The phone hands over what the app on screen
  * says about itself and a picture of the screen; this puts the frame over
- * that picture and closes once the text has been used.
+ * that picture, and stays until the user goes back, so several pieces can
+ * be taken from one screen.
  *
  * Both answers come a moment after the window is shown, each on its own, and
  * either can be missing: the user can switch them off in the phone's
@@ -93,6 +95,9 @@ internal class TakeTextSession(context: Context) : VoiceInteractionSession(conte
     private val owner = WindowOwner()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val state = TakeState()
+
+    /** The timer of the newest message in the panel, so an older one cannot wipe a newer message early. */
+    private var saying: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -138,13 +143,25 @@ internal class TakeTextSession(context: Context) : VoiceInteractionSession(conte
         scope.launch { state.pictureAnswered(desk.reader.read(screenshot, scale)) }
     }
 
-    /** Runs a button on the chosen text, says what happened if that is not plain to see, and closes. */
+    /**
+     * Runs a button on the chosen text and says in the panel what happened.
+     * The frame closes only for a button that opens something else.
+     */
     private fun run(action: ClipAction) {
         val runner = desk.buttons.of(action.kind) ?: return
         val taken = state.taken()
         scope.launch {
-            runner.run(taken, action)?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
-            hide()
+            val message = runner.run(taken, action)
+            if (runner.opensElsewhere && message == null) hide() else say(message)
+        }
+    }
+
+    private fun say(message: Int?) {
+        saying?.cancel()
+        state.said = message
+        saying = scope.launch {
+            delay(MESSAGE_SHOWN_MILLIS)
+            state.said = null
         }
     }
 
@@ -160,5 +177,9 @@ internal class TakeTextSession(context: Context) : VoiceInteractionSession(conte
         scope.cancel()
         owner.reach(Lifecycle.Event.ON_DESTROY)
         super.onDestroy()
+    }
+
+    private companion object {
+        const val MESSAGE_SHOWN_MILLIS = 2_000L
     }
 }
