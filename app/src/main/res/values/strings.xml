@@ -18,6 +18,54 @@
     <string name="guide_detail">How to use Anuj, in short steps</string>
     <string name="menu_screen_text">Screen text</string>
     <string name="menu_notes">Notes</string>
+
+    <!-- Tracking -->
+    <string name="track_title">Track</string>
+    <string name="track_detail">Water, sleep, food, weight, blood pressure, steps, journal</string>
+    <string name="track_nothing_yet">Nothing yet today</string>
+    <string name="track_add_amount">+ %1$s</string>
+    <string name="track_remove">Remove %1$s</string>
+    <string name="track_water">Water</string>
+    <string name="track_sleep">Sleep</string>
+    <string name="track_food">Food</string>
+    <string name="track_weight">Weight</string>
+    <string name="track_pressure">Blood pressure</string>
+    <string name="track_steps">Steps</string>
+    <string name="track_journal">Journal</string>
+    <string name="track_hint_number">Another amount</string>
+    <string name="track_hint_hours">Hours slept</string>
+    <string name="track_hint_food">What did you eat?</string>
+    <string name="track_hint_weight">Weight in kg</string>
+    <string name="track_hint_pressure">For example 120/80</string>
+    <string name="track_hint_journal">A line about today</string>
+    <plurals name="track_glasses">
+        <item quantity="one">%s glass</item>
+        <item quantity="other">%s glasses</item>
+    </plurals>
+    <plurals name="track_hours">
+        <item quantity="one">%s hour</item>
+        <item quantity="other">%s hours</item>
+    </plurals>
+    <plurals name="track_meals">
+        <item quantity="one">%s meal</item>
+        <item quantity="other">%s meals</item>
+    </plurals>
+    <plurals name="track_kilos">
+        <item quantity="one">%s kg</item>
+        <item quantity="other">%s kg</item>
+    </plurals>
+    <plurals name="track_readings">
+        <item quantity="one">%s reading</item>
+        <item quantity="other">%s readings</item>
+    </plurals>
+    <plurals name="track_steps_count">
+        <item quantity="one">%s step</item>
+        <item quantity="other">%s steps</item>
+    </plurals>
+    <plurals name="track_lines">
+        <item quantity="one">%s line</item>
+        <item quantity="other">%s lines</item>
+    </plurals>
     <string name="widget_add_task">+  Add a task</string>
     <string name="widget_add_task_about">Adds a task to Anuj without opening the app</string>
     <string name="backup_nudge_never">Nothing is backed up yet</string>

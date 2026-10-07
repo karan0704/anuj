@@ -26,8 +26,10 @@ import com.karan.anuj.core.data.db.TaskOccurrenceEntity
 import com.karan.anuj.core.data.db.TaskPlaceEntity
 import com.karan.anuj.core.data.db.TaskTagEntity
 import com.karan.anuj.core.data.note.KeptNoteEntity
+import com.karan.anuj.core.data.track.TrackEntryEntity
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.After
@@ -248,6 +250,9 @@ class MigrationAndSnapshotTest {
         upgraded.keptNoteDao().upsert(KeptNoteEntity("gone", stamps = StampColumns(1, 2, 3)))
 
         assertEquals("pack charger", upgraded.keptNoteDao().get("n")!!.text)
+        upgraded.trackDao().upsert(TrackEntryEntity("w", "WATER", amount = 1.0, at = 50, stamps = stamps))
+        upgraded.trackDao().upsert(TrackEntryEntity("old", "WATER", amount = 1.0, at = 5, stamps = stamps))
+        assertEquals("only what was recorded in the asked-for stretch comes back", listOf("w"), upgraded.trackDao().observeBetween(10, 100).first().map { it.id })
         assertEquals("Maps", upgraded.screenTextDao().clip("c")!!.sourceApp)
         assertEquals(AnujDatabase.VERSION, upgraded.openHelper.readableDatabase.version)
     }
@@ -336,6 +341,7 @@ class MigrationAndSnapshotTest {
         placeVisits = listOf(PlaceVisitEntity("v", "home", arrivedAt = 3, leftAt = 9)),
         taskPlaces = listOf(TaskPlaceEntity("parent", "home", "LEAVE")),
         screenClips = listOf(ScreenClipEntity("c", "Flat 12", "Flat 12\nGreen Park", "Maps", "com.maps", stamps)),
+        trackEntries = listOf(TrackEntryEntity("t", "FOOD", text = "Poha", at = 9, stamps = stamps)),
         keptNotes = listOf(KeptNoteEntity("n", "Trip", "pack charger", "parent", pinned = true, stamps = stamps)),
         clipActions = listOf(ClipActionEntity("SEARCH", enabled = false, position = 1, address = "https://example.org/?q=%s", stamps = stamps)),
         reminderEvents = listOf(ReminderEventEntity("e", "r", "parent", "Trip", "SNOOZED", 8, minutes = 10, reason = "Busy")),

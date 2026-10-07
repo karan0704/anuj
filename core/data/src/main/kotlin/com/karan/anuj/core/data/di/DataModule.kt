@@ -19,7 +19,6 @@ import com.karan.anuj.core.data.reminder.DataStoreReminderSettingsRepository
 import com.karan.anuj.core.data.reminder.RoomReminderRepository
 import com.karan.anuj.core.data.screentext.RoomClipActionRepository
 import com.karan.anuj.core.data.screentext.RoomScreenClipRepository
-import com.karan.anuj.core.data.voice.DataStoreVoiceSettingsRepository
 import com.karan.anuj.core.data.settings.DataStoreSettingsRepository
 import com.karan.anuj.core.data.task.DataStoreTaskPreferencesRepository
 import com.karan.anuj.core.data.task.FileAttachmentStore
@@ -27,6 +26,9 @@ import com.karan.anuj.core.data.task.RoomAttachmentRepository
 import com.karan.anuj.core.data.task.RoomNoteRepository
 import com.karan.anuj.core.data.task.RoomTagRepository
 import com.karan.anuj.core.data.task.RoomTaskRepository
+import com.karan.anuj.core.data.track.RoomTrackRepository
+import com.karan.anuj.core.data.track.TrackDao
+import com.karan.anuj.core.data.voice.DataStoreVoiceSettingsRepository
 import com.karan.anuj.core.domain.history.ChangeHistoryRepository
 import com.karan.anuj.core.domain.note.KeptNoteRepository
 import com.karan.anuj.core.domain.place.PlaceRepository
@@ -45,6 +47,7 @@ import com.karan.anuj.core.domain.task.TagRepository
 import com.karan.anuj.core.domain.task.TaskPreferencesRepository
 import com.karan.anuj.core.domain.task.TaskRepository
 import com.karan.anuj.core.domain.time.TimeSource
+import com.karan.anuj.core.domain.track.TrackRepository
 import com.karan.anuj.core.domain.voice.VoiceSettingsRepository
 import dagger.Binds
 import dagger.Module
@@ -115,6 +118,9 @@ abstract class DataModule {
     @Binds
     abstract fun bindKeptNoteRepository(impl: RoomKeptNoteRepository): KeptNoteRepository
 
+    @Binds
+    abstract fun bindTrackRepository(impl: RoomTrackRepository): TrackRepository
+
     companion object {
 
         @Provides
@@ -165,5 +171,8 @@ abstract class DataModule {
 
         @Provides
         fun provideKeptNoteDao(database: AnujDatabase): KeptNoteDao = database.keptNoteDao()
+
+        @Provides
+        fun provideTrackDao(database: AnujDatabase): TrackDao = database.trackDao()
     }
 }

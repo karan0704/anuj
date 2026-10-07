@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
@@ -66,6 +67,7 @@ class HomeLinks(
     val guide: () -> Unit,
     val screenText: () -> Unit,
     val notes: () -> Unit,
+    val track: () -> Unit,
 )
 
 /** Where the lines at the end of every tab's menu lead. Passed as one thing, so a new line is not a new parameter everywhere. */
@@ -75,6 +77,7 @@ class MenuLinks(
     val guide: () -> Unit,
     val screenText: () -> Unit,
     val notes: () -> Unit,
+    val track: () -> Unit,
 )
 
 /**
@@ -97,7 +100,7 @@ fun HomeScreen(
         header = { Clock() },
         todayRows = { reminders.rows(this) },
         todayRowsEmpty = reminders.isEmpty,
-        menuLines = { close -> AppMenuLines(close, MenuLinks(links.trash, links.settings, links.guide, links.screenText, links.notes)) },
+        menuLines = { close -> AppMenuLines(close, MenuLinks(links.trash, links.settings, links.guide, links.screenText, links.notes, links.track)) },
         onAddReminder = links.reminders,
     )
 }
@@ -117,6 +120,15 @@ fun AppMenuLines(close: () -> Unit, links: MenuLinks) {
         onClick = {
             close()
             links.notes()
+        },
+    )
+    ChoiceRow(
+        title = stringResource(R.string.track_title),
+        detail = stringResource(R.string.track_detail),
+        leading = { Icon(Icons.Filled.Favorite, contentDescription = null) },
+        onClick = {
+            close()
+            links.track()
         },
     )
     ChoiceRow(

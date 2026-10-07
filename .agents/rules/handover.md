@@ -53,6 +53,16 @@ This file is the hand-over between sessions and between coding tools. It holds w
 * **None of this has been seen on the phone**: it was unplugged when the builds finished. `adb install -r app/build/outputs/apk/debug/app-debug.apk` when it is back.
 * Still asked for and not built: the animated tour that points at real buttons, icons and dividers on rows, nested settings, the round-arrow icon in the trash, stronger theme colours, a date picker for Skip a day, editing the search address and button order, dot strips for remaining chips, phase E (places leaving list), a reminder from a note, original phases 3, 6, 7, 8. He asked whether Hindi and Marathi should be read from pictures; his sentence could be read either way, so it is not added: ask.
 
+## Built On 2026-10-08 (same branch, `screen-text`; database still version 9, never installed, so tables were added to it)
+* Notes: an arrow pad of editing keys (three rows of five, arrows as a cross), one pad and microphone for title and text, the title folding away while the text is written, search, pins, two orders.
+* Every microphone now stays on until tapped and shows moving strips while on.
+* One Undo for several tasks deleted together. Search in saved screen text. A home-screen widget that opens the add sheet alone. A once-per-start message when no backup is a day old.
+* The assistant pauses what is playing (audio focus) and dims the picture more.
+* Tracking, first version: Menu, Track. Today only, steps by hand.
+* **Unseen on the phone, all of it.** The phone has version 8 from the second build of 2026-10-07.
+* A morning routine is already possible (a repeating task with steps, or Tasks menu, Add a routine); he asked how, so the Guide may need a part for it.
+* Asked for and NOT built: places leaving list with a leaving-time check and a ring when walking away; scanning pages and receipts, shopping, bills; phone-use limits and focus mode; calendar, timeline, simple mode; a widget that shows tasks; tracking history, charts, targets and a step counter from the sensor; the animated tour; the smaller items listed under 2026-10-07.
+
 ## What Is Next, In Order
 The plan is the lettered table in `features.md`, "Work Agreed On 2026-10-06".
 1. **His feedback on phase A** on the phone.

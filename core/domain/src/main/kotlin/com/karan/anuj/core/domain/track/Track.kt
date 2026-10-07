@@ -1,0 +1,160 @@
+package com.karan.anuj.core.domain.track
+
+import com.karan.anuj.core.domain.record.RecordStamps
+import com.karan.anuj.core.domain.task.IdGenerator
+import com.karan.anuj.core.domain.time.TimeSource
+import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+/**
+ * Something the user keeps a daily record of. Each one says for itself how
+ * an entry is put in and how a day of entries is summed up, so a new thing
+ * to track is a new object here and nothing else in the rules changes.
+ *
+ * @property key the name it is stored under; never changed once used
+ * @property quickAmounts amounts offered as one-tap buttons; empty when it is typed or said instead
+ * @property takesWords true when an entry is words (a meal, a journal line) and not a number
+ */
+sealed class Tracker(val key: String, val quickAmounts: List<Double> = emptyList(), val takesWords: Boolean = false) {
+
+    /** What a day of [entries] comes to, newest entry first in the list given. */
+    abstract fun summary(entries: List<TrackEntry>): TrackSummary
+
+    /** Glasses drunk; they add up over the day. */
+    data object Water : Tracker("WATER", quickAmounts = listOf(1.0)) {
+        override fun summary(entries: List<TrackEntry>) = TrackSummary.Total(entries.sumOf { it.amount ?: 0.0 })
+    }
+
+    /** Hours slept last night; the latest entry stands. */
+    data object Sleep : Tracker("SLEEP", quickAmounts = listOf(5.0, 6.0, 7.0, 8.0)) {
+        override fun summary(entries: List<TrackEntry>) = latestAmount(entries)
+    }
+
+    /** Steps walked; several entries add up. */
+    data object Steps : Tracker("STEPS", quickAmounts = listOf(1_000.0, 5_000.0)) {
+        override fun summary(entries: List<TrackEntry>) = TrackSummary.Total(entries.sumOf { it.amount ?: 0.0 })
+    }
+
+    /** Body weight in kilograms; the latest entry stands. */
+    data object Weight : Tracker("WEIGHT") {
+        override fun summary(entries: List<TrackEntry>) = latestAmount(entries)
+    }
+
+    /** Blood pressure, written as it is read off the cuff, such as 120/80. */
+    data object BloodPressure : Tracker("BLOOD_PRESSURE", takesWords = true) {
+        override fun summary(entries: List<TrackEntry>) = latestWords(entries)
+    }
+
+    /** What was eaten, a line per meal. */
+    data object Food : Tracker("FOOD", takesWords = true) {
+        override fun summary(entries: List<TrackEntry>) = TrackSummary.Count(entries.size)
+    }
+
+    /** A line or more about the day. */
+    data object Journal : Tracker("JOURNAL", takesWords = true) {
+        override fun summary(entries: List<TrackEntry>) = TrackSummary.Count(entries.size)
+    }
+
+    protected fun latestAmount(entries: List<TrackEntry>): TrackSummary =
+        entries.firstOrNull()?.amount?.let { TrackSummary.Latest(it) } ?: TrackSummary.Nothing
+
+    protected fun latestWords(entries: List<TrackEntry>): TrackSummary =
+        entries.firstOrNull()?.let { TrackSummary.Words(it.text) } ?: TrackSummary.Nothing
+
+    companion object {
+        /**
+         * In the order they are shown. Built on first use and not when this
+         * class loads: the trackers are objects of this class, so reading
+         * them while it is still loading would find them not made yet.
+         */
+        val all: List<Tracker> by lazy { listOf(Water, Sleep, Food, Weight, BloodPressure, Steps, Journal) }
+
+        fun named(key: String): Tracker? = all.firstOrNull { it.key == key }
+    }
+}
+
+/** What a day of one tracker comes to. */
+sealed interface TrackSummary {
+    data object Nothing : TrackSummary
+    data class Total(val amount: Double) : TrackSummary
+    data class Latest(val amount: Double) : TrackSummary
+    data class Words(val text: String) : TrackSummary
+    data class Count(val entries: Int) : TrackSummary
+}
+
+/**
+ * One thing recorded.
+ *
+ * @property amount the number, for a tracker that counts or measures; null for one that takes words
+ * @property at the moment it was recorded
+ */
+data class TrackEntry(
+    val id: String,
+    val tracker: Tracker,
+    val amount: Double? = null,
+    val text: String = "",
+    val at: Long,
+    val stamps: RecordStamps,
+)
+
+interface TrackRepository {
+    /** Entries recorded from [fromMillis] up to but not including [untilMillis], newest first, deleted ones left out. */
+    fun observeBetween(fromMillis: Long, untilMillis: Long): Flow<List<TrackEntry>>
+
+    suspend fun get(id: String): TrackEntry?
+
+    suspend fun save(entry: TrackEntry)
+}
+
+/** One tracker's day: what was recorded and what it comes to. */
+data class TrackedDay(val tracker: Tracker, val entries: List<TrackEntry>, val summary: TrackSummary)
+
+class ObserveTrackedDayUseCase @Inject constructor(private val entries: TrackRepository) {
+    /** Every tracker, in showing order, with its entries of the day; a tracker with none is still listed. */
+    operator fun invoke(dayStartMillis: Long, dayEndMillis: Long): Flow<List<TrackedDay>> =
+        entries.observeBetween(dayStartMillis, dayEndMillis).map { recorded ->
+            val byTracker = recorded.groupBy { it.tracker }
+            Tracker.all.map { tracker ->
+                val own = byTracker[tracker].orEmpty()
+                TrackedDay(tracker, own, tracker.summary(own))
+            }
+        }
+}
+
+class RecordTrackEntryUseCase @Inject constructor(
+    private val entries: TrackRepository,
+    private val ids: IdGenerator,
+    private val time: TimeSource,
+) {
+    /** Records a number. Nothing is recorded for a number that is not above zero. */
+    suspend fun amount(tracker: Tracker, amount: Double) {
+        if (amount > 0) save(tracker, amount, "")
+    }
+
+    /**
+     * Records what was typed or said. A tracker that measures takes it as a
+     * number and ignores anything that is not one; a tracker that takes
+     * words keeps it as it is.
+     */
+    suspend fun words(tracker: Tracker, said: String) {
+        val text = said.trim()
+        if (text.isEmpty()) return
+        if (tracker.takesWords) save(tracker, null, text) else text.replace(',', '.').toDoubleOrNull()?.let { amount(tracker, it) }
+    }
+
+    private suspend fun save(tracker: Tracker, amount: Double?, text: String) {
+        val now = time.nowMillis()
+        entries.save(TrackEntry(ids.newId(), tracker, amount, text, at = now, stamps = RecordStamps.created(now)))
+    }
+}
+
+class DeleteTrackEntryUseCase @Inject constructor(
+    private val entries: TrackRepository,
+    private val time: TimeSource,
+) {
+    suspend operator fun invoke(id: String) {
+        val entry = entries.get(id) ?: return
+        entries.save(entry.copy(stamps = entry.stamps.deleted(time.nowMillis())))
+    }
+}

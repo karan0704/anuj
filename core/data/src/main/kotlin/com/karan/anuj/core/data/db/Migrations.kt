@@ -80,7 +80,7 @@ object Migrations {
         }
     }
 
-    /** Version 9 adds the notes that stand on their own. Nothing existing is altered. */
+    /** Version 9 adds the notes that stand on their own and the daily records of tracked things. Nothing existing is altered. */
     val FROM_8_TO_9 = object : Migration(8, 9) {
         override fun migrate(db: SupportSQLiteDatabase) {
             VERSION_9_STATEMENTS.forEach(db::execSQL)
@@ -96,6 +96,10 @@ object Migrations {
             "`taskId` TEXT, `pinned` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
             "`deletedAt` INTEGER, PRIMARY KEY(`id`))",
         "CREATE INDEX IF NOT EXISTS `index_kept_note_updatedAt` ON `kept_note` (`updatedAt`)",
+        "CREATE TABLE IF NOT EXISTS `track_entry` (`id` TEXT NOT NULL, `tracker` TEXT NOT NULL, `amount` REAL, " +
+            "`text` TEXT NOT NULL, `at` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+            "`deletedAt` INTEGER, PRIMARY KEY(`id`))",
+        "CREATE INDEX IF NOT EXISTS `index_track_entry_at` ON `track_entry` (`at`)",
     )
 
     /** Copied from the exported schema `8.json`. */

@@ -68,6 +68,7 @@ import com.karan.anuj.ui.home.MenuLinks
 import com.karan.anuj.ui.settings.SettingsScreen
 import com.karan.anuj.ui.settings.SettingsSection
 import com.karan.anuj.ui.settings.SettingsSectionScreen
+import com.karan.anuj.ui.track.TrackScreen
 
 /**
  * A tab in the bottom bar: the three places that are used all day. Settings
@@ -96,6 +97,7 @@ private object Routes {
     const val GUIDE = "guide"
     const val SCREEN_TEXT = "screen-text"
     const val NOTES = "notes"
+    const val TRACK = "track"
     const val HISTORY = "settings/history"
     const val NOTIFICATIONS = "settings/notifications"
     const val REGULAR_REMINDERS = "settings/regular-reminders"
@@ -137,7 +139,8 @@ fun AnujApp(
     val openGuide = { navController.navigate(Routes.GUIDE) }
     val openScreenText = { navController.navigate(Routes.SCREEN_TEXT) }
     val openNotes = { navController.navigate(Routes.NOTES) }
-    val menuLinks = MenuLinks(trash = openTrash, settings = openSettings, guide = openGuide, screenText = openScreenText, notes = openNotes)
+    val openTrack = { navController.navigate(Routes.TRACK) }
+    val menuLinks = MenuLinks(trash = openTrash, settings = openSettings, guide = openGuide, screenText = openScreenText, notes = openNotes, track = openTrack)
 
     LifecycleStartEffect(Unit) {
         onForeground()
@@ -204,6 +207,7 @@ fun AnujApp(
                         guide = openGuide,
                         screenText = openScreenText,
                         notes = openNotes,
+                        track = openTrack,
                     ),
                 )
             }
@@ -228,6 +232,9 @@ fun AnujApp(
 
             composable(Routes.GUIDE) {
                 GuideScreen(onBack = navController::popBackStack)
+            }
+            composable(Routes.TRACK) {
+                TrackScreen(onBack = navController::popBackStack)
             }
             composable(Routes.NOTES) {
                 NotesScreen(snackbar = snackbar, onBack = navController::popBackStack)
