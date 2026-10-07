@@ -26,10 +26,10 @@ data class Box(val left: Float, val top: Float, val right: Float, val bottom: Fl
      * be taken hold of again.
      */
     fun dragged(corner: Corner, dx: Float, dy: Float, within: Box, smallest: Float): Box {
-        val newLeft = if (corner.isLeft) (left + dx).coerceIn(within.left, right - smallest) else left
-        val newRight = if (corner.isLeft) right else (right + dx).coerceIn(left + smallest, within.right)
-        val newTop = if (corner.isTop) (top + dy).coerceIn(within.top, bottom - smallest) else top
-        val newBottom = if (corner.isTop) bottom else (bottom + dy).coerceIn(top + smallest, within.bottom)
+        val newLeft = if (corner.isLeft) (left + dx).coerceIn(within.left, max(within.left, right - smallest)) else left
+        val newRight = if (corner.isLeft) right else (right + dx).coerceIn(min(left + smallest, within.right), within.right)
+        val newTop = if (corner.isTop) (top + dy).coerceIn(within.top, max(within.top, bottom - smallest)) else top
+        val newBottom = if (corner.isTop) bottom else (bottom + dy).coerceIn(min(top + smallest, within.bottom), within.bottom)
         return Box(newLeft, newTop, newRight, newBottom)
     }
 

@@ -3,14 +3,10 @@
     <!-- Over another app's screen -->
     <string name="take_reading">Reading the screen…</string>
     <string name="take_nothing_shared">The phone did not share this screen. Some apps, such as banking apps, do not allow it.</string>
-    <string name="take_hint">Drag a corner to fit the text. Tap a word to select from there, then drag the two handles.</string>
-    <string name="take_no_text">No text inside the frame</string>
-    <plurals name="take_lines">
-        <item quantity="one">%d word</item>
-        <item quantity="other">%d words</item>
-    </plurals>
+    <string name="take_hint">Tap a word, or drag to draw a box round text</string>
+    <string name="take_no_text">No text inside the box</string>
     <string name="take_close">Close</string>
-    <string name="take_all_screen">Whole screen</string>
+    <string name="take_all_screen">All</string>
 
     <!-- The buttons under the text, and what each says when it is done -->
     <string name="action_copy">Copy</string>

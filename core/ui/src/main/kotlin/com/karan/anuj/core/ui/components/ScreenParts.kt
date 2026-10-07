@@ -1,6 +1,8 @@
 package com.karan.anuj.core.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -8,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
@@ -18,8 +21,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** The side padding every screen uses, so content lines up from one screen to the next. */
@@ -66,6 +72,33 @@ fun ScreenHeader(
     }
 }
 
+/**
+ * The three gaps every screen is spaced with. They are different sizes on
+ * purpose, so that what belongs together is seen to: the two lines of one
+ * row sit closest, two rows sit further apart, and a heading stands clear
+ * of the group before it.
+ */
+val TextGap: Dp = 2.dp
+val RowGap: Dp = 12.dp
+val GroupGap: Dp = 20.dp
+
+/** How far a row's card is set in from the screen's edge; the text inside still lines up at [ScreenPadding]. */
+private val CardEdge: Dp = 12.dp
+private val CardShape = RoundedCornerShape(16.dp)
+private const val CARD_TINT = 0.45f
+
+/**
+ * The background that makes one row read as one field: a soft rounded
+ * card, with a sliver of space above and below so two fields never touch.
+ * It is applied before the row's own tap handling, so the whole card is
+ * the touch target.
+ */
+@Composable
+fun Modifier.fieldCard(): Modifier = this
+    .padding(horizontal = CardEdge, vertical = 3.dp)
+    .clip(CardShape)
+    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = CARD_TINT))
+
 /** The small label above a group of related rows. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
@@ -73,7 +106,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
         text = text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
+        modifier = modifier.padding(start = ScreenPadding, end = ScreenPadding, top = GroupGap, bottom = 6.dp),
     )
 }
 
@@ -95,15 +128,20 @@ fun FieldRow(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .fieldCard()
             .heightIn(min = MinTouchTarget)
             .clickable(onClick = onClick)
-            .padding(horizontal = ScreenPadding, vertical = 8.dp),
+            .padding(horizontal = ScreenPadding - CardEdge, vertical = RowGap),
+        verticalArrangement = Arrangement.spacedBy(TextGap, Alignment.CenterVertically),
     ) {
         if (valueFirst) Text(value, style = MaterialTheme.typography.bodyLarge)
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!valueFirst) Text(value, style = MaterialTheme.typography.bodyLarge)
     }
 }
+
+/** A switch is drawn smaller than the stock one, to sit with the text beside it; the row around it is what is touched. */
+private const val SWITCH_SCALE = 0.8f
 
 /**
  * A setting that is either on or off. The whole row is the touch target,
@@ -122,18 +160,19 @@ fun SwitchRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .fieldCard()
             .heightIn(min = MinTouchTarget)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .padding(horizontal = ScreenPadding, vertical = 8.dp),
+            .padding(horizontal = ScreenPadding - CardEdge, vertical = RowGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TextGap)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
             if (detail != null) {
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         /** The row handles the tap, so the switch only shows the state and is not a second thing to focus. */
-        Switch(checked = checked, onCheckedChange = null)
+        Switch(checked = checked, onCheckedChange = null, modifier = Modifier.scale(SWITCH_SCALE))
     }
 }

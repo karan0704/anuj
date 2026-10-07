@@ -31,9 +31,11 @@ import com.karan.anuj.core.domain.task.ObserveTaskTreeUseCase
 import com.karan.anuj.core.domain.task.Tag
 import com.karan.anuj.core.domain.task.TagActions
 import com.karan.anuj.core.domain.task.TagId
+import com.karan.anuj.core.domain.task.Task
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.task.TaskNode
 import com.karan.anuj.core.domain.task.TaskTree
+import com.karan.anuj.core.domain.task.withoutUnsorted
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.ChoiceRow
@@ -47,6 +49,7 @@ import com.karan.anuj.feature.task.common.TagDot
 import com.karan.anuj.feature.task.common.TaskActions
 import com.karan.anuj.feature.task.common.TaskActionsViewModel
 import com.karan.anuj.feature.task.common.TaskRow
+import com.karan.anuj.feature.task.common.TaskSelection
 import com.karan.anuj.feature.task.common.UndoSnackbars
 import com.karan.anuj.feature.task.templates.TemplateSheet
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -104,7 +107,8 @@ class TaskTreeViewModel @Inject constructor(
              * parents usually do not carry it, and the tree layout then
              * shows such tasks at the top level instead of hiding them.
              */
-            val visible = chosen.tagFilter?.let { tag -> tree.tasks.filter { tag in it.tagIds } } ?: tree.tasks
+            val sorted = tree.tasks.withoutUnsorted()
+            val visible = chosen.tagFilter?.let { tag -> sorted.filter { tag in it.tagIds } } ?: sorted
             TaskTreeUiState(
                 day = day,
                 rows = TaskTree.flatten(visible, chosen.expanded),
@@ -144,9 +148,13 @@ class LaterTasks internal constructor(
     private val onOpenTask: (TaskId) -> Unit,
     private val overlay: TreeOverlay,
     private val show: (TreeOverlay) -> Unit,
+    private val selection: TaskSelection,
 ) {
     private val today get() = state.day.date
     private val tagsById = state.tags.associateBy { it.id }
+
+    /** Every task in the tree, for doing one thing to several of them. */
+    val tasks: List<Task> get() = state.rows.map { it.task }
 
     /** True once the tree has been read and holds no task at all. */
     val isEmpty: Boolean get() = state.loaded && state.rows.isEmpty()
@@ -196,8 +204,11 @@ class LaterTasks internal constructor(
             tagsById = tagsById,
             onToggleDone = { if (node.task.isOpen) viewModel.complete(node.task) else viewModel.reopen(node.task.id) },
             onTomorrow = { viewModel.moveTo(node.task, today.plusDays(1), countsAsCarry = true) },
-            onOpen = { onOpenTask(node.task.id) },
+            onOpen = { if (selection.isActive) selection.toggle(node.task.id) else onOpenTask(node.task.id) },
             onToggleExpanded = { viewModel.toggleExpanded(node.task.id) },
+            selected = node.task.id in selection,
+            selecting = selection.isActive,
+            onHold = { selection.toggle(node.task.id) },
         )
     }
 
@@ -286,6 +297,7 @@ private fun List<TaskNode>.under(id: TaskId): List<TaskNode> {
 fun rememberLaterTasks(
     snackbar: SnackbarHostState,
     onOpenTask: (TaskId) -> Unit,
+    selection: TaskSelection,
     viewModel: TaskTreeViewModel = hiltViewModel(),
 ): LaterTasks {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -297,7 +309,7 @@ fun rememberLaterTasks(
     }
     UndoSnackbars(viewModel.undoable, snackbar, viewModel::undo)
 
-    return LaterTasks(state, viewModel, onOpenTask, overlay) { overlay = it }
+    return LaterTasks(state, viewModel, onOpenTask, overlay, { overlay = it }, selection)
 }
 
 @Composable
@@ -319,6 +331,9 @@ private fun TreeRow(
     onTomorrow: () -> Unit,
     onOpen: () -> Unit,
     onToggleExpanded: () -> Unit,
+    selected: Boolean,
+    selecting: Boolean,
+    onHold: () -> Unit,
 ) {
     val expandArrow: @Composable () -> Unit = { ExpandArrow(node, onToggleExpanded) }
     val row: @Composable () -> Unit = {
@@ -331,10 +346,15 @@ private fun TreeRow(
             onToggleDone = onToggleDone,
             onClick = onOpen,
             trailing = if (node.hasChildren) expandArrow else null,
+            selected = selected,
+            onHold = onHold,
         )
     }
-    /** Only an open task can be swiped; a finished one has nothing left to finish or postpone. */
-    if (node.task.isOpen) {
+    /**
+     * Only an open task can be swiped; a finished one has nothing left to finish or postpone.
+     * While rows are being selected nothing is swiped, so a drag cannot finish a task by accident.
+     */
+    if (node.task.isOpen && !selecting) {
         SwipeActions(
             rightLabel = stringResource(R.string.task_swipe_done),
             onSwipeRight = onToggleDone,

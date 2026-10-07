@@ -36,6 +36,8 @@ import com.karan.anuj.core.ui.components.AnujScaffold
 import com.karan.anuj.core.ui.components.CompactNavItem
 import com.karan.anuj.core.ui.components.CompactNavigationBar
 import com.karan.anuj.core.ui.components.LocalThumbCalls
+import com.karan.anuj.core.ui.components.LocalThumbRest
+import com.karan.anuj.core.ui.components.ThumbRest
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.feature.place.settings.PlacesScreen
 import com.karan.anuj.feature.place.task.TaskPlaceField
@@ -125,6 +127,8 @@ fun AnujApp(
     val openTask: (TaskId) -> Unit = { navController.navigate(Routes.task(it)) }
     /** Raised by a tap on the tab that is already open; the screen in front comes down to the thumb, or goes back up. */
     var thumbCalls by rememberSaveable { mutableIntStateOf(0) }
+    /** Whether screens are resting at the top or at the thumb; shared, so each new screen opens where the last was left. */
+    val thumbRest = remember { ThumbRest() }
     val openTrash = { navController.navigate(Routes.TRASH) }
     val openSettings = { navController.navigate(Routes.SETTINGS) }
     val openGuide = { navController.navigate(Routes.GUIDE) }
@@ -178,6 +182,7 @@ fun AnujApp(
         CompositionLocalProvider(
             LocalVoiceInput provides { onText -> DictationButton(onText = onText) },
             LocalThumbCalls provides thumbCalls,
+            LocalThumbRest provides thumbRest,
         ) {
         NavHost(
             navController = navController,

@@ -78,6 +78,13 @@
     <string name="tasks_menu">Menu</string>
     <string name="inbox_remind">Remind me</string>
     <string name="tasks_later">Later</string>
+    <plurals name="tasks_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="tasks_select_all">Select all</string>
+    <string name="tasks_delete_selected">Move the selected tasks to the trash</string>
+    <string name="tasks_selection_close">Stop selecting</string>
     <string name="tasks_shown">Shown</string>
     <string name="tasks_hidden">Hidden</string>
     <string name="tasks_templates">Add a routine</string>

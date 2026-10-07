@@ -44,6 +44,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -65,11 +66,14 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -139,6 +143,20 @@ val LocalOneHand = staticCompositionLocalOf { OneHand() }
 val LocalThumbCalls = compositionLocalOf { 0 }
 
 /**
+ * Where the screens of the app are resting: at the top, or down at the thumb.
+ * It is one value for the whole app and not one per screen, so a screen
+ * that opens takes the height the one before it was left at, and a tab
+ * switched to is where the last tab was.
+ */
+@Stable
+class ThumbRest {
+    var lowered by mutableStateOf(false)
+}
+
+/** Supplied once by the app shell, so every screen shares the one resting place. */
+val LocalThumbRest = staticCompositionLocalOf { ThumbRest() }
+
+/**
  * The room left at the end of a list that has the round add button over it,
  * so the last row comes to rest a little above the button instead of under it.
  */
@@ -175,9 +193,17 @@ private val BarEdge = 4.dp
 class ThumbPull internal constructor(
     private val farthestPx: Float,
     private val coasting: DecayAnimationSpec<Float>,
+    startLowered: Boolean = false,
 ) {
-    var offsetPx by mutableFloatStateOf(0f)
+    var offsetPx by mutableFloatStateOf(if (startLowered) farthestPx else 0f)
         private set
+
+    /** True at the thumb, false at the top, null while on the way between the two. */
+    val restingLowered: Boolean? get() = when (offsetPx) {
+        0f -> false
+        farthestPx -> true
+        else -> null
+    }
 
     /** Counts touches, so a glide that a new touch has overtaken stops moving the screen. */
     private var touches = 0
@@ -302,7 +328,12 @@ fun rememberThumbPull(): ThumbPull {
     val reach = LocalConfiguration.current.screenHeightDp.dp * oneHand.reachFraction
     val farthestPx = if (oneHand.lowerLists) with(density) { reach.toPx() } else 0f
     val coasting = rememberGlide()
-    val pull = remember(farthestPx, coasting) { ThumbPull(farthestPx, coasting) }
+    val rest = LocalThumbRest.current
+    val pull = remember(farthestPx, coasting) { ThumbPull(farthestPx, coasting, startLowered = rest.lowered && farthestPx > 0f) }
+    /** Each time this screen comes to rest, that becomes where the next screen opens. */
+    LaunchedEffect(pull) {
+        snapshotFlow { pull.restingLowered }.collect { lowered -> if (lowered != null) rest.lowered = lowered }
+    }
 
     val keyboardOpen = WindowInsets.ime.getBottom(density) > 0
     LaunchedEffect(keyboardOpen) { if (keyboardOpen) pull.reset() }
@@ -678,13 +709,14 @@ fun ChoiceRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = MinTouchTarget)
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         leading?.invoke()
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (detail != null) {
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -29,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,10 +62,12 @@ import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.DatePickDialog
 import com.karan.anuj.feature.task.common.Day
 import com.karan.anuj.feature.task.common.DayClock
+import com.karan.anuj.feature.task.common.SelectionBar
 import com.karan.anuj.feature.task.common.SwipeActions
 import com.karan.anuj.feature.task.common.TaskActions
 import com.karan.anuj.feature.task.common.TaskActionsViewModel
 import com.karan.anuj.feature.task.common.TaskRow
+import com.karan.anuj.feature.task.common.TaskSelection
 import com.karan.anuj.feature.task.common.UndoSnackbars
 import com.karan.anuj.feature.task.quickadd.AddSheet
 import com.karan.anuj.feature.task.quickadd.QuickAddSheet
@@ -131,7 +135,9 @@ fun TasksScreen(
     onAddReminder: (() -> Unit)? = null,
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
-    val later = rememberLaterTasks(snackbar, onOpenTask)
+    /** Rows picked by holding one, across today's part and the later part alike. */
+    val selection = remember { TaskSelection() }
+    val later = rememberLaterTasks(snackbar, onOpenTask, selection)
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val today = state.day.date
@@ -154,8 +160,12 @@ fun TasksScreen(
         overlayTaskId = null
     }
 
+    /** A tap opens a task, except while rows are being selected, when it adds the row or takes it out. */
+    val tapped: (TaskId) -> Unit = { id -> if (selection.isActive) selection.toggle(id) else onOpenTask(id) }
+
     Box(modifier = modifier.fillMaxSize()) {
-        val shownToday = tasks?.let { all -> (all.needsDecision + all.due).map { it.task.id }.toSet() }.orEmpty()
+        val todayTasks = tasks?.let { all -> (all.needsDecision + all.due).map { it.task } }.orEmpty()
+        val shownToday = todayTasks.map { it.id }.toSet()
         OneHandList(
             top = header,
             title = stringResource(R.string.tasks_title),
@@ -182,7 +192,9 @@ fun TasksScreen(
                             today = today,
                             progress = item.progress,
                             onToggleDone = { viewModel.complete(item.task) },
-                            onClick = { onOpenTask(item.task.id) },
+                            onClick = { tapped(item.task.id) },
+                            selected = item.task.id in selection,
+                            onHold = { selection.toggle(item.task.id) },
                         )
                         /** One quiet prompt per row; the answers are in the sheet it opens. */
                         AssistChip(
@@ -207,7 +219,10 @@ fun TasksScreen(
                             stepsArrow = later.stepsArrow(item.task.id),
                             onDone = { viewModel.complete(item.task) },
                             onTomorrow = { viewModel.moveTo(item.task, today.plusDays(1), countsAsCarry = true) },
-                            onOpen = { onOpenTask(item.task.id) },
+                            onOpen = { tapped(item.task.id) },
+                            selected = item.task.id in selection,
+                            selecting = selection.isActive,
+                            onHold = { selection.toggle(item.task.id) },
                             onStuck = {
                                 overlayTaskId = item.task.id.value
                                 overlay = TodayOverlay.STUCK
@@ -233,13 +248,30 @@ fun TasksScreen(
             }
         }
 
-        FloatingActionButton(
-            onClick = { overlay = TodayOverlay.ADD },
-            modifier = Modifier
-                .align(LocalOneHand.current.hand.corner)
-                .padding(ScreenPadding),
-        ) {
-            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.quick_add_open))
+        /** While rows are selected their bar takes the place of the add button, so the two never sit on each other. */
+        if (selection.isActive) {
+            val everyTask = (todayTasks + later.tasks).distinctBy { it.id }
+            SelectionBar(
+                selection = selection,
+                onSelectAll = { selection.take(everyTask.map { it.id }) },
+                onDelete = {
+                    everyTask.filter { it.id in selection }.forEach(viewModel::delete)
+                    selection.clear()
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(ScreenPadding),
+            )
+        } else {
+            FloatingActionButton(
+                onClick = { overlay = TodayOverlay.ADD },
+                modifier = Modifier
+                    .align(LocalOneHand.current.hand.corner)
+                    .padding(ScreenPadding),
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.quick_add_open))
+            }
         }
     }
 
@@ -333,15 +365,13 @@ private fun DueRow(
     onTomorrow: () -> Unit,
     onOpen: () -> Unit,
     onStuck: () -> Unit,
+    selected: Boolean,
+    selecting: Boolean,
+    onHold: () -> Unit,
     stepsArrow: (@Composable () -> Unit)? = null,
 ) {
     Column {
-        SwipeActions(
-            rightLabel = stringResource(R.string.task_swipe_done),
-            onSwipeRight = onDone,
-            leftLabel = stringResource(R.string.task_swipe_tomorrow),
-            onSwipeLeft = onTomorrow,
-        ) {
+        val row: @Composable () -> Unit = {
             TaskRow(
                 task = item.task,
                 today = today,
@@ -349,6 +379,20 @@ private fun DueRow(
                 onToggleDone = onDone,
                 onClick = onOpen,
                 trailing = stepsArrow,
+                selected = selected,
+                onHold = onHold,
+            )
+        }
+        /** While rows are being selected nothing is swiped, so a drag cannot finish a task by accident. */
+        if (selecting) {
+            row()
+        } else {
+            SwipeActions(
+                rightLabel = stringResource(R.string.task_swipe_done),
+                onSwipeRight = onDone,
+                leftLabel = stringResource(R.string.task_swipe_tomorrow),
+                onSwipeLeft = onTomorrow,
+                content = row,
             )
         }
         if (item.stuck) {

@@ -1,6 +1,8 @@
 package com.karan.anuj.core.ui.theme
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -626,6 +628,7 @@ enum class AnujPalette(internal val light: ColorScheme, internal val dark: Color
  * @param textScaleFactor multiplied onto the phone's own font size setting, so
  * the app's text-size choice stacks with the system one instead of replacing it.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnujTheme(
     darkTheme: Boolean,
@@ -638,7 +641,11 @@ fun AnujTheme(
         density = density.density,
         fontScale = density.fontScale * textScaleFactor,
     )
-    CompositionLocalProvider(LocalDensity provides scaledDensity) {
+    /**
+     * No ripple: a press does not flash a rectangle over the row. What was
+     * pressed is shown by what it does (a sheet opens, a switch moves).
+     */
+    CompositionLocalProvider(LocalDensity provides scaledDensity, LocalRippleConfiguration provides null) {
         MaterialTheme(
             colorScheme = if (darkTheme) palette.dark else palette.light,
             content = content,

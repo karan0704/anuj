@@ -77,13 +77,27 @@ class ObserveTodayUseCase @Inject constructor(
         }
 }
 
+/**
+ * True for a thought captured but not sorted yet: top-level, no day, not
+ * repeating. Such a task belongs to the Inbox and to nowhere else until it
+ * is given a day or a rhythm.
+ */
+val Task.isUnsorted: Boolean get() = parentId == null && dueDate == null && repetition == null
+
+/** These tasks less the ones still in the Inbox, and less everything beneath those. */
+fun List<Task>.withoutUnsorted(): List<Task> {
+    val byId = associateBy { it.id }
+    fun top(task: Task): Task = generateSequence(task) { current -> current.parentId?.let(byId::get) }.last()
+    return filterNot { top(it).isUnsorted }
+}
+
 class ObserveInboxUseCase @Inject constructor(
     private val tasks: TaskRepository,
 ) {
     /** Thoughts captured but not sorted yet: top-level, no day, not repeating. Newest first. */
     operator fun invoke(): Flow<List<Task>> = tasks.observeOpen().map { open ->
         open
-            .filter { it.parentId == null && it.dueDate == null && it.repetition == null }
+            .filter { it.isUnsorted }
             .sortedByDescending { it.stamps.createdAt }
     }
 }

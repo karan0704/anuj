@@ -1,8 +1,10 @@
 package com.karan.anuj.core.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
@@ -23,7 +25,22 @@ val MinTouchTarget: Dp = 56.dp
 val ChipSpacing: Dp = 8.dp
 
 /** How tall a chip is drawn: its whole height is the touch target. */
-private val ChipHeight: Dp = 48.dp
+private val ChipHeight: Dp = 40.dp
+
+/**
+ * How tall a button is drawn. It is as wide as its words need and no wider,
+ * and sits on the side of the hand in use; the touch area round it is the
+ * usual size even though what is drawn is smaller.
+ */
+private val ButtonHeight: Dp = 44.dp
+private val ButtonNarrowest: Dp = 112.dp
+
+/** Places a button on the thumb's side of whatever row or column it is in. */
+@Composable
+private fun OnThumbSide(modifier: Modifier, button: @Composable () -> Unit) {
+    val side = if (LocalOneHand.current.hand == Hand.RIGHT) Alignment.CenterEnd else Alignment.CenterStart
+    Box(modifier = modifier.fillMaxWidth().heightIn(min = MinTouchTarget), contentAlignment = side) { button() }
+}
 
 /** The one main action of a screen or sheet. */
 @Composable
@@ -33,14 +50,14 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = MinTouchTarget),
-    ) {
-        Text(text, style = MaterialTheme.typography.titleMedium)
+    OnThumbSide(modifier) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.defaultMinSize(minWidth = ButtonNarrowest, minHeight = ButtonHeight),
+        ) {
+            Text(text, style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 
@@ -51,13 +68,13 @@ fun SecondaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    OutlinedButton(
-        onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = MinTouchTarget),
-    ) {
-        Text(text, style = MaterialTheme.typography.titleMedium)
+    OnThumbSide(modifier) {
+        OutlinedButton(
+            onClick = onClick,
+            modifier = Modifier.defaultMinSize(minWidth = ButtonNarrowest, minHeight = ButtonHeight),
+        ) {
+            Text(text, style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 

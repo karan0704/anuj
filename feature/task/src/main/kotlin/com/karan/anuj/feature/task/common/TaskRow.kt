@@ -1,7 +1,8 @@
 package com.karan.anuj.feature.task.common
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,12 +27,16 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -74,7 +79,10 @@ private val CheckboxInset: Dp = 12.dp
  * @param tags all tags by id, for drawing this task's coloured dots; null hides them
  * @param depth 0 for a top-level task; pushes the row in for the tree
  * @param trailing extra control at the right edge, such as the tree's expand arrow
+ * @param selected drawn as one of the rows picked for a shared action
+ * @param onHold called when the row has been held long enough to start a selection; null means it cannot be held
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TaskRow(
     task: Task,
@@ -86,6 +94,35 @@ fun TaskRow(
     progress: ChildProgress? = null,
     depth: Int = 0,
     trailing: @Composable (() -> Unit)? = null,
+    selected: Boolean = false,
+    onHold: (() -> Unit)? = null,
+) {
+    /** Only this row waits longer than usual for a hold; everything else on the phone keeps its normal timing. */
+    val usual = LocalViewConfiguration.current
+    val patient = remember(usual) {
+        object : ViewConfiguration by usual {
+            override val longPressTimeoutMillis: Long get() = HOLD_TO_SELECT_MILLIS
+        }
+    }
+    CompositionLocalProvider(LocalViewConfiguration provides patient) {
+        HeldRow(task, today, onToggleDone, onClick, modifier, tags, progress, depth, trailing, selected, onHold)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HeldRow(
+    task: Task,
+    today: LocalDate,
+    onToggleDone: () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    tags: Map<TagId, Tag>?,
+    progress: ChildProgress?,
+    depth: Int,
+    trailing: @Composable (() -> Unit)?,
+    selected: Boolean,
+    onHold: (() -> Unit)?,
 ) {
     val checkLabel = stringResource(R.string.task_mark_done, task.name)
     val overdue = task.isOpen && task.dueDate != null && task.dueDate!! < today
@@ -94,7 +131,8 @@ fun TaskRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = MinTouchTarget)
-            .clickable(onClick = onClick)
+            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .combinedClickable(onClick = onClick, onLongClick = onHold)
             .padding(start = ScreenPadding - CheckboxInset + IndentStep * depth, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
