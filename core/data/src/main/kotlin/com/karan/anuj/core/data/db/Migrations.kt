@@ -80,8 +80,22 @@ object Migrations {
         }
     }
 
+    /** Version 9 adds the notes that stand on their own. Nothing existing is altered. */
+    val FROM_8_TO_9 = object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            VERSION_9_STATEMENTS.forEach(db::execSQL)
+        }
+    }
+
     val ALL: Array<Migration> =
-        arrayOf(FROM_1_TO_2, FROM_2_TO_3, FROM_3_TO_4, FROM_4_TO_5, FROM_5_TO_6, FROM_6_TO_7, FROM_7_TO_8)
+        arrayOf(FROM_1_TO_2, FROM_2_TO_3, FROM_3_TO_4, FROM_4_TO_5, FROM_5_TO_6, FROM_6_TO_7, FROM_7_TO_8, FROM_8_TO_9)
+
+    /** Copied from the exported schema `9.json`. */
+    private val VERSION_9_STATEMENTS = listOf(
+        "CREATE TABLE IF NOT EXISTS `kept_note` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `text` TEXT NOT NULL, " +
+            "`taskId` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`id`))",
+        "CREATE INDEX IF NOT EXISTS `index_kept_note_updatedAt` ON `kept_note` (`updatedAt`)",
+    )
 
     /** Copied from the exported schema `8.json`. */
     private val VERSION_8_STATEMENTS = listOf(

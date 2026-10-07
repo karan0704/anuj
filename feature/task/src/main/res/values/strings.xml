@@ -78,6 +78,16 @@
     <string name="tasks_menu">Menu</string>
     <string name="inbox_remind">Remind me</string>
     <string name="tasks_later">Later</string>
+    <string name="notes_title">Notes</string>
+    <string name="notes_one">Note</string>
+    <string name="notes_empty">No notes yet. Tap the round plus button to write one.</string>
+    <string name="notes_untitled">Untitled</string>
+    <string name="notes_add">New note</string>
+    <string name="notes_field_title">Title</string>
+    <string name="notes_field_text">Note</string>
+    <string name="notes_to_task">Make a task from this note</string>
+    <string name="notes_delete">Delete this note</string>
+    <string name="notes_task_made">Task added for today</string>
     <plurals name="tasks_selected">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>

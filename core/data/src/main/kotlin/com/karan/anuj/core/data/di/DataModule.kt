@@ -11,6 +11,8 @@ import com.karan.anuj.core.data.db.SnapshotDao
 import com.karan.anuj.core.data.db.TagDao
 import com.karan.anuj.core.data.db.TaskDao
 import com.karan.anuj.core.data.history.RoomChangeHistoryRepository
+import com.karan.anuj.core.data.note.KeptNoteDao
+import com.karan.anuj.core.data.note.RoomKeptNoteRepository
 import com.karan.anuj.core.data.place.DataStorePlaceSettingsRepository
 import com.karan.anuj.core.data.place.RoomPlaceRepository
 import com.karan.anuj.core.data.reminder.DataStoreReminderSettingsRepository
@@ -26,6 +28,7 @@ import com.karan.anuj.core.data.task.RoomNoteRepository
 import com.karan.anuj.core.data.task.RoomTagRepository
 import com.karan.anuj.core.data.task.RoomTaskRepository
 import com.karan.anuj.core.domain.history.ChangeHistoryRepository
+import com.karan.anuj.core.domain.note.KeptNoteRepository
 import com.karan.anuj.core.domain.place.PlaceRepository
 import com.karan.anuj.core.domain.place.PlaceSettingsRepository
 import com.karan.anuj.core.domain.reminder.ReminderRepository
@@ -109,6 +112,9 @@ abstract class DataModule {
     @Binds
     abstract fun bindClipActionRepository(impl: RoomClipActionRepository): ClipActionRepository
 
+    @Binds
+    abstract fun bindKeptNoteRepository(impl: RoomKeptNoteRepository): KeptNoteRepository
+
     companion object {
 
         @Provides
@@ -156,5 +162,8 @@ abstract class DataModule {
 
         @Provides
         fun provideScreenTextDao(database: AnujDatabase): ScreenTextDao = database.screenTextDao()
+
+        @Provides
+        fun provideKeptNoteDao(database: AnujDatabase): KeptNoteDao = database.keptNoteDao()
     }
 }

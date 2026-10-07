@@ -2,6 +2,8 @@ package com.karan.anuj.core.data.db
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import com.karan.anuj.core.data.note.KeptNoteDao
+import com.karan.anuj.core.data.note.KeptNoteEntity
 
 /**
  * The app's single database. Any change to an entity here needs a new version
@@ -26,6 +28,7 @@ import androidx.room.RoomDatabase
         TaskPlaceEntity::class,
         ScreenClipEntity::class,
         ClipActionEntity::class,
+        KeptNoteEntity::class,
     ],
     version = AnujDatabase.VERSION,
     exportSchema = true,
@@ -40,9 +43,10 @@ abstract class AnujDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun placeDao(): PlaceDao
     abstract fun screenTextDao(): ScreenTextDao
+    abstract fun keptNoteDao(): KeptNoteDao
 
     companion object {
         const val FILE_NAME = "anuj.db"
-        const val VERSION = 8
+        const val VERSION = 9
     }
 }

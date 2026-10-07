@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
+import com.karan.anuj.core.data.note.KeptNoteEntity
 import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -37,6 +38,7 @@ data class DatabaseSnapshot(
     val taskPlaces: List<TaskPlaceEntity> = emptyList(),
     val screenClips: List<ScreenClipEntity> = emptyList(),
     val clipActions: List<ClipActionEntity> = emptyList(),
+    val keptNotes: List<KeptNoteEntity> = emptyList(),
 )
 
 /**
@@ -79,6 +81,7 @@ abstract class SnapshotDao {
     @Query("SELECT * FROM task_place") abstract suspend fun taskPlaces(): List<TaskPlaceEntity>
     @Query("SELECT * FROM screen_clip") abstract suspend fun screenClips(): List<ScreenClipEntity>
     @Query("SELECT * FROM clip_action") abstract suspend fun clipActions(): List<ClipActionEntity>
+    @Query("SELECT * FROM kept_note") abstract suspend fun keptNotes(): List<KeptNoteEntity>
 
     @Insert abstract suspend fun insertTasks(rows: List<TaskEntity>)
     @Insert abstract suspend fun insertNotes(rows: List<NoteEntity>)
@@ -94,6 +97,7 @@ abstract class SnapshotDao {
     @Insert abstract suspend fun insertTaskPlaces(rows: List<TaskPlaceEntity>)
     @Insert abstract suspend fun insertScreenClips(rows: List<ScreenClipEntity>)
     @Insert abstract suspend fun insertClipActions(rows: List<ClipActionEntity>)
+    @Insert abstract suspend fun insertKeptNotes(rows: List<KeptNoteEntity>)
 
     @Query("DELETE FROM task") abstract suspend fun clearTasks()
     @Query("DELETE FROM tag") abstract suspend fun clearTags()
@@ -103,6 +107,7 @@ abstract class SnapshotDao {
     @Query("DELETE FROM place") abstract suspend fun clearPlaces()
     @Query("DELETE FROM screen_clip") abstract suspend fun clearScreenClips()
     @Query("DELETE FROM clip_action") abstract suspend fun clearClipActions()
+    @Query("DELETE FROM kept_note") abstract suspend fun clearKeptNotes()
 
     /** All tables are read inside one transaction so the copy is of a single moment. */
     @Transaction
@@ -122,6 +127,7 @@ abstract class SnapshotDao {
         taskPlaces = taskPlaces(),
         screenClips = screenClips(),
         clipActions = clipActions(),
+        keptNotes = keptNotes(),
     )
 
     /**
@@ -133,7 +139,8 @@ abstract class SnapshotDao {
      * foreign keys. Reminders that stand on their own and the reminder log
      * hang off nothing, so they are cleared by name; so are places, which
      * take their visits and their ties to tasks with them, and the text
-     * kept from other screens with its buttons.
+     * kept from other screens with its buttons, and the notes that stand
+     * on their own.
      */
     @Transaction
     open suspend fun replaceWith(snapshot: DatabaseSnapshot) {
@@ -145,6 +152,7 @@ abstract class SnapshotDao {
         clearPlaces()
         clearScreenClips()
         clearClipActions()
+        clearKeptNotes()
 
         insertTags(snapshot.tags)
         insertTasks(snapshot.tasks)
@@ -160,5 +168,6 @@ abstract class SnapshotDao {
         insertTaskPlaces(snapshot.taskPlaces)
         insertScreenClips(snapshot.screenClips)
         insertClipActions(snapshot.clipActions)
+        insertKeptNotes(snapshot.keptNotes)
     }
 }

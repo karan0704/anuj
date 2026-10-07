@@ -53,6 +53,7 @@ import com.karan.anuj.feature.screentext.kept.ScreenTextScreen
 import com.karan.anuj.feature.task.detail.TaskDetailScreen
 import com.karan.anuj.feature.task.detail.TaskDetailViewModel
 import com.karan.anuj.feature.task.inbox.InboxScreen
+import com.karan.anuj.feature.task.notes.NotesScreen
 import com.karan.anuj.feature.task.search.SearchScreen
 import com.karan.anuj.feature.task.search.TrashScreen
 import com.karan.anuj.feature.voice.dictate.DictationButton
@@ -93,6 +94,7 @@ private object Routes {
     const val SETTINGS = "settings"
     const val GUIDE = "guide"
     const val SCREEN_TEXT = "screen-text"
+    const val NOTES = "notes"
     const val HISTORY = "settings/history"
     const val NOTIFICATIONS = "settings/notifications"
     const val REGULAR_REMINDERS = "settings/regular-reminders"
@@ -133,7 +135,8 @@ fun AnujApp(
     val openSettings = { navController.navigate(Routes.SETTINGS) }
     val openGuide = { navController.navigate(Routes.GUIDE) }
     val openScreenText = { navController.navigate(Routes.SCREEN_TEXT) }
-    val menuLinks = MenuLinks(trash = openTrash, settings = openSettings, guide = openGuide, screenText = openScreenText)
+    val openNotes = { navController.navigate(Routes.NOTES) }
+    val menuLinks = MenuLinks(trash = openTrash, settings = openSettings, guide = openGuide, screenText = openScreenText, notes = openNotes)
 
     LifecycleStartEffect(Unit) {
         onForeground()
@@ -199,6 +202,7 @@ fun AnujApp(
                         settings = openSettings,
                         guide = openGuide,
                         screenText = openScreenText,
+                        notes = openNotes,
                     ),
                 )
             }
@@ -223,6 +227,9 @@ fun AnujApp(
 
             composable(Routes.GUIDE) {
                 GuideScreen(onBack = navController::popBackStack)
+            }
+            composable(Routes.NOTES) {
+                NotesScreen(snackbar = snackbar, onBack = navController::popBackStack)
             }
             composable(Routes.SCREEN_TEXT) {
                 ScreenTextScreen(onBack = navController::popBackStack)

@@ -25,6 +25,7 @@ import com.karan.anuj.core.data.db.TaskEntity
 import com.karan.anuj.core.data.db.TaskOccurrenceEntity
 import com.karan.anuj.core.data.db.TaskPlaceEntity
 import com.karan.anuj.core.data.db.TaskTagEntity
+import com.karan.anuj.core.data.note.KeptNoteEntity
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.test.runTest
@@ -234,6 +235,24 @@ class MigrationAndSnapshotTest {
     }
 
     @Test
+    fun `a version 8 database upgrades with its kept screen text and notes working`() = runTest {
+        createDatabaseAtVersion(8, "upgrade8.db") {
+            it.execSQL(
+                "INSERT INTO screen_clip (id, title, text, sourceApp, sourcePackage, createdAt, updatedAt) " +
+                    "VALUES ('c', 'Flat 12', 'Flat 12', 'Maps', 'com.maps', 1, 1)",
+            )
+        }
+
+        val upgraded = openCurrent("upgrade8.db")
+        upgraded.keptNoteDao().upsert(KeptNoteEntity("n", "Trip", "pack charger", stamps = stamps))
+        upgraded.keptNoteDao().upsert(KeptNoteEntity("gone", stamps = StampColumns(1, 2, 3)))
+
+        assertEquals("pack charger", upgraded.keptNoteDao().get("n")!!.text)
+        assertEquals("Maps", upgraded.screenTextDao().clip("c")!!.sourceApp)
+        assertEquals(AnujDatabase.VERSION, upgraded.openHelper.readableDatabase.version)
+    }
+
+    @Test
     fun `a version 2 database upgrades with its tasks kept and reminders working`() = runTest {
         createDatabaseAtVersion(2, "upgrade2.db") {
             it.execSQL(
@@ -317,6 +336,7 @@ class MigrationAndSnapshotTest {
         placeVisits = listOf(PlaceVisitEntity("v", "home", arrivedAt = 3, leftAt = 9)),
         taskPlaces = listOf(TaskPlaceEntity("parent", "home", "LEAVE")),
         screenClips = listOf(ScreenClipEntity("c", "Flat 12", "Flat 12\nGreen Park", "Maps", "com.maps", stamps)),
+        keptNotes = listOf(KeptNoteEntity("n", "Trip", "pack charger", "parent", stamps)),
         clipActions = listOf(ClipActionEntity("SEARCH", enabled = false, position = 1, address = "https://example.org/?q=%s", stamps = stamps)),
         reminderEvents = listOf(ReminderEventEntity("e", "r", "parent", "Trip", "SNOOZED", 8, minutes = 10, reason = "Busy")),
     )

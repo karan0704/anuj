@@ -45,6 +45,14 @@ This file is the hand-over between sessions and between coding tools. It holds w
 * The text reader is ML Kit's Latin model, packed in the app (about 13 MB). It does not read Devanagari; `text-recognition-devanagari` is the library to add if he wants Hindi or Marathi from pictures. Its usage reporting is cut off by removing the INTERNET permission in the app manifest.
 * Not built: a voice command for it, editing the search address in the app (it is a column of `clip_action`), reordering the buttons, a step in `AppJourneyTest`.
 
+## Built On 2026-10-07 After Screen Text (same branch, `screen-text`; database at version 9)
+* Screen text reworked after his first runs: no box until he drags one, any word tappable, two handles, a small menu beside the selection, the frame stays open after Copy.
+* Tasks: hold a row two seconds to select several, Select all, delete. Inbox items no longer show under Later.
+* Phase G items done: spacing gaps, a card behind each FieldRow and SwitchRow, smaller buttons, chips and switches, one shared resting height for all screens (`ThumbRest`). The ripple is off app-wide: he asked for no "background rectangle thing with animation"; this reading is an assumption to confirm with him.
+* Notes of their own with the editing-key strip and a microphone (menu, Notes).
+* **None of this has been seen on the phone**: it was unplugged when the builds finished. `adb install -r app/build/outputs/apk/debug/app-debug.apk` when it is back.
+* Still asked for and not built: the animated tour that points at real buttons, icons and dividers on rows, nested settings, the round-arrow icon in the trash, stronger theme colours, a date picker for Skip a day, editing the search address and button order, dot strips for remaining chips, phase E (places leaving list), a reminder from a note, original phases 3, 6, 7, 8. He asked whether Hindi and Marathi should be read from pictures; his sentence could be read either way, so it is not added: ask.
+
 ## What Is Next, In Order
 The plan is the lettered table in `features.md`, "Work Agreed On 2026-10-06".
 1. **His feedback on phase A** on the phone.

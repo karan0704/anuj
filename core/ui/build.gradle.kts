@@ -40,5 +40,7 @@ dependencies {
     api(libs.androidx.compose.ui.tooling.preview)
     debugApi(libs.androidx.compose.ui.tooling)
 
+    /** For the rules of the editing keys, which are plain text handling and live with the other rules. */
+    implementation(project(":core:domain"))
     implementation(libs.androidx.core.ktx)
 }
