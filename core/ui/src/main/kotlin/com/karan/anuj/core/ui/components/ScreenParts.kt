@@ -220,9 +220,14 @@ fun ValueRow(
             .fieldCard()
             .drawBehind {
                 if (progress != null) {
-                    val inset = RowGap.toPx()
+                    /**
+                     * The line starts under the name, which is as far in as the row's
+                     * own edge and its icon take it, and stops twice that far from the
+                     * other end, so it sits under the name's side of the row.
+                     */
+                    val inset = (ScreenPadding - CardEdge + if (icon != null) BadgeSize + RowGap else 0.dp).toPx()
                     val y = size.height - ProgressStroke.toPx() * 2
-                    val end = size.width - inset
+                    val end = size.width - inset * 2
                     drawLine(reached.copy(alpha = PROGRESS_REST_TINT), Offset(inset, y), Offset(end, y), ProgressStroke.toPx(), StrokeCap.Round)
                     if (share > 0f) drawLine(reached, Offset(inset, y), Offset(inset + (end - inset) * share, y), ProgressStroke.toPx(), StrokeCap.Round)
                 }
