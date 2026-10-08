@@ -1,9 +1,13 @@
 package com.karan.anuj.core.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -11,6 +15,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -68,5 +74,29 @@ fun SecondaryButton(
         ) {
             Text(text, style = MaterialTheme.typography.labelLarge)
         }
+    }
+}
+
+private val SmallActionShape = RoundedCornerShape(50)
+
+/**
+ * A small thing to tap that belongs to the row above it, such as the
+ * question asked of a task left over from another day. It is drawn small
+ * and at the right, close under its row, so it reads as part of that row
+ * and not as a row of its own.
+ */
+@Composable
+fun SmallAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier
+                .clip(SmallActionShape)
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = RowGap, vertical = TextGap * 2),
+        )
     }
 }

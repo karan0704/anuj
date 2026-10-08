@@ -5,15 +5,20 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
@@ -27,13 +32,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.karan.anuj.core.ui.R
+import kotlin.math.roundToInt
 
 private val PickShape = RoundedCornerShape(12.dp)
 private val PopupShape = RoundedCornerShape(24.dp)
@@ -52,6 +66,16 @@ private val PickRowHeight: Dp = 48.dp
 private const val PICK_TINT = 0.45f
 private const val POPUP_STARTS_AT = 0.9f
 private const val POPUP_ARRIVES_IN_MILLIS = 160
+
+private val WheelRowHeight: Dp = 44.dp
+private const val WHEEL_ROWS = 3
+
+/**
+ * True inside a bottom sheet. A sheet is already the place a choice was
+ * opened in, so a choice inside one is shown outright and does not open
+ * a second window of its own.
+ */
+val LocalInSheet = staticCompositionLocalOf { false }
 
 /** What a line shows when nothing is chosen, so the line is never blank. */
 private const val NOTHING_CHOSEN = "–"
@@ -171,6 +195,13 @@ fun <T> PickOne(
     title: String? = null,
     icon: ImageVector? = null,
 ) {
+    if (LocalInSheet.current) {
+        Column(modifier = modifier) {
+            if (title != null) Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = RowGap / 2))
+            WheelPicker(options, selected, label, onSelect)
+        }
+        return
+    }
     var open by rememberSaveable { mutableStateOf(false) }
     PickLine(title, icon, label(selected), onClick = { open = true }, modifier = modifier)
     if (open) {
@@ -208,6 +239,19 @@ fun <T> PickSeveral(
     title: String? = null,
     icon: ImageVector? = null,
 ) {
+    if (LocalInSheet.current) {
+        Column(modifier = modifier) {
+            if (title != null) Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = RowGap / 2))
+            options.forEach { option ->
+                PopupLine(
+                    label(option),
+                    chosen = option in selected,
+                    modifier = Modifier.toggleable(value = option in selected, role = Role.Checkbox, onValueChange = { onToggle(option) }),
+                )
+            }
+        }
+        return
+    }
     var open by rememberSaveable { mutableStateOf(false) }
     val chosen = options.filter { it in selected }.map { label(it) }
     PickLine(title, icon, if (chosen.isEmpty()) NOTHING_CHOSEN else chosen.joinToString(), onClick = { open = true }, modifier = modifier)
@@ -223,6 +267,70 @@ fun <T> PickSeveral(
             TextButton(onClick = { open = false }, modifier = Modifier.align(Alignment.End).padding(horizontal = RowGap)) {
                 Text(stringResource(R.string.done))
             }
+        }
+    }
+}
+
+/**
+ * A choice of one among several as a wheel: the choices run up and down
+ * behind a band in the middle, and the one resting in the band is the one
+ * chosen. Turning the wheel and letting go takes the choice it settles on;
+ * tapping a choice turns the wheel to it.
+ */
+@Composable
+fun <T> WheelPicker(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+    if (options.isEmpty()) return
+    val rowPx = with(LocalDensity.current) { WheelRowHeight.toPx() }
+    val chosen = options.indexOf(selected).coerceAtLeast(0)
+    val scroll = rememberScrollState(initial = (chosen * rowPx).roundToInt())
+    val current by rememberUpdatedState(selected)
+    val pick by rememberUpdatedState(onSelect)
+
+    /** When the wheel comes to rest it is eased on to the nearest choice, and that choice is taken. */
+    LaunchedEffect(scroll, options) {
+        snapshotFlow { scroll.isScrollInProgress }.collect { turning ->
+            if (!turning) {
+                val index = (scroll.value / rowPx).roundToInt().coerceIn(options.indices)
+                val rest = (index * rowPx).roundToInt()
+                if (scroll.value != rest) scroll.animateScrollTo(rest) else if (options[index] != current) pick(options[index])
+            }
+        }
+    }
+    /** A choice made by a tap, or from elsewhere, turns the wheel to it. */
+    LaunchedEffect(chosen) {
+        val rest = (chosen * rowPx).roundToInt()
+        if (!scroll.isScrollInProgress && scroll.value != rest) scroll.animateScrollTo(rest)
+    }
+
+    val band = MaterialTheme.colorScheme.primaryContainer
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(WheelRowHeight * WHEEL_ROWS)
+            .drawBehind { drawRoundRect(band, topLeft = Offset(0f, rowPx), size = Size(size.width, rowPx), cornerRadius = CornerRadius(rowPx / 3)) },
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(scroll, flingBehavior = rememberGlideFling())) {
+            Spacer(Modifier.height(WheelRowHeight))
+            options.forEach { option ->
+                val isChosen = option == selected
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(WheelRowHeight)
+                        .selectable(selected = isChosen, role = Role.RadioButton, onClick = { onSelect(option) }),
+                ) {
+                    Text(
+                        label(option),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = if (isChosen) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isChosen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.height(WheelRowHeight))
         }
     }
 }

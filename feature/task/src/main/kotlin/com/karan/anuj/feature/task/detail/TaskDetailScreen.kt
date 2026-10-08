@@ -227,6 +227,15 @@ private fun LoadedTask(
             )
         }
 
+        /** What the task is about stands right under its name, where it is read first, and not among the things under More. */
+        item(key = "description") {
+            FieldRow(
+                label = stringResource(R.string.detail_description),
+                value = task.description.ifBlank { stringResource(R.string.detail_description_empty) },
+                onClick = { sheet = DetailSheet.DESCRIPTION },
+            )
+        }
+
         item(key = "fields") {
             Column {
                 FieldRow(
@@ -298,11 +307,6 @@ private fun LoadedTask(
         if (more) {
             item(key = "more") {
                 Column {
-                    FieldRow(
-                        label = stringResource(R.string.detail_description),
-                        value = task.description.ifBlank { stringResource(R.string.detail_description_empty) },
-                        onClick = { sheet = DetailSheet.DESCRIPTION },
-                    )
                     ChipField(stringResource(R.string.detail_priority)) {
                         PickOne(
                             options = Priority.entries,
@@ -466,7 +470,6 @@ private const val HISTORY_LINES_SHOWN = 20
 private fun moreSummary(detail: TaskDetail): String {
     val task = detail.task
     val set = buildList {
-        if (task.description.isNotBlank()) add(stringResource(R.string.detail_description))
         if (task.priority != Priority.NONE) add(stringResource(R.string.detail_priority_is, priorityLabel(task.priority)))
         addAll(detail.allTags.filter { it.id in task.tagIds }.map { it.name })
         task.estimatedMinutes?.let { add(estimateLabel(it)) }

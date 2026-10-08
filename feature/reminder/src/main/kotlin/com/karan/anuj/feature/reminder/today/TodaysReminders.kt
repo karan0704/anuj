@@ -1,5 +1,6 @@
 package com.karan.anuj.feature.reminder.today
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -28,9 +28,11 @@ import com.karan.anuj.core.domain.reminder.ObserveTodaysRemindersUseCase
 import com.karan.anuj.core.domain.reminder.ReminderId
 import com.karan.anuj.core.domain.reminder.TodayReminder
 import com.karan.anuj.core.ui.components.MinTouchTarget
-import com.karan.anuj.core.ui.components.ScreenPadding
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.SectionTitle
+import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.core.ui.components.clockLabel
+import com.karan.anuj.core.ui.components.fieldCard
 import com.karan.anuj.feature.reminder.R
 import com.karan.anuj.feature.reminder.platform.ReminderRunner
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -103,8 +105,9 @@ private fun TodayReminderRow(item: TodayReminder, onDone: (ReminderId) -> Unit) 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .fieldCard()
             .heightIn(min = MinTouchTarget)
-            .padding(start = ScreenPadding - 12.dp, end = ScreenPadding),
+            .padding(end = RowGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(
@@ -113,7 +116,7 @@ private fun TodayReminderRow(item: TodayReminder, onDone: (ReminderId) -> Unit) 
             enabled = item.waiting,
             modifier = Modifier.semantics { contentDescription = tickLabel },
         )
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TextGap)) {
             Text(item.reminder.title, style = MaterialTheme.typography.bodyLarge)
             Text(
                 text = when {

@@ -64,6 +64,7 @@ import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.TextGap
+import com.karan.anuj.core.ui.components.fieldCard
 import com.karan.anuj.feature.task.R
 import java.time.LocalDate
 
@@ -150,13 +151,15 @@ private fun HeldRow(
 ) {
     val checkLabel = stringResource(R.string.task_mark_done, task.name)
     val overdue = task.isOpen && task.dueDate != null && task.dueDate!! < today
-    val start = ScreenPadding - CheckboxInset + IndentStep * depth
+    /** The card is set in from the screen's edge by as much as a tick box keeps round itself, so the box still lines up with the page. */
+    val start = IndentStep * depth
     val line = MaterialTheme.colorScheme.outlineVariant
     val mark = MaterialTheme.colorScheme.primary
 
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .fieldCard()
             .heightIn(min = MinTouchTarget)
             .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onHold)
@@ -206,6 +209,16 @@ private fun HeldRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            /** What the task is about comes straight under its name, before the facts about it. */
+            if (task.description.isNotBlank()) {
+                Text(
+                    text = task.description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             val details = taskDetailsLine(task, today, progress, withDay = timeline == null)
             if (details.isNotEmpty()) {
                 val detailColor = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant

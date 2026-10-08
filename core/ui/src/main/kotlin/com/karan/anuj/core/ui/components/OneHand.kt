@@ -182,6 +182,7 @@ private const val SCROLL_THUMB_ALPHA = 0.45f
 /** The bar's own side padding; the title adds the rest so it lines up with the rows at [ScreenPadding]. */
 private val BarEdge = 4.dp
 private val BarShape = RoundedCornerShape(24.dp)
+private val ChoiceRowShape = RoundedCornerShape(14.dp)
 private val BarShadow = 3.dp
 private const val SETTLE_BOUNCE = 0.62f
 
@@ -797,15 +798,19 @@ fun ChoiceRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .padding(vertical = TextGap)
+            .clip(ChoiceRowShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, ChoiceRowShape)
             .heightIn(min = MinTouchTarget)
-            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
+            .padding(horizontal = RowGap, vertical = RowGap / 2),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(RowGap),
     ) {
         leading?.invoke()
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        /** The two lines belong to one thing, so nothing is put between them beyond what the letters bring. */
+        Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (detail != null) {
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

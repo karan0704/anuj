@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -156,7 +154,6 @@ fun ReminderCheckScreen(
         state.items.forEach { item -> CheckRow(item, onFix = { item.fix?.let(open) }) }
 
         viewModel.makerTip?.let { tip ->
-            HorizontalDivider()
             SectionTitle(stringResource(R.string.maker_title))
             Text(
                 stringResource(tip),
@@ -168,7 +165,6 @@ fun ReminderCheckScreen(
             }
         }
 
-        HorizontalDivider()
         SectionTitle(stringResource(R.string.test_title))
         Column(modifier = Modifier.padding(horizontal = ScreenPadding)) {
             Text(stringResource(R.string.test_body), style = MaterialTheme.typography.bodyMedium)

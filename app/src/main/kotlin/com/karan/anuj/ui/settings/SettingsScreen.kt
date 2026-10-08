@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,7 +14,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.karan.anuj.R
@@ -69,7 +67,6 @@ fun SettingsScreen(onBack: () -> Unit, onOpen: (SettingsSection) -> Unit) {
                 onClick = { onOpen(section) },
                 valueFirst = true,
             )
-            HorizontalDivider()
         }
     }
 }
@@ -391,7 +388,6 @@ private fun StorageSettingsRows(onOpenHistory: () -> Unit, viewModel: SettingsVi
         daysLabel(settings.keepHistoryDays, R.string.storage_history_always),
         { sheet = StorageSheet.HISTORY },
     )
-    HorizontalDivider()
     FieldRow(stringResource(R.string.storage_see_history_detail), stringResource(R.string.history_title), onOpenHistory, valueFirst = true)
 
     when (sheet) {

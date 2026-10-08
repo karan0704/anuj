@@ -15,10 +15,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +55,7 @@ import com.karan.anuj.core.domain.task.TodayTasks
 import com.karan.anuj.core.ui.components.AddButtonClearance
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.BarSearch
+import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.OneHandList
@@ -60,6 +64,7 @@ import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SectionTitle
+import com.karan.anuj.core.ui.components.SmallAction
 import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.DatePickDialog
@@ -238,13 +243,13 @@ fun TasksScreen(
                             onHold = { selection.toggle(item.task.id) },
                         )
                         /** One quiet prompt per row; the answers are in the sheet it opens. */
-                        AssistChip(
+                        SmallAction(
+                            text = stringResource(R.string.today_decide_ask),
                             onClick = {
                                 overlayTaskId = item.task.id.value
                                 overlay = TodayOverlay.DECIDE
                             },
-                            label = { Text(stringResource(R.string.today_decide_ask)) },
-                            modifier = Modifier.padding(start = ScreenPadding + 36.dp, bottom = TextGap),
+                            modifier = Modifier.padding(end = ScreenPadding, bottom = TextGap),
                         )
                     }
                 }
@@ -440,10 +445,10 @@ private fun DueRow(
             )
         }
         if (item.stuck) {
-            AssistChip(
+            SmallAction(
+                text = stringResource(R.string.today_stuck, item.task.carryCount),
                 onClick = onStuck,
-                label = { Text(stringResource(R.string.today_stuck, item.task.carryCount)) },
-                modifier = Modifier.padding(start = ScreenPadding + 36.dp, bottom = TextGap),
+                modifier = Modifier.padding(end = ScreenPadding, bottom = TextGap),
             )
         }
     }
@@ -466,13 +471,11 @@ private fun DecideSheet(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(RowGap))
-        PrimaryButton(text = stringResource(R.string.task_today), onClick = onToday)
-        Spacer(Modifier.height(RowGap))
-        SecondaryButton(text = stringResource(R.string.task_tomorrow), onClick = onTomorrow)
-        Spacer(Modifier.height(RowGap))
-        SecondaryButton(text = stringResource(R.string.task_next_week), onClick = onNextWeek)
-        Spacer(Modifier.height(RowGap))
-        SecondaryButton(text = stringResource(R.string.today_decide_drop), onClick = onDrop)
+        /** Four answers of equal standing, so four rows alike, each with its icon, one under the other. */
+        ChoiceRow(title = stringResource(R.string.task_today), onClick = onToday, leading = { Icon(Icons.Filled.PlayArrow, contentDescription = null) })
+        ChoiceRow(title = stringResource(R.string.task_tomorrow), onClick = onTomorrow, leading = { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null) })
+        ChoiceRow(title = stringResource(R.string.task_next_week), onClick = onNextWeek, leading = { Icon(Icons.Filled.DateRange, contentDescription = null) })
+        ChoiceRow(title = stringResource(R.string.today_decide_drop), onClick = onDrop, leading = { Icon(Icons.Filled.Delete, contentDescription = null) })
     }
 }
 

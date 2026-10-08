@@ -11,6 +11,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -46,7 +47,7 @@ fun AnujBottomSheet(
                     modifier = Modifier.padding(bottom = 20.dp),
                 )
             }
-            content()
+            CompositionLocalProvider(LocalInSheet provides true) { content() }
         }
     }
 }

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -24,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -252,7 +250,6 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
             }
         }
 
-        HorizontalDivider()
         SectionTitle(stringResource(R.string.places_rules))
         FieldRow(stringResource(R.string.places_radius), stringResource(R.string.places_metres, settings.radiusMeters), { sheet = PlacesSheet.RADIUS })
         SwitchRow(
@@ -272,7 +269,6 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
             { sheet = PlacesSheet.NOTICE_VISITS },
         )
         FieldRow(stringResource(R.string.places_settle), stringResource(R.string.places_minutes, settings.settleMinutes), { sheet = PlacesSheet.SETTLE })
-        HorizontalDivider()
         FieldRow(
             label = stringResource(R.string.places_try_detail),
             value = stringResource(R.string.places_try),
@@ -386,7 +382,6 @@ private fun TrySheet(
 @Composable
 private fun PlaceGroup(@StringRes title: Int, places: List<Place>, row: @Composable (Place) -> Unit) {
     if (places.isEmpty()) return
-    HorizontalDivider()
     SectionTitle(stringResource(title))
     places.forEach { place -> row(place) }
 }
