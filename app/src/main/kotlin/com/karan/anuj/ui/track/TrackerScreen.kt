@@ -276,7 +276,7 @@ fun TrackerScreen(trackerKey: String, onBack: () -> Unit, onOpenMeditation: () -
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AddSheet(tracker: Tracker, words: TrackerWords, onAmount: (Double) -> Unit, onSaid: (String) -> Unit, onClose: () -> Unit) {
+internal fun AddSheet(tracker: Tracker, words: TrackerWords, onAmount: (Double) -> Unit, onSaid: (String) -> Unit, onClose: () -> Unit) {
     var typed by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -317,7 +317,7 @@ private fun AddSheet(tracker: Tracker, words: TrackerWords, onAmount: (Double) -
  * on Track fills towards. It is in the tracker's own unit.
  */
 @Composable
-private fun GoalField(goal: Double, onSave: (String) -> Unit) {
+internal fun GoalField(goal: Double, onSave: (String) -> Unit) {
     var typed by rememberSaveable { mutableStateOf(AmountFormat.format(goal).replace(",", "")) }
     Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {
         OutlinedTextField(
@@ -335,7 +335,7 @@ private fun GoalField(goal: Double, onSave: (String) -> Unit) {
 
 /** One thing recorded on the day, with the time, and a way to take it back if it was a slip. */
 @Composable
-private fun EntryLine(entry: TrackEntry, words: TrackerWords, onDelete: () -> Unit) {
+internal fun EntryLine(entry: TrackEntry, words: TrackerWords, onDelete: () -> Unit) {
     val time = Instant.ofEpochMilli(entry.at).atZone(ZoneId.systemDefault()).format(EntryTimeFormat)
     /** An amount that came with a note (a stretch of sleep with its two times) shows both. */
     val amount = entry.amount?.let { pluralStringResource(words.unit, it.toInt(), AmountFormat.format(it)) }

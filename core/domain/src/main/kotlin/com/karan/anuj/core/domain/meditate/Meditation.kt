@@ -17,6 +17,13 @@ enum class Level { BEGINNER, INTERMEDIATE, ADVANCED }
  * A way of sitting in silence. The timer is the same for all of them; the
  * kind is what the session is remembered as.
  */
+/** Where the level the user meditates at is kept, so it is set once and not asked before every session. */
+interface MeditationLevelStore {
+    val level: Flow<Level>
+
+    suspend fun set(level: Level)
+}
+
 enum class SittingKind { BREATH, BODY_SCAN, MANTRA, LOVING_KINDNESS, VIPASSANA, WALKING }
 
 /** How long a sitting is offered at, in minutes; the user can change it before starting. */

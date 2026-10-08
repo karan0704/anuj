@@ -6,7 +6,6 @@ import android.media.ToneGenerator
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +20,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Air
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -60,25 +67,42 @@ import com.karan.anuj.core.domain.meditate.BreathPhase
 import com.karan.anuj.core.domain.meditate.BreathPlan
 import com.karan.anuj.core.domain.meditate.JAPA_ROUND
 import com.karan.anuj.core.domain.meditate.Level
+import com.karan.anuj.core.domain.meditate.MeditationLevelStore
 import com.karan.anuj.core.domain.meditate.MeditationStats
 import com.karan.anuj.core.domain.meditate.ObserveMeditationUseCase
 import com.karan.anuj.core.domain.meditate.SittingKind
 import com.karan.anuj.core.domain.meditate.sittingMinutes
 import com.karan.anuj.core.domain.track.RecordTrackEntryUseCase
 import com.karan.anuj.core.domain.track.Tracker
+import com.karan.anuj.core.domain.track.goalOf
+import com.karan.anuj.core.domain.track.size
+import com.karan.anuj.core.ui.components.ActionDock
+import com.karan.anuj.core.ui.components.AnujBottomSheet
+import com.karan.anuj.core.ui.components.DockAction
+import com.karan.anuj.core.ui.components.FieldRow
+import com.karan.anuj.core.ui.components.LocalOneHand
 import com.karan.anuj.core.ui.components.PickOne
-import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.OneHandList
+import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SectionTitle
+import com.karan.anuj.core.ui.components.Stepper
+import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.core.ui.components.ThumbBar
-import com.karan.anuj.core.ui.components.fieldCard
+import com.karan.anuj.core.ui.components.WeekBars
+import com.karan.anuj.core.ui.components.WeekStrip
+import com.karan.anuj.ui.track.AddSheet
+import com.karan.anuj.ui.track.DayFormat
+import com.karan.anuj.ui.track.EntryLine
+import com.karan.anuj.ui.track.GoalField
+import com.karan.anuj.ui.track.TrackViewModel
 import com.karan.anuj.ui.track.TrackWrites
+import com.karan.anuj.ui.track.Words
+import com.karan.anuj.ui.track.worded
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.DecimalFormat
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -138,7 +162,13 @@ class MeditationViewModel @Inject constructor(
     observe: ObserveMeditationUseCase,
     private val record: RecordTrackEntryUseCase,
     private val writes: TrackWrites,
+    private val levelStore: MeditationLevelStore,
 ) : ViewModel() {
+
+    /** The level every session is offered at; set behind the page's gear and kept. */
+    val level: StateFlow<Level> = levelStore.level.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Level.BEGINNER)
+
+    fun setLevel(level: Level) = writes.launch { levelStore.set(level) }
 
     private val zone = ZoneId.systemDefault()
     private val today = LocalDate.now(zone)
@@ -238,18 +268,33 @@ private fun clock(seconds: Double): String {
     return "%d:%02d".format(whole / SECONDS_PER_MINUTE, whole % SECONDS_PER_MINUTE)
 }
 
+/** Room left under the last session, so the dock floating over the page never hides it. */
+private val DockClearance = 112.dp
+private val SittingMinutes = 1..180
+
+/** What is open on top of the page; one at a time. */
+private enum class Asking { NOTHING, SIT, BREATHE, MINUTES, SETTINGS }
+
 /**
- * Meditation: what has been done, and three ways to do more. A silent
- * sitting with a timer, a breathing exercise that is led step by step, and
- * a counter for a mantra. The level chosen at the top sets how long and how
- * demanding each is offered.
+ * Meditation, on one page: the days to look at, what the picked day comes
+ * to, the streak and the goal, the week as bars, then the three ways to
+ * meditate as three rows, then the day's sessions. A row asks only what it
+ * needs in a short sheet and starts; the level and the goal are set once
+ * behind the gear.
  */
 @Composable
-fun MeditationScreen(onBack: () -> Unit, viewModel: MeditationViewModel = hiltViewModel()) {
+fun MeditationScreen(onBack: () -> Unit, viewModel: MeditationViewModel = hiltViewModel(), track: TrackViewModel = hiltViewModel()) {
     val stats by viewModel.stats.collectAsStateWithLifecycle()
-    var level by rememberSaveable { mutableStateOf(Level.BEGINNER) }
+    val level by viewModel.level.collectAsStateWithLifecycle()
+    val week by track.week.collectAsStateWithLifecycle()
+    val picked by track.picked.collectAsStateWithLifecycle()
+    val goals by track.goals.collectAsStateWithLifecycle()
     var kind by rememberSaveable { mutableStateOf(SittingKind.BREATH) }
     var minutes by rememberSaveable(level) { mutableIntStateOf(level.sittingMinutes()) }
+    /** Kept by its stored name, since an exercise is an object and cannot be saved across rotation as it is. */
+    var exerciseKey by rememberSaveable { mutableStateOf(BreathExercise.all.first().key) }
+    val exercise = BreathExercise.all.firstOrNull { it.key == exerciseKey } ?: BreathExercise.all.first()
+    var asking by rememberSaveable { mutableStateOf(Asking.NOTHING) }
     var session by remember { mutableStateOf<Session?>(null) }
     val levelName = stringResource(LevelNames.getValue(level))
 
@@ -281,112 +326,185 @@ fun MeditationScreen(onBack: () -> Unit, viewModel: MeditationViewModel = hiltVi
         null -> Unit
     }
 
-    OneHandList(title = stringResource(R.string.track_meditation), onBack = onBack) {
-        item(key = "stats") { StatsCard(stats) }
-        item(key = "level-title") { SectionTitle(stringResource(R.string.meditate_level)) }
-        item(key = "level") {
-            PickOne(
-                options = Level.entries,
-                selected = level,
-                label = { stringResource(LevelNames.getValue(it)) },
-                onSelect = { level = it },
-                modifier = Modifier.padding(horizontal = ScreenPadding),
-            )
-        }
+    val tracker = Tracker.Meditation
+    val words = Words.getValue(tracker)
+    val name = stringResource(words.name)
+    val days = week.firstOrNull { it.tracker == tracker }?.days.orEmpty()
+    val pickedIndex = track.days.indexOf(picked)
+    val day = days.getOrNull(pickedIndex)
+    val onToday = picked == track.today
+    val goal = goals.goalOf(tracker)
+    val close = { asking = Asking.NOTHING }
 
-        item(key = "sit-title") { SectionTitle(stringResource(R.string.meditate_sit)) }
-        item(key = "kind") {
-            PickOne(
-                options = SittingKind.entries,
-                selected = kind,
-                label = { stringResource(KindNames.getValue(it)) },
-                onSelect = { kind = it },
-                modifier = Modifier.padding(horizontal = ScreenPadding),
-            )
-        }
-        item(key = "minutes") {
-            PickOne(
-                options = SittingLengths,
-                selected = minutes,
-                label = { pluralStringResource(R.plurals.track_minutes, it, it.toString()) },
-                onSelect = { minutes = it },
-                modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap / 2),
-            )
-        }
-        item(key = "start") {
-            Button(onClick = { session = Session.Sitting(kind, minutes) }, modifier = Modifier.padding(horizontal = ScreenPadding)) {
-                Text(stringResource(R.string.meditate_start))
-            }
-        }
-
-        item(key = "breath-title") { SectionTitle(stringResource(R.string.meditate_breathing)) }
-        items(BreathExercise.all, key = { it.key }) { exercise ->
-            val plan = exercise.plan(level)
-            ChoiceRow(
-                title = stringResource(ExerciseNames.getValue(exercise)),
-                detail = stringResource(R.string.breath_plan, plan.steps.joinToString(" · ") { it.seconds.toString() }, plan.rounds, clock(plan.totalSeconds.toDouble())),
-                onClick = { session = Session.Breathing(exercise, level) },
-                modifier = Modifier.padding(horizontal = ScreenPadding),
-            )
-        }
-
-        item(key = "japa-title") { SectionTitle(stringResource(R.string.japa_title)) }
-        item(key = "japa") {
-            ChoiceRow(
-                title = stringResource(R.string.japa_open),
-                detail = stringResource(R.string.japa_detail, JAPA_ROUND),
-                onClick = { session = Session.Japa },
-                modifier = Modifier.padding(horizontal = ScreenPadding),
-            )
-        }
-
-        item(key = "history-title") { SectionTitle(stringResource(R.string.meditate_history)) }
-        if (stats.sessions.isEmpty()) {
-            item(key = "history-empty") {
-                Text(
-                    stringResource(R.string.meditate_history_empty),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = ScreenPadding),
+    when (asking) {
+        Asking.NOTHING -> Unit
+        Asking.SIT -> AnujBottomSheet(onDismiss = close, title = stringResource(R.string.meditate_sit_short)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {
+                PickOne(
+                    options = SittingKind.entries,
+                    selected = kind,
+                    label = { stringResource(KindNames.getValue(it)) },
+                    onSelect = { kind = it },
+                    title = stringResource(R.string.meditate_kind),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.meditate_minutes), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                    Stepper(
+                        value = minutes,
+                        onChange = { minutes = it },
+                        range = SittingMinutes,
+                        lessLabel = stringResource(R.string.meditate_less),
+                        moreLabel = stringResource(R.string.meditate_more),
+                        valueText = pluralStringResource(R.plurals.track_minutes, minutes, minutes.toString()),
+                    )
+                }
+                PrimaryButton(
+                    text = stringResource(R.string.meditate_start),
+                    onClick = {
+                        close()
+                        session = Session.Sitting(kind, minutes)
+                    },
                 )
             }
         }
-        items(stats.sessions, key = { it.id }) { entry ->
-            val minutesSat = entry.amount ?: 0.0
-            ChoiceRow(
-                title = entry.text.ifBlank { stringResource(R.string.track_meditation) },
-                detail = stringResource(
-                    R.string.meditate_history_line,
-                    pluralStringResource(R.plurals.track_minutes, minutesSat.toInt(), MinutesFormat.format(minutesSat)),
-                    Instant.ofEpochMilli(entry.at).atZone(ZoneId.systemDefault()).format(SessionTimeFormat),
-                ),
-                onClick = {},
-                modifier = Modifier.padding(horizontal = ScreenPadding),
-            )
+        Asking.BREATHE -> AnujBottomSheet(onDismiss = close, title = stringResource(R.string.meditate_breathe)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {
+                PickOne(
+                    options = BreathExercise.all,
+                    selected = exercise,
+                    label = { stringResource(ExerciseNames.getValue(it)) },
+                    onSelect = { exerciseKey = it.key },
+                    title = stringResource(R.string.meditate_exercise),
+                )
+                /** What the chosen exercise asks at the level set: its counts, its rounds and how long it takes. */
+                val plan = exercise.plan(level)
+                Text(
+                    stringResource(R.string.breath_plan, plan.steps.joinToString(" · ") { it.seconds.toString() }, plan.rounds, clock(plan.totalSeconds.toDouble())),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                PrimaryButton(
+                    text = stringResource(R.string.meditate_start),
+                    onClick = {
+                        close()
+                        session = Session.Breathing(exercise, level)
+                    },
+                )
+            }
+        }
+        Asking.MINUTES -> AddSheet(
+            tracker = tracker,
+            words = words,
+            onAmount = {
+                track.add(tracker, it)
+                close()
+            },
+            onSaid = {
+                track.add(tracker, it)
+                close()
+            },
+            onClose = close,
+        )
+        Asking.SETTINGS -> AnujBottomSheet(onDismiss = close, title = stringResource(R.string.track_settings_of, name)) {
+            Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
+                PickOne(
+                    options = Level.entries,
+                    selected = level,
+                    label = { stringResource(LevelNames.getValue(it)) },
+                    onSelect = viewModel::setLevel,
+                    title = stringResource(R.string.meditate_level),
+                )
+                if (goal != null) {
+                    GoalField(
+                        goal = goal,
+                        onSave = {
+                            track.setGoal(tracker, it)
+                            close()
+                        },
+                    )
+                }
+            }
         }
     }
-}
 
-@Composable
-private fun StatsCard(stats: MeditationStats) {
-    Row(
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        modifier = Modifier
-            .fillMaxWidth()
-            .fieldCard()
-            .padding(vertical = RowGap),
-    ) {
-        Stat(MinutesFormat.format(stats.minutesToday), R.string.meditate_stat_minutes)
-        Stat(stats.sessionsToday.toString(), R.string.meditate_stat_sessions)
-        Stat(stats.streakDays.toString(), R.string.meditate_stat_streak)
-    }
-}
-
-@Composable
-private fun Stat(figure: String, @StringRes label: Int) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(figure, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Box(modifier = Modifier.fillMaxSize()) {
+        OneHandList(
+            title = name,
+            onBack = onBack,
+            actions = {
+                IconButton(onClick = { asking = Asking.SETTINGS }) {
+                    Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.track_settings_of, name))
+                }
+            },
+            bottomSpace = DockClearance,
+        ) {
+            item(key = "week") { WeekStrip(track.days, picked, track::pick) }
+            item(key = "figure") {
+                val nothing = stringResource(if (onToday) R.string.track_nothing_yet else R.string.track_nothing_that_day)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(TextGap),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ScreenPadding, vertical = GroupGap),
+                ) {
+                    Text(day?.summary?.worded(words, nothing) ?: nothing, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        if (goal != null) {
+                            stringResource(R.string.meditate_streak_goal, stats.streakDays, pluralStringResource(R.plurals.track_minutes, goal.toInt(), MinutesFormat.format(goal)))
+                        } else {
+                            stringResource(R.string.meditate_streak, stats.streakDays)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            item(key = "bars") {
+                WeekBars(
+                    sizes = days.map { it.summary.size },
+                    pickedIndex = pickedIndex,
+                    spoken = stringResource(R.string.track_week_spoken, days.map { it.summary.worded(words) }.joinToString()),
+                    modifier = Modifier.padding(bottom = GroupGap),
+                )
+            }
+            item(key = "sit") {
+                FieldRow(
+                    label = stringResource(R.string.meditate_sit_detail),
+                    value = stringResource(R.string.meditate_sit_short),
+                    onClick = { asking = Asking.SIT },
+                    valueFirst = true,
+                    icon = Icons.Filled.SelfImprovement,
+                )
+            }
+            item(key = "breathe") {
+                FieldRow(
+                    label = stringResource(R.string.meditate_breathe_detail),
+                    value = stringResource(R.string.meditate_breathe),
+                    onClick = { asking = Asking.BREATHE },
+                    valueFirst = true,
+                    icon = Icons.Filled.Air,
+                )
+            }
+            item(key = "japa") {
+                FieldRow(
+                    label = stringResource(R.string.japa_detail, JAPA_ROUND),
+                    value = stringResource(R.string.japa_title),
+                    onClick = { session = Session.Japa },
+                    valueFirst = true,
+                    icon = Icons.Filled.Spa,
+                )
+            }
+            item(key = "entries") {
+                SectionTitle(if (onToday) stringResource(R.string.track_entries_today) else picked.format(DayFormat))
+            }
+            items(day?.entries.orEmpty(), key = { it.id }) { entry -> EntryLine(entry, words, onDelete = { track.delete(entry) }) }
+        }
+        /** Minutes sat away from the phone are put in from the dock, under the thumb. */
+        ActionDock(
+            listOf(DockAction(Icons.Filled.Edit, stringResource(R.string.dock_minutes)) { asking = Asking.MINUTES }),
+            modifier = Modifier.align(LocalOneHand.current.hand.corner).padding(ScreenPadding),
+        )
     }
 }
 

@@ -15,12 +15,15 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.karan.anuj.core.domain.meditate.Level
+import com.karan.anuj.core.domain.meditate.MeditationLevelStore
 import com.karan.anuj.core.domain.track.CountStepsUseCase
 import com.karan.anuj.core.domain.track.StepReadingStore
 import com.karan.anuj.core.domain.track.StepSource
@@ -137,12 +140,28 @@ class DataStoreTrackGoalStore @Inject constructor(@ApplicationContext private va
     private fun keyOf(tracker: Tracker) = doublePreferencesKey("goal_" + tracker.key)
 }
 
+/** The level the user meditates at, in the same small settings file as the other tracking choices. */
+@Singleton
+class DataStoreMeditationLevelStore @Inject constructor(@ApplicationContext private val context: Context) : MeditationLevelStore {
+
+    override val level: Flow<Level> = context.stepStore.data.map { stored -> Level.entries.firstOrNull { it.name == stored[LEVEL] } ?: Level.BEGINNER }
+
+    override suspend fun set(level: Level) {
+        context.stepStore.edit { it[LEVEL] = level.name }
+    }
+
+    private companion object {
+        val LEVEL = stringPreferencesKey("meditation_level")
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class StepsModule {
     @Binds abstract fun source(impl: PhoneStepSource): StepSource
     @Binds abstract fun store(impl: DataStoreStepReadingStore): StepReadingStore
     @Binds abstract fun goals(impl: DataStoreTrackGoalStore): TrackGoalStore
+    @Binds abstract fun level(impl: DataStoreMeditationLevelStore): MeditationLevelStore
 }
 
 /** The phone builds the worker itself, so the worker asks the app for what it needs through this. */

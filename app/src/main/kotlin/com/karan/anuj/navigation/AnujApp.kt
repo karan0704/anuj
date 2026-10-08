@@ -208,7 +208,10 @@ fun AnujApp(
     val openTrack = { navController.navigate(Routes.TRACK) }
     val openAgenda = { navController.navigate(Routes.AGENDA) }
     val openMeditation = { navController.navigate(Routes.MEDITATION) }
-    val openTracker: (Tracker, LocalDate) -> Unit = { tracker, day -> navController.navigate(Routes.tracker(tracker, day)) }
+    /** Meditation has a page of its own, with its three ways to meditate on it; every other tracker shares one page. */
+    val openTracker: (Tracker, LocalDate) -> Unit = { tracker, day ->
+        if (tracker == Tracker.Meditation) openMeditation() else navController.navigate(Routes.tracker(tracker, day))
+    }
     /** Whether the add button of the bottom bar has its sheet open. */
     var adding by rememberSaveable { mutableStateOf(false) }
     val display: SettingsViewModel = hiltViewModel()

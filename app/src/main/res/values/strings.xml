@@ -97,12 +97,21 @@
     <string name="sleep_found_add">Add the ones switched on as sleep</string>
 
     <!-- Meditation -->
-    <string name="meditate_open">Open meditation</string>
     <string name="meditate_level">Your level</string>
     <string name="meditate_level_beginner">Beginner</string>
     <string name="meditate_level_intermediate">Intermediate</string>
     <string name="meditate_level_advanced">Advanced</string>
-    <string name="meditate_sit">Sit in silence</string>
+    <string name="meditate_sit_short">Sit</string>
+    <string name="meditate_sit_detail">A silent timer with a bell</string>
+    <string name="meditate_breathe">Breathe</string>
+    <string name="meditate_breathe_detail">Four guided breathing exercises</string>
+    <string name="meditate_kind">Kind</string>
+    <string name="meditate_minutes">Minutes</string>
+    <string name="meditate_exercise">Exercise</string>
+    <string name="meditate_less">One minute less</string>
+    <string name="meditate_more">One minute more</string>
+    <string name="meditate_streak">Streak %1$d days</string>
+    <string name="meditate_streak_goal">Streak %1$d days  ·  Goal %2$s</string>
     <string name="meditate_start">Start</string>
     <string name="meditate_kind_breath">Breath</string>
     <string name="meditate_kind_body_scan">Body scan</string>
@@ -110,7 +119,6 @@
     <string name="meditate_kind_loving_kindness">Loving-kindness</string>
     <string name="meditate_kind_vipassana">Vipassana</string>
     <string name="meditate_kind_walking">Walking</string>
-    <string name="meditate_breathing">Breathing exercises</string>
     <string name="breath_anulom_vilom">Anulom Vilom</string>
     <string name="breath_box">Box breathing</string>
     <string name="breath_four_seven_eight">4-7-8</string>
@@ -127,19 +135,12 @@
     <string name="breath_rest">Rest, breathe normally</string>
     <string name="breath_round">Round %1$d of %2$d  ·  %3$s left</string>
     <string name="japa_title">Japa</string>
-    <string name="japa_open">Count a mantra</string>
     <string name="japa_detail">Tap the circle for each one. %1$d make a round.</string>
     <string name="japa_rounds">%1$d rounds  ·  %2$d in all  ·  %3$s</string>
     <string name="meditate_pause">Pause</string>
     <string name="meditate_resume">Resume</string>
     <string name="meditate_finish">Finish</string>
-    <string name="meditate_history">Sessions</string>
-    <string name="meditate_history_empty">No session yet.</string>
-    <string name="meditate_history_line">%1$s  ·  %2$s</string>
     <string name="meditate_session_with_level">%1$s  ·  %2$s</string>
-    <string name="meditate_stat_minutes">minutes today</string>
-    <string name="meditate_stat_sessions">sessions today</string>
-    <string name="meditate_stat_streak">days in a row</string>
     <string name="sleep_pick_next">Next: woke up</string>
     <string name="sleep_pick_save">Save</string>
     <string name="sleep_pick_cancel">Cancel</string>
