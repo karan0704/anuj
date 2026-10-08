@@ -226,7 +226,7 @@ fun ValueRow(
                      * other end, so it sits under the name's side of the row.
                      */
                     val inset = (ScreenPadding - CardEdge + if (icon != null) BadgeSize + RowGap else 0.dp).toPx()
-                    val y = size.height - ProgressStroke.toPx() * 2
+                    val y = size.height - ProgressStroke.toPx() * 4
                     val end = size.width - inset * 2
                     drawLine(reached.copy(alpha = PROGRESS_REST_TINT), Offset(inset, y), Offset(end, y), ProgressStroke.toPx(), StrokeCap.Round)
                     if (share > 0f) drawLine(reached, Offset(inset, y), Offset(inset + (end - inset) * share, y), ProgressStroke.toPx(), StrokeCap.Round)

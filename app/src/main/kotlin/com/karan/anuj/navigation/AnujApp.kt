@@ -86,7 +86,6 @@ import com.karan.anuj.feature.task.detail.TaskDetailViewModel
 import com.karan.anuj.feature.task.inbox.InboxScreen
 import com.karan.anuj.feature.task.notes.NotesScreen
 import com.karan.anuj.feature.task.quickadd.AddSheet
-import com.karan.anuj.feature.task.search.SearchScreen
 import com.karan.anuj.feature.task.search.TrashScreen
 import com.karan.anuj.feature.voice.dictate.DictationButton
 import com.karan.anuj.feature.voice.settings.VoiceSettingsScreen
@@ -128,7 +127,6 @@ private enum class TopLevelDestination(
 
 /** Screens that open on top of a tab and are left with the back arrow. */
 private object Routes {
-    const val SEARCH = "search"
     const val TRASH = "trash"
     private const val TASK = "task"
     const val TASK_PATTERN = "$TASK/{${TaskDetailViewModel.TASK_ID_ARG}}"
@@ -286,7 +284,6 @@ fun AnujApp(
                     snackbar = snackbar,
                     onOpenTask = openTask,
                     links = HomeLinks(
-                        search = { navController.navigate(Routes.SEARCH) },
                         trash = openTrash,
                         settings = openSettings,
                         guide = openGuide,
@@ -412,9 +409,6 @@ fun AnujApp(
             }
             composable(Routes.REMINDER_CHECK) {
                 ReminderCheckScreen(onBack = navController::popBackStack)
-            }
-            composable(Routes.SEARCH) {
-                SearchScreen(snackbar = snackbar, onBack = navController::popBackStack, onOpenTask = openTask)
             }
             composable(Routes.TRASH) {
                 TrashScreen(onBack = navController::popBackStack)

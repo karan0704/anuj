@@ -62,7 +62,6 @@ private fun rememberNow(): LocalDateTime {
 
 /** The places the home screen and its menu lead to. One callback each, so the screen knows nothing of routes. */
 class HomeLinks(
-    val search: () -> Unit,
     val trash: () -> Unit,
     val settings: () -> Unit,
     val guide: () -> Unit,
@@ -99,7 +98,6 @@ fun HomeScreen(
     TasksScreen(
         snackbar = snackbar,
         onOpenTask = onOpenTask,
-        onOpenSearch = links.search,
         header = { Clock() },
         todayRows = { reminders.rows(this) },
         todayRowsEmpty = reminders.isEmpty,

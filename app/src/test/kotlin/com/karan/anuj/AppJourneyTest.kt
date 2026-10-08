@@ -306,7 +306,7 @@ class AppJourneyTest {
         tapLabel("Search")
         type("dent")
         waitForText("Call dentist")
-        tapLabel("Back")
+        tapLabel("Close search")
 
         // Trash: delete from the task screen, find it in the trash, restore it.
         tapText("Buy milk")

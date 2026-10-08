@@ -1,5 +1,6 @@
 package com.karan.anuj.feature.task.today
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,6 +51,7 @@ import com.karan.anuj.core.domain.task.TodayLook
 import com.karan.anuj.core.domain.task.TodayTasks
 import com.karan.anuj.core.ui.components.AddButtonClearance
 import com.karan.anuj.core.ui.components.AnujBottomSheet
+import com.karan.anuj.core.ui.components.BarSearch
 import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.OneHandList
@@ -73,6 +74,7 @@ import com.karan.anuj.feature.task.common.TimelineSpot
 import com.karan.anuj.feature.task.common.TaskSelection
 import com.karan.anuj.feature.task.common.UndoSnackbars
 import com.karan.anuj.feature.task.quickadd.QuickAddSheet
+import com.karan.anuj.feature.task.search.SearchViewModel
 import com.karan.anuj.feature.task.tree.rememberLaterTasks
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
@@ -122,7 +124,6 @@ private enum class TodayOverlay { NONE, DECIDE, STUCK, ADD_STEP, RESCHEDULE }
  * one that is due today is left out of the tree.
  *
  * @param header read-only, drawn above the bar and scrolled away with the rows
- * @param onOpenSearch opens the search screen
  * @param menuLines the lines the app adds to the menu under the screen's own, such as Settings
  * @param todayRows rows another feature adds under today's tasks, such as today's reminders
  * @param todayRowsEmpty whether those rows are none, so the empty message knows
@@ -131,13 +132,13 @@ private enum class TodayOverlay { NONE, DECIDE, STUCK, ADD_STEP, RESCHEDULE }
 fun TasksScreen(
     snackbar: SnackbarHostState,
     onOpenTask: (TaskId) -> Unit,
-    onOpenSearch: () -> Unit,
     modifier: Modifier = Modifier,
     header: @Composable () -> Unit = {},
     menuLines: @Composable (close: () -> Unit) -> Unit = {},
     todayRows: LazyListScope.() -> Unit = {},
     todayRowsEmpty: Boolean = true,
     viewModel: TodayViewModel = hiltViewModel(),
+    searchViewModel: SearchViewModel = hiltViewModel(),
 ) {
     /** Rows picked by holding one, across today's part and the later part alike. */
     val selection = remember { TaskSelection() }
@@ -154,6 +155,14 @@ fun TasksScreen(
         onPauseOrDispose {}
     }
     UndoSnackbars(viewModel.undoable, snackbar, viewModel::undo)
+    UndoSnackbars(searchViewModel.undoable, snackbar, searchViewModel::undo)
+
+    /** What is typed in the bar's search; null while the search is closed and the list is the usual one. */
+    var searchText by rememberSaveable { mutableStateOf<String?>(null) }
+    val found by searchViewModel.results.collectAsStateWithLifecycle()
+    LaunchedEffect(searchText) { searchViewModel.setQuery(searchText.orEmpty()) }
+    /** The back button leaves the search before it leaves the screen. */
+    BackHandler(enabled = searchText != null) { searchText = null }
 
     val tasks = state.tasks
     val overlayTask: Task? = tasks?.let { all ->
@@ -173,16 +182,44 @@ fun TasksScreen(
         OneHandList(
             top = header,
             title = stringResource(R.string.tasks_title),
+            search = BarSearch(
+                query = searchText,
+                onChange = { searchText = it },
+                hint = stringResource(R.string.search_title),
+                openLabel = stringResource(R.string.tasks_search),
+                closeLabel = stringResource(R.string.search_close),
+            ),
             actions = {
-                IconButton(onClick = onOpenSearch) {
-                    Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.tasks_search))
-                }
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.tasks_menu))
                 }
             },
             bottomSpace = AddButtonClearance,
         ) {
+            /** While the search is open the list is what was found, and nothing else. */
+            val asked = searchText
+            if (asked != null) {
+                if (asked.isNotBlank() && found.isEmpty()) {
+                    item(key = "search-empty") {
+                        Text(
+                            stringResource(R.string.search_empty),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(ScreenPadding),
+                        )
+                    }
+                }
+                if (asked.isNotBlank()) {
+                    items(found, key = { "found-${it.id.value}" }) { task ->
+                        TaskRow(task = task, today = today, onToggleDone = { searchViewModel.toggleDone(task) }, onClick = { onOpenTask(task.id) })
+                    }
+                }
+                return@OneHandList
+            }
+
             if (tasks != null && shownToday.isEmpty() && tasks.done.isEmpty() && later.isEmpty && todayRowsEmpty) {
                 item(key = "empty") { EmptyToday() }
             }

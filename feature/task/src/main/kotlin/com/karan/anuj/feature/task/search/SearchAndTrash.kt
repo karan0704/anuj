@@ -8,34 +8,24 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,11 +44,8 @@ import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.feature.task.R
-import com.karan.anuj.feature.task.common.Day
 import com.karan.anuj.feature.task.common.TaskActions
 import com.karan.anuj.feature.task.common.TaskActionsViewModel
-import com.karan.anuj.feature.task.common.TaskRow
-import com.karan.anuj.feature.task.common.UndoSnackbars
 import com.karan.anuj.feature.task.common.WriteScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -109,72 +96,6 @@ class SearchViewModel @Inject constructor(
     private companion object {
         const val SEARCH_DELAY_MILLIS = 200L
     }
-}
-
-@Composable
-fun SearchScreen(
-    snackbar: SnackbarHostState,
-    onBack: () -> Unit,
-    onOpenTask: (TaskId) -> Unit,
-    viewModel: SearchViewModel = hiltViewModel(),
-) {
-    val query by viewModel.query.collectAsStateWithLifecycle()
-    val results by viewModel.results.collectAsStateWithLifecycle()
-    val today = Day.now().date
-    val focus = remember { FocusRequester() }
-
-    UndoSnackbars(viewModel.undoable, snackbar, viewModel::undo)
-
-    OneHandList(
-        title = stringResource(R.string.search_title),
-        onBack = onBack,
-    ) {
-        item(key = "search_field") {
-            OutlinedTextField(
-                value = query,
-                onValueChange = viewModel::setQuery,
-                placeholder = { Text(stringResource(R.string.search_hint)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.setQuery("") }) {
-                            Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.search_clear))
-                        }
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ScreenPadding, vertical = RowGap / 2)
-                    .focusRequester(focus),
-            )
-        }
-
-        if (query.isNotBlank() && results.isEmpty()) {
-            item(key = "search_empty") {
-                Text(
-                    stringResource(R.string.search_empty),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(ScreenPadding),
-                )
-            }
-        } else {
-            items(results, key = { it.id.value }) { task ->
-                TaskRow(
-                    task = task,
-                    today = today,
-                    onToggleDone = { viewModel.toggleDone(task) },
-                    onClick = { onOpenTask(task.id) },
-                )
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) { focus.requestFocus() }
 }
 
 @HiltViewModel

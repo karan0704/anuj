@@ -46,11 +46,15 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -77,10 +81,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -91,6 +98,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -433,6 +441,18 @@ fun Modifier.drawThumbScrollbar(state: ScrollState, color: Color, atStart: Boole
 }
 
 /**
+ * A search that is done in the title bar itself: its button stands first
+ * among the bar's buttons, and while it is open the title gives way to the
+ * words being typed. The screen under the bar shows what is found, so
+ * searching never leaves the screen it was started on.
+ *
+ * @property query what is typed; null while the search is closed
+ * @property onChange receives each change, and null when the search is closed
+ * @property hint shown in the bar until something is typed
+ */
+class BarSearch(val query: String?, val onChange: (String?) -> Unit, val hint: String, val openLabel: String, val closeLabel: String)
+
+/**
  * The bar at the head of every screen: the title, the back arrow on a pushed
  * screen, and the screen's buttons on the side of the chosen hand. The title
  * starts at [ScreenPadding], in line with the rows under it.
@@ -443,8 +463,10 @@ fun ThumbBar(
     title: String? = null,
     onBack: (() -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
+    search: BarSearch? = null,
 ) {
     val rightHand = LocalOneHand.current.hand == Hand.RIGHT
+    val searching = search?.query != null
     val back: @Composable () -> Unit = {
         if (onBack != null) {
             IconButton(onClick = onBack) {
@@ -454,8 +476,16 @@ fun ThumbBar(
     }
     val extras = LocalBarExtras.current
     val buttons: @Composable RowScope.() -> Unit = {
-        if (onBack == null) extras?.invoke(this)
-        actions?.invoke(this)
+        if (search != null && searching) {
+            /** While searching the bar holds only the words and the way out, so the words have the room. */
+            IconButton(onClick = { search.onChange(null) }) { Icon(Icons.Filled.Close, contentDescription = search.closeLabel) }
+        } else {
+            if (search != null) {
+                IconButton(onClick = { search.onChange("") }) { Icon(Icons.Filled.Search, contentDescription = search.openLabel) }
+            }
+            if (onBack == null) extras?.invoke(this)
+            actions?.invoke(this)
+        }
     }
     /** Whatever sits before the title brings its own inner space, so the title only keeps a small gap from it. */
     val somethingBeforeTitle = if (rightHand) onBack != null else actions != null
@@ -482,16 +512,37 @@ fun ThumbBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (rightHand) back() else buttons()
-                Text(
-                    text = title.orEmpty(),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = if (somethingBeforeTitle) BarEdge else ScreenPadding - BarEdge, end = BarEdge),
-                )
+                val titleSpace = Modifier
+                    .weight(1f)
+                    .padding(start = if (somethingBeforeTitle) BarEdge else ScreenPadding - BarEdge, end = BarEdge)
+                if (search != null && searching) {
+                    val focus = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { focus.requestFocus() }
+                    BasicTextField(
+                        value = search.query.orEmpty(),
+                        onValueChange = { search.onChange(it) },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        modifier = titleSpace.focusRequester(focus),
+                        decorationBox = { field ->
+                            if (search.query.isNullOrEmpty()) {
+                                Text(search.hint, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            }
+                            field()
+                        },
+                    )
+                } else {
+                    Text(
+                        text = title.orEmpty(),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = titleSpace,
+                    )
+                }
                 if (rightHand) buttons() else back()
             }
         }
@@ -507,6 +558,7 @@ fun ThumbBar(
  * (see [ThumbPull]).
  *
  * @param top drawn above the bar and scrolled away with the rows, as the clock is on the home screen
+ * @param search a search done in the bar itself; see [BarSearch]
  * @param bottomSpace room after the last row; [AddButtonClearance] on a screen with the add button
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -517,6 +569,7 @@ fun OneHandList(
     title: String? = null,
     onBack: (() -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
+    search: BarSearch? = null,
     bottomSpace: Dp = 0.dp,
     listState: LazyListState = rememberLazyListState(),
     content: LazyListScope.() -> Unit,
@@ -541,7 +594,7 @@ fun OneHandList(
             flingBehavior = rememberGlideFling(),
         ) {
             if (top != null) item(key = "one-hand-top") { top() }
-            stickyHeader(key = "one-hand-bar") { ThumbBar(title = title, onBack = onBack, actions = actions) }
+            stickyHeader(key = "one-hand-bar") { ThumbBar(title = title, onBack = onBack, actions = actions, search = search) }
             content()
         }
     }
