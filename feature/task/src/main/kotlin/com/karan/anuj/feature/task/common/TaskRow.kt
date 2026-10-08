@@ -52,9 +52,12 @@ import com.karan.anuj.core.domain.task.Priority
 import com.karan.anuj.core.domain.task.Tag
 import com.karan.anuj.core.domain.task.TagId
 import com.karan.anuj.core.domain.task.Task
+import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.LocalOneHand
 import com.karan.anuj.core.ui.components.MinTouchTarget
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
+import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.feature.task.R
 import java.time.LocalDate
 
@@ -133,7 +136,7 @@ private fun HeldRow(
             .heightIn(min = MinTouchTarget)
             .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onHold)
-            .padding(start = ScreenPadding - CheckboxInset + IndentStep * depth, end = 8.dp),
+            .padding(start = ScreenPadding - CheckboxInset + IndentStep * depth, end = ChipSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(
@@ -144,7 +147,7 @@ private fun HeldRow(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(vertical = 8.dp),
+                .padding(vertical = RowGap / 2),
         ) {
             Text(
                 text = task.name,
@@ -164,7 +167,7 @@ private fun HeldRow(
                             contentDescription = null,
                             tint = detailColor,
                             modifier = Modifier
-                                .padding(end = 4.dp)
+                                .padding(end = TextGap)
                                 .size(KindMarkSize),
                         )
                     }
@@ -202,8 +205,8 @@ private fun taskDetailsLine(task: Task, today: LocalDate, progress: ChildProgres
 @Composable
 private fun TagDots(tags: List<Tag>) {
     Row(
-        modifier = Modifier.padding(top = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = TextGap),
+        horizontalArrangement = Arrangement.spacedBy(ChipSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         tags.forEach { tag ->

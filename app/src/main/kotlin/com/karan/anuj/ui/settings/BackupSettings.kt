@@ -36,6 +36,7 @@ import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.Stepper
 import com.karan.anuj.feature.task.common.WriteScope
@@ -255,7 +256,7 @@ fun BackupSettingsRows(viewModel: BackupViewModel = hiltViewModel()) {
                 moreLabel = stringResource(R.string.backup_keep_more),
                 valueText = stringResource(R.string.backup_keep_value, settings.keepCount),
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             PrimaryButton(text = stringResource(R.string.backup_ok), onClick = { sheet = BackupSheet.NONE })
         }
     }
@@ -325,7 +326,7 @@ private fun PasswordSheet(
     AnujBottomSheet(onDismiss = onDismiss, title = title) {
         if (warning != null) {
             Text(warning, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(RowGap))
         }
         OutlinedTextField(
             value = password,
@@ -336,10 +337,10 @@ private fun PasswordSheet(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(RowGap))
         PrimaryButton(text = saveLabel, onClick = { onSave(password) }, enabled = password.isNotEmpty())
         if (removeLabel != null) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(RowGap))
             SecondaryButton(text = removeLabel, onClick = onRemove)
         }
     }

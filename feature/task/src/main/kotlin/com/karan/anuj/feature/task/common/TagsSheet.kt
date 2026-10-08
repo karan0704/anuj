@@ -11,11 +11,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilterChip
@@ -42,8 +40,11 @@ import androidx.compose.ui.unit.dp
 import com.karan.anuj.core.domain.task.Tag
 import com.karan.anuj.core.domain.task.TagId
 import com.karan.anuj.core.ui.components.AnujBottomSheet
+import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.SecondaryButton
+import com.karan.anuj.core.ui.components.glideScroll
 import com.karan.anuj.core.ui.components.withinThumbReach
 import com.karan.anuj.feature.task.R
 
@@ -74,8 +75,8 @@ fun TagsSheet(
     }
 
     AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.tags_title)) {
-        Column(modifier = Modifier.withinThumbReach().verticalScroll(rememberScrollState())) {
-            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.withinThumbReach().glideScroll()) {
+            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
                 allTags.forEach { tag ->
                     if (removing) {
                         InputChip(
@@ -107,9 +108,9 @@ fun TagsSheet(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(RowGap))
             Text(stringResource(R.string.tags_new), style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(RowGap))
             OutlinedTextField(
                 value = newName,
                 onValueChange = { newName = it },
@@ -119,8 +120,8 @@ fun TagsSheet(
                 keyboardActions = KeyboardActions(onDone = { create() }),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(12.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Spacer(Modifier.height(RowGap))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(RowGap), verticalArrangement = Arrangement.spacedBy(RowGap)) {
                 TagPalette.colors.forEachIndexed { index, _ ->
                     val label = stringResource(R.string.tags_color, index + 1)
                     Box(
@@ -138,9 +139,9 @@ fun TagsSheet(
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             SecondaryButton(text = stringResource(R.string.task_add), onClick = create)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(RowGap))
             PrimaryButton(text = stringResource(R.string.task_ok), onClick = onDismiss)
         }
     }

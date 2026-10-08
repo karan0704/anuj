@@ -10,11 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -46,10 +44,14 @@ import com.karan.anuj.core.domain.task.CarryOverRule
 import com.karan.anuj.core.domain.task.DayParts
 import com.karan.anuj.core.domain.task.Repetition
 import com.karan.anuj.core.ui.components.AnujBottomSheet
+import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.ClockDialog
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
+import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.Stepper
+import com.karan.anuj.core.ui.components.glideScroll
 import com.karan.anuj.core.ui.components.withinThumbReach
 import com.karan.anuj.feature.task.R
 import java.time.DayOfWeek
@@ -129,7 +131,7 @@ fun DateChips(
         today.plusMonths(1) to stringResource(R.string.task_next_month),
     )
 
-    FlowRow(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
         named.forEach { (day, label) ->
             FilterChip(selected = date == day, onClick = { onChange(day) }, label = { Text(label) })
         }
@@ -163,7 +165,7 @@ fun TimeChips(
         parts.night to stringResource(R.string.task_night),
     )
 
-    FlowRow(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
         named.forEach { (clock, label) ->
             FilterChip(selected = time == clock, onClick = { onChange(clock) }, label = { Text(label) })
         }
@@ -192,9 +194,9 @@ fun DueSheet(
 ) {
     AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.detail_when)) {
         DateChips(date, today, onDateChange, allowNoDate = allowNoDate)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(RowGap))
         TimeChips(time, onTimeChange, parts = dayParts)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(RowGap))
         PrimaryButton(text = stringResource(R.string.task_ok), onClick = onDismiss)
     }
 }
@@ -202,7 +204,7 @@ fun DueSheet(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WeekdayChips(selected: Set<DayOfWeek>, onToggle: (DayOfWeek) -> Unit, modifier: Modifier = Modifier) {
-    FlowRow(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
         DayOfWeek.entries.forEach { day ->
             FilterChip(selected = day in selected, onClick = { onToggle(day) }, label = { Text(day.shortName()) })
         }
@@ -238,8 +240,8 @@ fun RepeatSheet(
     val preset = presetOf(rule, daysOff)
 
     AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.detail_repeat)) {
-        Column(modifier = Modifier.withinThumbReach().verticalScroll(rememberScrollState())) {
-            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.withinThumbReach().glideScroll()) {
+            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
                 RepeatPreset.entries.forEach { option ->
                     FilterChip(
                         selected = option == preset,
@@ -273,8 +275,8 @@ fun RepeatSheet(
             }
 
             if (rule != null) {
-                Spacer(Modifier.height(16.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Spacer(Modifier.height(RowGap))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RowGap)) {
                     Text(stringResource(R.string.repeat_gap), style = MaterialTheme.typography.titleSmall)
                     Stepper(
                         value = rule.every.coerceAtLeast(1),
@@ -298,16 +300,16 @@ fun RepeatSheet(
                     repetitionLabel(rule, daysOff),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(top = RowGap / 2),
                 )
 
                 if (rule is Repetition.Weekly) {
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(RowGap))
                     Text(stringResource(R.string.repeat_on), style = MaterialTheme.typography.titleSmall)
                     WeekdayChips(rule.days, onToggle = { onChange(rule.copy(days = rule.days.toggled(it)), daysOff) })
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(RowGap))
                 Text(stringResource(R.string.repeat_days_off), style = MaterialTheme.typography.titleSmall)
                 Text(
                     stringResource(R.string.repeat_days_off_hint),
@@ -317,7 +319,7 @@ fun RepeatSheet(
                 WeekdayChips(daysOff, onToggle = { onChange(rule, daysOff.toggled(it)) })
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             PrimaryButton(text = stringResource(R.string.task_ok), onClick = onDismiss)
         }
     }
@@ -334,7 +336,7 @@ private fun ChoiceLine(label: String, selected: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(selected = selected, onClick = null)
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = RowGap))
     }
 }
 
@@ -354,7 +356,7 @@ fun CarryOverSheet(
     var showCalendar by rememberSaveable { mutableStateOf(false) }
 
     AnujBottomSheet(onDismiss = onDismiss, title = title) {
-        Column(modifier = Modifier.withinThumbReach().verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.withinThumbReach().glideScroll()) {
             if (inheritLabel != null) {
                 ChoiceLine(inheritLabel, selected = rule == null, onClick = { onChange(null) })
             }
@@ -374,7 +376,7 @@ fun CarryOverSheet(
                     range = 1..365,
                     lessLabel = stringResource(R.string.carry_days_less),
                     moreLabel = stringResource(R.string.carry_days_more),
-                    modifier = Modifier.padding(start = 48.dp, bottom = 8.dp),
+                    modifier = Modifier.padding(start = ScreenPadding, bottom = RowGap / 2),
                 )
             }
 
@@ -386,7 +388,7 @@ fun CarryOverSheet(
             ChoiceLine(carryOverLabel(CarryOverRule.AskMe, today), selected = rule == CarryOverRule.AskMe, onClick = { onChange(CarryOverRule.AskMe) })
             ChoiceLine(carryOverLabel(CarryOverRule.DontCarry, today), selected = rule == CarryOverRule.DontCarry, onClick = { onChange(CarryOverRule.DontCarry) })
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             PrimaryButton(text = stringResource(R.string.task_ok), onClick = onDismiss)
         }
     }
@@ -438,7 +440,7 @@ fun TextEditSheet(
                 .fillMaxWidth()
                 .focusRequester(focus),
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(RowGap))
         PrimaryButton(text = stringResource(R.string.task_save), onClick = save)
 
         /** Inside the sheet, so it runs once the field above is on screen and can take the focus. */

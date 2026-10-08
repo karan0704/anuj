@@ -27,6 +27,7 @@ import com.karan.anuj.core.domain.reminder.ReminderEventKind
 import com.karan.anuj.core.domain.reminder.ZoneSource
 import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.OneHandList
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -101,7 +102,7 @@ fun HistoryScreen(onBack: () -> Unit, viewModel: HistoryViewModel = hiltViewMode
                 selected = kind,
                 label = { stringResource(it.label) },
                 onSelect = { kind = it },
-                modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap / 2),
             )
         }
 
@@ -134,7 +135,7 @@ private fun LogRow(title: String, detail: String, at: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = ScreenPadding, vertical = 8.dp),
+            .padding(horizontal = ScreenPadding, vertical = RowGap / 2),
     ) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

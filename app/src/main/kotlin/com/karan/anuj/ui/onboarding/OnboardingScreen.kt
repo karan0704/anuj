@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Lock
@@ -35,8 +33,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.karan.anuj.R
 import com.karan.anuj.core.ui.components.AnujScaffold
+import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
+import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
+import com.karan.anuj.core.ui.components.glideScroll
 import com.karan.anuj.feature.task.templates.TemplateOnboardingStep
 
 /**
@@ -141,12 +143,12 @@ private fun StepLayout(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .padding(ScreenPadding),
     ) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState()),
+                .glideScroll(),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -156,9 +158,9 @@ private fun StepLayout(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(72.dp),
             )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(GroupGap))
             Text(title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(RowGap))
             Text(
                 body,
                 style = MaterialTheme.typography.bodyLarge,
@@ -166,10 +168,10 @@ private fun StepLayout(
                 textAlign = TextAlign.Center,
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(RowGap))
         PrimaryButton(text = primaryText, onClick = onPrimary)
         if (secondaryText != null) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(RowGap))
             SecondaryButton(text = secondaryText, onClick = onSecondary)
         }
     }

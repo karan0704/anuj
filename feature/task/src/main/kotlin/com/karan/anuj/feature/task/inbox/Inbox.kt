@@ -43,8 +43,11 @@ import com.karan.anuj.core.domain.task.ObserveInboxUseCase
 import com.karan.anuj.core.domain.task.Task
 import com.karan.anuj.core.domain.task.TaskDraft
 import com.karan.anuj.core.domain.task.TaskId
+import com.karan.anuj.core.ui.components.ChipSpacing
+import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.OneHandList
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.Day
@@ -125,13 +128,13 @@ fun InboxScreen(
                                         viewModel.delete(task)
                                     },
                                     label = { Text(stringResource(R.string.inbox_remind)) },
-                                    modifier = Modifier.padding(end = 8.dp),
+                                    modifier = Modifier.padding(end = ChipSpacing),
                                 )
                             }
                             AssistChip(
                                 onClick = { viewModel.moveTo(task, today, countsAsCarry = false) },
                                 label = { Text(stringResource(R.string.task_today)) },
-                                modifier = Modifier.padding(end = 8.dp),
+                                modifier = Modifier.padding(end = ChipSpacing),
                             )
                         },
                     )
@@ -157,7 +160,7 @@ private fun ThoughtBox(onCapture: (String) -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = RowGap, vertical = RowGap / 2),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedTextField(
@@ -169,7 +172,7 @@ private fun ThoughtBox(onCapture: (String) -> Unit) {
                 keyboardActions = KeyboardActions(onSend = { send() }),
                 modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(ChipSpacing))
             FilledIconButton(
                 onClick = send,
                 enabled = text.isNotBlank(),
@@ -186,11 +189,11 @@ private fun EmptyInbox(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = ScreenPadding, vertical = 48.dp),
+            .padding(horizontal = ScreenPadding, vertical = GroupGap * 2),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(stringResource(R.string.inbox_empty_title), style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(RowGap))
         Text(
             stringResource(R.string.inbox_empty_body),
             style = MaterialTheme.typography.bodyLarge,

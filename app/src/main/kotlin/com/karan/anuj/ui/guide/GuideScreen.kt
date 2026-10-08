@@ -16,7 +16,9 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.karan.anuj.R
+import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.OneHandColumn
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SectionTitle
 
@@ -46,11 +48,11 @@ fun GuideScreen(onBack: () -> Unit) {
             modifier = Modifier.padding(horizontal = ScreenPadding),
         )
         GuidePart.entries.forEach { part ->
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             HorizontalDivider()
             SectionTitle(stringResource(part.title))
             stringArrayResource(part.steps).forEachIndexed { index, step ->
-                Row(modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp)) {
+                Row(modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap / 2)) {
                     Text(
                         text = "${index + 1}.",
                         style = MaterialTheme.typography.bodyLarge,
@@ -61,6 +63,6 @@ fun GuideScreen(onBack: () -> Unit) {
                 }
             }
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(GroupGap))
     }
 }

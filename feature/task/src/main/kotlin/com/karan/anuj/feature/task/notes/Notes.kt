@@ -63,6 +63,7 @@ import com.karan.anuj.core.ui.components.EditKeys
 import com.karan.anuj.core.ui.components.LocalOneHand
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.core.ui.components.OneHandList
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.ThumbBar
 import com.karan.anuj.feature.task.R
@@ -178,7 +179,7 @@ fun NotesScreen(snackbar: SnackbarHostState, onBack: () -> Unit, viewModel: Note
                     selected = state.order,
                     label = { stringResource(if (it == NoteOrder.NEWEST) R.string.notes_order_newest else R.string.notes_order_name) },
                     onSelect = viewModel::order,
-                    modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap / 2),
                 )
             }
             if (state.notes.isEmpty()) {
@@ -187,7 +188,7 @@ fun NotesScreen(snackbar: SnackbarHostState, onBack: () -> Unit, viewModel: Note
                         stringResource(if (state.query.isBlank()) R.string.notes_empty else R.string.notes_none_found),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 16.dp),
+                        modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap),
                     )
                 }
             }
@@ -330,7 +331,7 @@ private fun NoteEditor(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { titleWanted = true }
-                        .padding(horizontal = ScreenPadding, vertical = 12.dp),
+                        .padding(horizontal = ScreenPadding, vertical = RowGap),
                 )
             }
         }
@@ -341,7 +342,7 @@ private fun NoteEditor(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .padding(horizontal = ScreenPadding, vertical = 8.dp)
+                .padding(horizontal = ScreenPadding, vertical = RowGap / 2)
                 .onFocusChanged { if (it.isFocused) part = NotePart.TEXT },
         )
         EditKeys(

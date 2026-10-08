@@ -21,7 +21,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.karan.anuj.R
 import com.karan.anuj.core.ui.components.AnujScaffold
+import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
+import com.karan.anuj.core.ui.components.ScreenPadding
 
 /**
  * Shown in place of everything else while the app is locked. The unlock
@@ -35,7 +38,7 @@ fun LockScreen(onUnlockRequested: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
+                .padding(ScreenPadding),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -45,16 +48,16 @@ fun LockScreen(onUnlockRequested: () -> Unit) {
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(72.dp),
             )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(GroupGap))
             Text(stringResource(R.string.lock_title), style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(RowGap))
             Text(
                 stringResource(R.string.lock_body),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(GroupGap))
             PrimaryButton(text = stringResource(R.string.lock_unlock), onClick = onUnlockRequested)
         }
     }

@@ -38,12 +38,15 @@ import com.karan.anuj.core.domain.voice.VoiceSettingsUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.FieldRow
+import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.OneHandColumn
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.SwitchRow
+import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.feature.voice.R
 import com.karan.anuj.feature.voice.platform.VoiceRunner
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -150,10 +153,10 @@ fun VoiceSettingsScreen(
             Text(
                 text = example,
                 style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap / 2),
             )
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(GroupGap))
     }
 
     when (sheet) {
@@ -174,13 +177,13 @@ fun VoiceSettingsScreen(
                     }
                 },
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(RowGap))
             Text(
                 stringResource(R.string.voice_listen_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             PrimaryButton(text = stringResource(R.string.voice_ok), onClick = close)
         }
         VoiceSheet.ITEMS -> NumberSheet(
@@ -223,7 +226,7 @@ private fun NumberSheet(
 ) {
     AnujBottomSheet(onDismiss = onDismiss, title = title) {
         ChoiceChips(options = options, selected = selected, label = label, onSelect = onSelect)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(RowGap))
         PrimaryButton(text = stringResource(R.string.voice_ok), onClick = onDismiss)
     }
 }
@@ -242,7 +245,7 @@ private fun NameSheet(current: String, onSave: (String) -> Unit, onDismiss: () -
             keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) onSave(name) }),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(RowGap))
         PrimaryButton(text = stringResource(R.string.voice_ok), onClick = { onSave(name) }, enabled = name.isNotBlank())
     }
 }
@@ -262,7 +265,7 @@ private fun TeachSheet(settings: VoiceSettings, viewModel: VoiceSettingsViewMode
 
     AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.voice_teach)) {
         Text(stringResource(R.string.voice_teach_body, settings.wakeName), style = MaterialTheme.typography.bodyLarge)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(RowGap))
         PrimaryButton(
             text = stringResource(if (hearing) R.string.assistant_listening else R.string.voice_teach_say),
             onClick = { if (viewModel.canUseMicrophone) viewModel.hearName() else askForMicrophone.launch(Manifest.permission.RECORD_AUDIO) },
@@ -271,11 +274,11 @@ private fun TeachSheet(settings: VoiceSettings, viewModel: VoiceSettingsViewMode
         if (settings.soundsLike.isNotEmpty()) {
             SectionTitle(stringResource(R.string.voice_teach_heard))
             settings.soundsLike.sorted().forEach { phrase ->
-                Text(phrase, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 4.dp))
+                Text(phrase, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = TextGap))
             }
             TextButton(onClick = { viewModel.forgetLearntNames() }) { Text(stringResource(R.string.voice_teach_forget)) }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(RowGap))
         SecondaryButton(text = stringResource(R.string.voice_teach_done), onClick = onDismiss)
     }
 }

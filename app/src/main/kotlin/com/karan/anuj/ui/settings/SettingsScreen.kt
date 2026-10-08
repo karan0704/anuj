@@ -33,6 +33,7 @@ import com.karan.anuj.core.ui.components.ColourDots
 import com.karan.anuj.core.ui.components.DotStrip
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.OneHandColumn
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.SwitchRow
 import com.karan.anuj.core.ui.theme.AnujPalette
 import com.karan.anuj.feature.reminder.settings.ReminderSettingsRows
@@ -231,7 +232,7 @@ private fun DisplaySettingsRows(viewModel: SettingsViewModel = hiltViewModel()) 
                 label = { stringResource(it.labelRes()) },
                 onSelect = viewModel::setColourStyle,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             Text(
                 stringResource(R.string.settings_colours_note),
                 style = MaterialTheme.typography.bodyMedium,
@@ -246,7 +247,7 @@ private fun DisplaySettingsRows(viewModel: SettingsViewModel = hiltViewModel()) 
                 label = { stringResource(it.labelRes()) },
                 onSelect = viewModel::setTextScale,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             /** Drawn inside the themed app, so it shows the chosen size as soon as a dot is tapped. */
             Text(stringResource(R.string.settings_text_size_preview), style = MaterialTheme.typography.bodyLarge)
         }
@@ -258,7 +259,7 @@ private fun DisplaySettingsRows(viewModel: SettingsViewModel = hiltViewModel()) 
                 label = { stringResource(it.labelRes()) },
                 onSelect = viewModel::setHandSide,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             Text(
                 stringResource(R.string.settings_hand_note),
                 style = MaterialTheme.typography.bodyMedium,
@@ -282,7 +283,7 @@ private fun DisplaySettingsRows(viewModel: SettingsViewModel = hiltViewModel()) 
                 label = { stringResource(it.labelRes()) },
                 onSelect = viewModel::setSwipeDistance,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             Text(
                 stringResource(R.string.settings_swipe_distance_note),
                 style = MaterialTheme.typography.bodyMedium,
@@ -431,6 +432,6 @@ private fun StorageSettingsRows(onOpenHistory: () -> Unit, viewModel: SettingsVi
 
 @Composable
 private fun SheetNote(@StringRes text: Int) {
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(RowGap))
     Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

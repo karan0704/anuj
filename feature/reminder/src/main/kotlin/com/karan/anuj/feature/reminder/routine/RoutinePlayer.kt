@@ -34,7 +34,9 @@ import com.karan.anuj.core.domain.task.CompleteTaskUseCase
 import com.karan.anuj.core.domain.task.ObserveTaskDetailUseCase
 import com.karan.anuj.core.domain.task.Task
 import com.karan.anuj.core.domain.task.TaskId
+import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenHeader
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
@@ -147,7 +149,7 @@ fun RoutinePlayerScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(GroupGap))
                 PrimaryButton(text = stringResource(R.string.reminder_back), onClick = onBack)
             } else {
                 Text(
@@ -155,13 +157,13 @@ fun RoutinePlayerScreen(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(RowGap))
                 Text(step.name, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(RowGap))
                 StepTimer(step, state.next, state.warningMinutes)
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(GroupGap))
                 PrimaryButton(text = stringResource(R.string.routine_done_next), onClick = { viewModel.finish(step) })
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(RowGap))
                 SecondaryButton(text = stringResource(R.string.routine_skip), onClick = { viewModel.skip(step) })
             }
         }
@@ -202,7 +204,7 @@ private fun StepTimer(step: Task, next: Task?, warningMinutes: Int) {
         color = if (leftSeconds > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
     )
     if (warn && next != null) {
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(RowGap))
         Text(
             stringResource(R.string.routine_then, lengthLabel(warningMinutes), next.name),
             style = MaterialTheme.typography.bodyLarge,

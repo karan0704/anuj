@@ -40,13 +40,16 @@ import com.karan.anuj.core.domain.place.TrackPlacesUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.FieldRow
+import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.core.ui.components.OneHandColumn
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.SwitchRow
+import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.feature.place.R
 import com.karan.anuj.feature.place.platform.PlaceRunner
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -216,7 +219,7 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
                 onClick = viewModel::checkNow,
                 valueFirst = true,
             )
-            TextButton(onClick = { sheet = PlacesSheet.SAVE_HERE }, modifier = Modifier.padding(horizontal = 12.dp)) {
+            TextButton(onClick = { sheet = PlacesSheet.SAVE_HERE }, modifier = Modifier.padding(horizontal = RowGap)) {
                 Text(stringResource(R.string.places_save_here))
             }
         }
@@ -279,7 +282,7 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
             },
             valueFirst = true,
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(GroupGap))
     }
 
     when (sheet) {
@@ -351,24 +354,24 @@ private fun TrySheet(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(RowGap))
         ChoiceChips(
             options = places,
             selected = chosen,
             label = { it?.name?.ifBlank { stringResource(R.string.place_unnamed) }.orEmpty() },
             onSelect = { placeId = it?.id?.value },
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(RowGap))
         ChoiceChips(
             options = PlaceMoment.entries,
             selected = moment,
             label = { stringResource(if (it == PlaceMoment.ARRIVE) R.string.places_try_arrive else R.string.places_try_leave) },
             onSelect = { moment = it },
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(RowGap))
         PrimaryButton(text = stringResource(R.string.places_try_run), onClick = { chosen?.let { onTry(it.id, moment) } })
         if (tried != null) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             if (tried.isEmpty()) {
                 Text(stringResource(R.string.places_try_nothing), style = MaterialTheme.typography.bodyLarge)
             } else {
@@ -394,14 +397,14 @@ private fun NoticedRow(onSave: () -> Unit, onVisited: () -> Unit, onIgnore: () -
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = ScreenPadding, vertical = 8.dp),
+            .padding(horizontal = ScreenPadding, vertical = RowGap / 2),
     ) {
         Text(stringResource(R.string.place_noticed_question), style = MaterialTheme.typography.bodyLarge)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(RowGap))
         PrimaryButton(text = stringResource(R.string.place_answer_save), onClick = onSave)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(RowGap))
         SecondaryButton(text = stringResource(R.string.place_answer_visited), onClick = onVisited)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(RowGap))
         SecondaryButton(text = stringResource(R.string.place_answer_ignore), onClick = onIgnore)
     }
 }
@@ -437,7 +440,7 @@ private fun PlaceSheet(
             modifier = Modifier.fillMaxWidth(),
         )
         if (place != null) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(RowGap))
             ChoiceChips(
                 options = listOf(PlaceKind.SAVED, PlaceKind.VISITED, PlaceKind.IGNORED),
                 selected = kind,
@@ -451,10 +454,10 @@ private fun PlaceSheet(
                 detail = stringResource(R.string.place_home_detail),
                 checked = home,
                 onChange = { home = it },
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = TextGap),
             )
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(RowGap))
         PrimaryButton(
             text = stringResource(R.string.place_save),
             onClick = {
@@ -463,7 +466,7 @@ private fun PlaceSheet(
             },
         )
         if (onRemove != null) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(RowGap))
             SecondaryButton(
                 text = stringResource(R.string.place_remove),
                 onClick = {

@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -56,11 +54,13 @@ import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.ToggleChips
 import com.karan.anuj.core.ui.components.clockLabel
+import com.karan.anuj.core.ui.components.glideScroll
 import com.karan.anuj.core.ui.components.withinThumbReach
 import com.karan.anuj.feature.reminder.R
 import com.karan.anuj.feature.reminder.common.GroupLabel
@@ -197,7 +197,7 @@ fun StandingRemindersScreen(
                     stringResource(R.string.regular_empty),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 16.dp),
+                    modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap),
                 )
             }
         }
@@ -222,7 +222,7 @@ fun StandingRemindersScreen(
             }
         }
         item(key = "add") {
-            Column(modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 16.dp)) {
+            Column(modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap)) {
                 GroupLabel(stringResource(R.string.regular_add))
                 Row(horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
                     Presets.take(2).forEach { PresetChip(it, viewModel::add) }
@@ -269,7 +269,7 @@ private fun StandingRow(reminder: Reminder, today: LocalDate, onOpen: () -> Unit
             .fillMaxWidth()
             .heightIn(min = MinTouchTarget)
             .clickable(onClick = onOpen)
-            .padding(horizontal = ScreenPadding, vertical = 8.dp),
+            .padding(horizontal = ScreenPadding, vertical = RowGap / 2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -333,7 +333,7 @@ private fun StandingEditorSheet(
         },
         title = reminder.title,
     ) {
-        Column(modifier = Modifier.withinThumbReach().verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.withinThumbReach().glideScroll()) {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
@@ -464,7 +464,7 @@ private fun StandingEditorSheet(
                 onPicked = { tone -> onChange { it.copy(toneUri = tone) } },
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             PrimaryButton(
                 text = stringResource(R.string.reminder_ok),
                 onClick = {
@@ -472,7 +472,7 @@ private fun StandingEditorSheet(
                     onDismiss()
                 },
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(RowGap))
             SecondaryButton(text = stringResource(R.string.regular_remove), onClick = onRemove)
         }
     }

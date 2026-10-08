@@ -26,7 +26,9 @@ import com.karan.anuj.core.domain.reminder.ReminderSettings
 import com.karan.anuj.core.domain.reminder.ReminderStyle
 import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.FieldRow
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.Stepper
+import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.feature.reminder.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -40,7 +42,7 @@ fun GroupLabel(text: String) {
         text = text,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+        modifier = Modifier.padding(top = RowGap, bottom = TextGap),
     )
 }
 
@@ -62,7 +64,7 @@ fun NaggingPicker(nagging: Nagging?, gaps: List<Int>, fallbackTimes: Int, onChan
         onSelect = { gap -> onChange(gap?.let { Nagging(it, nagging?.times ?: fallbackTimes) }) },
     )
     if (nagging != null) {
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(RowGap))
         Stepper(
             value = nagging.times,
             onChange = { onChange(nagging.copy(times = it)) },

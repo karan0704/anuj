@@ -68,6 +68,7 @@ import com.karan.anuj.core.domain.track.RecordTrackEntryUseCase
 import com.karan.anuj.core.domain.track.Tracker
 import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.ChoiceRow
+import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
@@ -373,7 +374,7 @@ private fun StatsCard(stats: MeditationStats) {
         modifier = Modifier
             .fillMaxWidth()
             .fieldCard()
-            .padding(vertical = 16.dp),
+            .padding(vertical = RowGap),
     ) {
         Stat(MinutesFormat.format(stats.minutesToday), R.string.meditate_stat_minutes)
         Stat(stats.sessionsToday.toString(), R.string.meditate_stat_sessions)
@@ -407,7 +408,7 @@ private fun RunFrame(title: String, running: Boolean, onPause: () -> Unit, onFin
     ) {
         ThumbBar(title = title, onBack = onFinish)
         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) { middle() }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(ScreenPadding)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(RowGap), modifier = Modifier.padding(ScreenPadding)) {
             OutlinedButton(onClick = onPause) { Text(stringResource(if (running) R.string.meditate_pause else R.string.meditate_resume)) }
             Button(onClick = onFinish) { Text(stringResource(R.string.meditate_finish)) }
         }
@@ -491,7 +492,7 @@ private fun BreathingRun(plan: BreathPlan, title: String, onDone: (seconds: Doub
             BreathPhase.REST -> 0.5f
         }
         val colour = MaterialTheme.colorScheme.primary
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(GroupGap)) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.size(RingSize)) {
                 Canvas(modifier = Modifier.size(RingSize)) {
                     val smallest = size.minDimension * 0.18f
@@ -526,7 +527,7 @@ private fun JapaRun(onDone: (seconds: Double, counts: Int) -> Unit) {
     val elapsed = elapsedSeconds(running)
     var counts by rememberSaveable { mutableIntStateOf(0) }
     RunFrame(stringResource(R.string.japa_title), running, onPause = { running = !running }, onFinish = { onDone(elapsed, counts) }) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(GroupGap)) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier

@@ -16,6 +16,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.karan.anuj.R
 import com.karan.anuj.core.ui.components.AnujScaffold
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 
 /**
@@ -34,7 +35,7 @@ fun TestCopyEndedScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(stringResource(R.string.test_copy_ended_title), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             Text(
                 stringResource(R.string.test_copy_ended_body),
                 style = MaterialTheme.typography.bodyLarge,

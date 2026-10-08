@@ -3,8 +3,6 @@ package com.karan.anuj.feature.reminder.task
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,7 +25,9 @@ import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ToggleChips
+import com.karan.anuj.core.ui.components.glideScroll
 import com.karan.anuj.core.ui.components.withinThumbReach
 import com.karan.anuj.feature.reminder.R
 import com.karan.anuj.feature.reminder.common.NaggingPicker
@@ -116,7 +116,7 @@ fun TaskReminderField(taskId: TaskId, hasDay: Boolean) {
 
     if (open) {
         AnujBottomSheet(onDismiss = { open = false }, title = stringResource(R.string.remind_title)) {
-            Column(modifier = Modifier.withinThumbReach().verticalScroll(rememberScrollState())) {
+            Column(modifier = Modifier.withinThumbReach().glideScroll()) {
                 ToggleChips(
                     /** A time this task already has stays on offer after it has been taken out of the settings. */
                     options = (state.settings.leadChoices + plan.leads).distinct().sorted(),
@@ -139,7 +139,7 @@ fun TaskReminderField(taskId: TaskId, hasDay: Boolean) {
                         onPicked = { viewModel.setPlan(plan.copy(toneUri = it)) },
                     )
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(RowGap))
                 PrimaryButton(text = stringResource(R.string.reminder_ok), onClick = { open = false })
             }
         }

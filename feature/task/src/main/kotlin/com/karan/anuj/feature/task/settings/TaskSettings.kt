@@ -21,6 +21,7 @@ import com.karan.anuj.core.domain.task.TaskPreferencesUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.Stepper
 import com.karan.anuj.core.ui.components.ToggleChips
 import com.karan.anuj.feature.task.R
@@ -134,7 +135,7 @@ fun TaskSettingsRows(viewModel: TaskSettingsViewModel = hiltViewModel()) {
                 moreLabel = stringResource(R.string.repeat_gap_more),
                 valueText = stringResource(R.string.carry_limit_value, prefs.carryLimit),
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             PrimaryButton(text = stringResource(R.string.task_ok), onClick = { sheet = TaskSettingSheet.NONE })
         }
         TaskSettingSheet.DAY_PARTS -> AnujBottomSheet(
@@ -148,7 +149,7 @@ fun TaskSettingsRows(viewModel: TaskSettingsViewModel = hiltViewModel()) {
                     onClick = { editingPart = index },
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             PrimaryButton(text = stringResource(R.string.task_ok), onClick = { sheet = TaskSettingSheet.NONE })
         }
         TaskSettingSheet.ESTIMATES -> AnujBottomSheet(
@@ -161,7 +162,7 @@ fun TaskSettingsRows(viewModel: TaskSettingsViewModel = hiltViewModel()) {
                 label = { estimateLabel(it) },
                 onToggle = viewModel::toggleEstimateChoice,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             PrimaryButton(text = stringResource(R.string.task_ok), onClick = { sheet = TaskSettingSheet.NONE })
         }
     }

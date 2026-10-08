@@ -47,8 +47,11 @@ import com.karan.anuj.core.domain.task.RestoreTaskUseCase
 import com.karan.anuj.core.domain.task.SearchTasksUseCase
 import com.karan.anuj.core.domain.task.Task
 import com.karan.anuj.core.domain.task.TaskId
+import com.karan.anuj.core.ui.components.ChipSpacing
+import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.OneHandList
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.Day
@@ -142,7 +145,7 @@ fun SearchScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = ScreenPadding, vertical = 8.dp)
+                    .padding(horizontal = ScreenPadding, vertical = RowGap / 2)
                     .focusRequester(focus),
             )
         }
@@ -229,11 +232,11 @@ fun TrashScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = ScreenPadding, vertical = 48.dp),
+                        .padding(horizontal = ScreenPadding, vertical = GroupGap * 2),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(stringResource(R.string.trash_empty_title), style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(RowGap))
                     Text(
                         stringResource(R.string.trash_empty_body),
                         style = MaterialTheme.typography.bodyLarge,
@@ -248,7 +251,7 @@ fun TrashScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = MinTouchTarget)
-                        .padding(start = ScreenPadding, end = 8.dp),
+                        .padding(start = ScreenPadding, end = ChipSpacing),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(

@@ -32,6 +32,7 @@ import com.karan.anuj.core.domain.voice.VoiceSettings
 import com.karan.anuj.core.domain.voice.VoiceSettingsUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.feature.voice.R
@@ -167,19 +168,19 @@ fun AssistantSheet(
 
     AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.assistant_title, state.name)) {
         Answer(state)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(RowGap))
         PrimaryButton(
             text = stringResource(if (state.listening) R.string.assistant_stop else R.string.assistant_tap_to_talk),
             onClick = talk,
         )
         val reply = state.reply
         if (reply?.undo != null && !state.busy) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(RowGap))
             SecondaryButton(text = stringResource(R.string.voice_undo), onClick = viewModel::undo)
         }
         val about = reply?.openTask
         if (about != null && !state.busy) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(RowGap))
             SecondaryButton(
                 text = stringResource(R.string.assistant_open_task),
                 onClick = {
@@ -189,7 +190,7 @@ fun AssistantSheet(
             )
         }
         if (state.failure == SpeechFailure.NO_PERMISSION) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(RowGap))
             SecondaryButton(
                 text = stringResource(R.string.assistant_allow),
                 onClick = { askForMicrophone.launch(Manifest.permission.RECORD_AUDIO) },

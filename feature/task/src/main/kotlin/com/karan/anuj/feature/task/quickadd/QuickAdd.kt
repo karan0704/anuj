@@ -41,10 +41,12 @@ import com.karan.anuj.core.domain.task.SuggestTaskNamesUseCase
 import com.karan.anuj.core.domain.task.TaskDraft
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.AnujBottomSheet
+import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.DateChips
 import com.karan.anuj.feature.task.common.Day
@@ -209,7 +211,7 @@ fun QuickAddSheet(
                 .fillMaxWidth()
                 .focusRequester(focus),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(RowGap))
         when (kind) {
             AddKind.TASK -> DateChips(date = date, today = today, onChange = { dateDay = it?.toEpochDay() })
             AddKind.ROUTINE -> ChoiceChips(
@@ -222,16 +224,16 @@ fun QuickAddSheet(
 
         /** A name used before is a one-off task being added again, so it is not offered for a routine. */
         if (suggestions.isNotEmpty() && kind == AddKind.TASK) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(RowGap))
             Text(stringResource(R.string.quick_add_suggestions), style = MaterialTheme.typography.titleSmall)
-            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
                 suggestions.forEach { suggestion ->
                     AssistChip(onClick = { add(suggestion) }, label = { Text(suggestion) })
                 }
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(RowGap))
         PrimaryButton(
             text = stringResource(if (kind == AddKind.ROUTINE) R.string.quick_add_routine_button else R.string.quick_add_button),
             onClick = { add(name) },

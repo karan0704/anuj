@@ -33,9 +33,11 @@ import androidx.lifecycle.viewModelScope
 import com.karan.anuj.core.domain.reminder.Reminder
 import com.karan.anuj.core.domain.reminder.ReminderTestUseCase
 import com.karan.anuj.core.ui.components.ChoiceChips
+import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.OneHandColumn
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SectionTitle
@@ -161,7 +163,7 @@ fun ReminderCheckScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = ScreenPadding),
             )
-            TextButton(onClick = { open(viewModel.appSettings()) }, modifier = Modifier.padding(horizontal = 12.dp)) {
+            TextButton(onClick = { open(viewModel.appSettings()) }, modifier = Modifier.padding(horizontal = RowGap)) {
                 Text(stringResource(R.string.maker_open))
             }
         }
@@ -170,14 +172,14 @@ fun ReminderCheckScreen(
         SectionTitle(stringResource(R.string.test_title))
         Column(modifier = Modifier.padding(horizontal = ScreenPadding)) {
             Text(stringResource(R.string.test_body), style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(RowGap))
             ChoiceChips(
                 options = ReminderCheckViewModel.DELAY_CHOICES,
                 selected = state.delaySeconds,
                 label = { delayLabel(it) },
                 onSelect = viewModel::setDelay,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(RowGap))
             Text(
                 text = when (val test = state.test) {
                     TestState.NotStarted -> ""
@@ -189,9 +191,9 @@ fun ReminderCheckScreen(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(RowGap))
             PrimaryButton(text = stringResource(R.string.test_send), onClick = { viewModel.sendTest(testTitle) })
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(GroupGap))
         }
     }
 }
@@ -207,7 +209,7 @@ private fun CheckRow(item: HealthItem, onFix: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = MinTouchTarget)
-            .padding(horizontal = ScreenPadding, vertical = 8.dp),
+            .padding(horizontal = ScreenPadding, vertical = RowGap / 2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -218,7 +220,7 @@ private fun CheckRow(item: HealthItem, onFix: () -> Unit) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = RowGap),
         ) {
             Text(stringResource(item.check.title), style = MaterialTheme.typography.bodyLarge)
             if (!item.ok) {

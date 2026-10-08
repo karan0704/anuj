@@ -69,14 +69,17 @@ import com.karan.anuj.core.domain.task.TaskDetail
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.task.TaskPreferences
 import com.karan.anuj.core.ui.components.AnujBottomSheet
+import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.MoreRow
 import com.karan.anuj.core.ui.components.OneHandColumn
 import com.karan.anuj.core.ui.components.OneHandList
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SectionTitle
+import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.core.ui.components.ThumbBar
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.CarryOverSheet
@@ -210,7 +213,7 @@ private fun LoadedTask(
     ) {
         detail.parent?.let { parent ->
             item(key = "parent") {
-                TextButton(onClick = { onOpenTask(parent.id) }, modifier = Modifier.padding(horizontal = 12.dp)) {
+                TextButton(onClick = { onOpenTask(parent.id) }, modifier = Modifier.padding(horizontal = RowGap)) {
                     Text(stringResource(R.string.detail_parent, parent.name))
                 }
             }
@@ -237,7 +240,7 @@ private fun LoadedTask(
                     onClick = { sheet = DetailSheet.REPEAT },
                 )
                 extraFields(task)
-                HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
+                HorizontalDivider(modifier = Modifier.padding(top = RowGap / 2))
             }
         }
 
@@ -245,7 +248,7 @@ private fun LoadedTask(
         /** Offered only while there is a step left to do. */
         if (onPlaySteps != null && detail.children.any { it.isOpen }) {
             item(key = "steps-play") {
-                TextButton(onClick = { onPlaySteps(task.id) }, modifier = Modifier.padding(horizontal = 12.dp)) {
+                TextButton(onClick = { onPlaySteps(task.id) }, modifier = Modifier.padding(horizontal = RowGap)) {
                     Text(stringResource(R.string.detail_play_steps))
                 }
             }
@@ -336,22 +339,22 @@ private fun LoadedTask(
                         value = task.carryOver?.let { carryOverLabel(it, today) } ?: inheritLabel(task, hasParent = detail.parent != null),
                         onClick = { sheet = DetailSheet.CARRY },
                     )
-                    TextButton(onClick = { sheet = DetailSheet.ADD_NOTE }, modifier = Modifier.padding(horizontal = 12.dp)) {
+                    TextButton(onClick = { sheet = DetailSheet.ADD_NOTE }, modifier = Modifier.padding(horizontal = RowGap)) {
                         Text(stringResource(R.string.detail_add_note))
                     }
                     PhotoButtons(viewModel)
                     HorizontalDivider()
-                    TextButton(onClick = { sheet = DetailSheet.HISTORY }, modifier = Modifier.padding(horizontal = 12.dp)) {
+                    TextButton(onClick = { sheet = DetailSheet.HISTORY }, modifier = Modifier.padding(horizontal = RowGap)) {
                         Text(stringResource(R.string.detail_history))
                     }
                     TextButton(
                         onClick = { viewModel.duplicate({ copyName }, onOpenTask) },
-                        modifier = Modifier.padding(horizontal = 12.dp),
+                        modifier = Modifier.padding(horizontal = RowGap),
                     ) { Text(stringResource(R.string.detail_duplicate)) }
                     /** No "Undo" message here: the screen closes with the task, and the trash is where it can be brought back from. */
                     TextButton(
                         onClick = { viewModel.moveToTrash(task, onDone = onBack) },
-                        modifier = Modifier.padding(horizontal = 12.dp),
+                        modifier = Modifier.padding(horizontal = RowGap),
                     ) { Text(stringResource(R.string.detail_delete), color = MaterialTheme.colorScheme.error) }
                 }
             }
@@ -450,7 +453,7 @@ private fun HistorySheet(viewModel: TaskDetailViewModel, onDismiss: () -> Unit) 
                 viewModel.historyMoment(line),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 8.dp),
+                modifier = Modifier.padding(bottom = RowGap / 2),
             )
         }
     }
@@ -504,7 +507,7 @@ private fun NameRow(task: Task, onToggleDone: () -> Unit, onEdit: () -> Unit) {
             modifier = Modifier
                 .weight(1f)
                 .clickable(onClickLabel = editLabel, onClick = onEdit)
-                .padding(vertical = 8.dp),
+                .padding(vertical = RowGap / 2),
         )
     }
 }
@@ -515,7 +518,7 @@ private fun ChipField(label: String, chips: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = ScreenPadding, vertical = 8.dp),
+            .padding(horizontal = ScreenPadding, vertical = RowGap / 2),
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         chips()
@@ -535,7 +538,7 @@ private fun StepAddRow(onAdd: (String) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = ScreenPadding, end = 8.dp, top = 4.dp, bottom = 8.dp),
+            .padding(start = ScreenPadding, end = ChipSpacing, top = TextGap, bottom = RowGap / 2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         OutlinedTextField(
@@ -559,7 +562,7 @@ private fun NoteRow(note: Note, today: LocalDate, onRemove: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = ScreenPadding, end = 8.dp, top = 4.dp, bottom = 4.dp),
+            .padding(start = ScreenPadding, end = ChipSpacing, top = TextGap, bottom = TextGap),
         verticalAlignment = Alignment.Top,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -576,7 +579,7 @@ private fun NoteRow(note: Note, today: LocalDate, onRemove: () -> Unit) {
 private fun PhotoStrip(photos: List<Attachment>, pathOf: (Attachment) -> String, onOpen: (Attachment) -> Unit) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = ScreenPadding),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(ChipSpacing),
     ) {
         items(photos, key = { it.id }) { photo ->
             AsyncImage(
@@ -600,8 +603,8 @@ private fun PhotoButtons(viewModel: TaskDetailViewModel) {
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture(), viewModel::onCameraResult)
 
     Row(
-        modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap / 2),
+        horizontalArrangement = Arrangement.spacedBy(ChipSpacing),
     ) {
         OutlinedButton(
             onClick = {

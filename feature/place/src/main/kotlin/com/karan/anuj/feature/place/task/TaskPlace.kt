@@ -25,6 +25,7 @@ import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.FieldRow
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.feature.place.R
 import com.karan.anuj.feature.place.platform.PlaceRunner
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -88,14 +89,14 @@ fun TaskPlaceField(taskId: TaskId, viewModel: TaskPlaceViewModel = hiltViewModel
                 },
             )
             if (current != null && place != null) {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(RowGap))
                 ChoiceChips(
                     options = PlaceMoment.entries,
                     selected = current.moment,
                     label = { stringResource(if (it == PlaceMoment.ARRIVE) R.string.task_place_when_arrive else R.string.task_place_when_leave) },
                     onSelect = { moment -> viewModel.tie(taskId, current.copy(moment = moment)) },
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(RowGap))
                 Text(
                     stringResource(
                         if (current.moment == PlaceMoment.ARRIVE) R.string.task_place_arrive_note else R.string.task_place_leave_note,

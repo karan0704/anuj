@@ -51,13 +51,16 @@ import com.karan.anuj.core.domain.task.TodayItem
 import com.karan.anuj.core.domain.task.TodayTasks
 import com.karan.anuj.core.ui.components.AddButtonClearance
 import com.karan.anuj.core.ui.components.AnujBottomSheet
+import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.LocalOneHand
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SectionTitle
+import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.DatePickDialog
 import com.karan.anuj.feature.task.common.Day
@@ -203,7 +206,7 @@ fun TasksScreen(
                                 overlay = TodayOverlay.DECIDE
                             },
                             label = { Text(stringResource(R.string.today_decide_ask)) },
-                            modifier = Modifier.padding(start = ScreenPadding + 36.dp, bottom = 4.dp),
+                            modifier = Modifier.padding(start = ScreenPadding + 36.dp, bottom = TextGap),
                         )
                     }
                 }
@@ -343,11 +346,11 @@ private fun EmptyToday() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = ScreenPadding, vertical = 48.dp),
+            .padding(horizontal = ScreenPadding, vertical = GroupGap * 2),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(stringResource(R.string.today_empty_title), style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(RowGap))
         Text(
             stringResource(R.string.today_empty_body),
             style = MaterialTheme.typography.bodyLarge,
@@ -399,7 +402,7 @@ private fun DueRow(
             AssistChip(
                 onClick = onStuck,
                 label = { Text(stringResource(R.string.today_stuck, item.task.carryCount)) },
-                modifier = Modifier.padding(start = ScreenPadding + 36.dp, bottom = 4.dp),
+                modifier = Modifier.padding(start = ScreenPadding + 36.dp, bottom = TextGap),
             )
         }
     }
@@ -421,13 +424,13 @@ private fun DecideSheet(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(RowGap))
         PrimaryButton(text = stringResource(R.string.task_today), onClick = onToday)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(RowGap))
         SecondaryButton(text = stringResource(R.string.task_tomorrow), onClick = onTomorrow)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(RowGap))
         SecondaryButton(text = stringResource(R.string.task_next_week), onClick = onNextWeek)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(RowGap))
         SecondaryButton(text = stringResource(R.string.today_decide_drop), onClick = onDrop)
     }
 }
@@ -464,7 +467,7 @@ private fun DoneRow(entry: DoneEntry, onReopen: () -> Unit) {
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .then(if (entry.taskId != null) Modifier.clickable(onClickLabel = reopenLabel, onClick = onReopen) else Modifier)
-            .padding(horizontal = ScreenPadding + 36.dp, vertical = 8.dp),
+            .padding(horizontal = ScreenPadding + 36.dp, vertical = RowGap / 2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -490,11 +493,11 @@ private fun StuckSheet(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(RowGap))
         PrimaryButton(text = stringResource(R.string.today_stuck_break), onClick = onBreakDown)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(RowGap))
         SecondaryButton(text = stringResource(R.string.today_stuck_reschedule), onClick = onReschedule)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(RowGap))
         SecondaryButton(text = stringResource(R.string.today_stuck_drop), onClick = onDrop)
     }
 }

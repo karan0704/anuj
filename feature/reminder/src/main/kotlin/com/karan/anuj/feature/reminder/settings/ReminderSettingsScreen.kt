@@ -5,10 +5,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AssistChip
@@ -41,12 +39,15 @@ import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceChips
 import com.karan.anuj.core.ui.components.ClockDialog
 import com.karan.anuj.core.ui.components.FieldRow
+import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.OneHandColumn
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.SwitchRow
 import com.karan.anuj.core.ui.components.ToggleChips
 import com.karan.anuj.core.ui.components.clockLabel
+import com.karan.anuj.core.ui.components.glideScroll
 import com.karan.anuj.core.ui.components.withinThumbReach
 import com.karan.anuj.feature.reminder.R
 import com.karan.anuj.feature.reminder.common.GroupLabel
@@ -197,7 +198,7 @@ fun NotificationSettingsScreen(
             value = warningLabel(settings.routineWarningMinutes),
             onClick = { sheet = OpenSheet.ROUTINE_WARNING },
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(GroupGap))
     }
 
     when (sheet) {
@@ -330,7 +331,7 @@ private fun categorySummary(settings: CategorySettings): String = when {
 private fun ChipSheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     AnujBottomSheet(onDismiss = onDismiss, title = title) {
         content()
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(RowGap))
         PrimaryButton(text = stringResource(R.string.reminder_ok), onClick = onDismiss)
     }
 }
@@ -370,7 +371,7 @@ private fun CategorySheet(
     onDismiss: () -> Unit,
 ) {
     AnujBottomSheet(onDismiss = onDismiss, title = stringResource(kind.labelRes())) {
-        Column(modifier = Modifier.withinThumbReach().verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.withinThumbReach().glideScroll()) {
             SwitchRow(stringResource(R.string.kind_enabled), settings.enabled, { on -> onChange { it.copy(enabled = on) } })
             if (settings.enabled) {
                 if (kind != ReminderCategory.SUMMARY) {
@@ -402,7 +403,7 @@ private fun CategorySheet(
                     onPicked = { tone -> onChange { it.copy(toneUri = tone) } },
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             PrimaryButton(text = stringResource(R.string.reminder_ok), onClick = onDismiss)
         }
     }

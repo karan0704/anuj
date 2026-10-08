@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -40,10 +38,13 @@ import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.SwitchRow
+import com.karan.anuj.core.ui.components.TextGap
+import com.karan.anuj.core.ui.components.glideScroll
 import com.karan.anuj.feature.screentext.R
 import java.time.Instant
 import java.time.ZoneId
@@ -144,7 +145,7 @@ fun ScreenTextScreen(onBack: () -> Unit, viewModel: KeptViewModel = hiltViewMode
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = ScreenPadding, vertical = 4.dp),
+                        .padding(horizontal = ScreenPadding, vertical = TextGap),
                 )
             }
         }
@@ -154,7 +155,7 @@ fun ScreenTextScreen(onBack: () -> Unit, viewModel: KeptViewModel = hiltViewMode
                     stringResource(if (clips.isEmpty()) R.string.kept_empty else R.string.kept_none_found),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap / 2),
                 )
             }
         }
@@ -192,7 +193,7 @@ private fun ClipSheet(clip: ScreenClip, onRename: (String) -> Unit, onCopy: () -
         onClose()
     }
     AnujBottomSheet(onDismiss = closeKeepingTitle, title = clip.source.appName.ifEmpty { stringResource(R.string.kept_from_unknown) }) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
@@ -203,7 +204,7 @@ private fun ClipSheet(clip: ScreenClip, onRename: (String) -> Unit, onCopy: () -
             SelectionContainer(
                 modifier = Modifier
                     .heightIn(max = LongestTextInSheet)
-                    .verticalScroll(rememberScrollState()),
+                    .glideScroll(),
             ) {
                 Text(clip.text, style = MaterialTheme.typography.bodyLarge)
             }

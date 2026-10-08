@@ -3,8 +3,6 @@ package com.karan.anuj.feature.reminder.health
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,7 +18,9 @@ import com.karan.anuj.core.domain.reminder.StoppedByPhoneUseCase
 import com.karan.anuj.core.domain.reminder.StoppedReport
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.SecondaryButton
+import com.karan.anuj.core.ui.components.glideScroll
 import com.karan.anuj.core.ui.components.withinThumbReach
 import com.karan.anuj.feature.reminder.R
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -61,12 +61,12 @@ fun StoppedNotice(onOpenCheck: () -> Unit, viewModel: StoppedNoticeViewModel = h
     val unnamed = current.missed.size - MOST_NAMED
 
     AnujBottomSheet(onDismiss = viewModel::dismiss, title = stringResource(R.string.stopped_title)) {
-        Column(modifier = Modifier.withinThumbReach().verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.withinThumbReach().glideScroll()) {
             Text(
                 stringResource(R.string.stopped_body, dayAndTime(current.from), dayAndTime(current.until)),
                 style = MaterialTheme.typography.bodyLarge,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             current.missed.take(MOST_NAMED).forEach { missed ->
                 Text(
                     stringResource(R.string.stopped_missed_line, missed.title, dayAndTime(missed.at)),
@@ -80,7 +80,7 @@ fun StoppedNotice(onOpenCheck: () -> Unit, viewModel: StoppedNoticeViewModel = h
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RowGap))
             PrimaryButton(
                 text = stringResource(R.string.stopped_prevent),
                 onClick = {
@@ -88,7 +88,7 @@ fun StoppedNotice(onOpenCheck: () -> Unit, viewModel: StoppedNoticeViewModel = h
                     onOpenCheck()
                 },
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(RowGap))
             SecondaryButton(text = stringResource(R.string.reminder_ok), onClick = viewModel::dismiss)
         }
     }

@@ -30,6 +30,7 @@ import com.karan.anuj.R
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceRow
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.feature.reminder.today.rememberTodaysReminders
 import com.karan.anuj.feature.task.today.TasksScreen
@@ -200,7 +201,7 @@ private fun Clock() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = ScreenPadding, vertical = 16.dp),
+            .padding(horizontal = ScreenPadding, vertical = RowGap),
     ) {
         Text(now.format(TimeFormat), style = MaterialTheme.typography.displayMedium)
         Text(

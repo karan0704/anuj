@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,9 +24,13 @@ import com.karan.anuj.core.domain.task.ApplyTemplatesUseCase
 import com.karan.anuj.core.domain.task.BuiltInTemplates
 import com.karan.anuj.core.domain.task.TagActions
 import com.karan.anuj.core.ui.components.AnujBottomSheet
+import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.RowGap
+import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.ToggleChips
+import com.karan.anuj.core.ui.components.glideScroll
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.Day
 import com.karan.anuj.feature.task.common.WriteScope
@@ -96,12 +98,12 @@ fun TemplateOnboardingStep(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .padding(ScreenPadding),
     ) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState()),
+                .glideScroll(),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -110,23 +112,23 @@ fun TemplateOnboardingStep(
                 style = MaterialTheme.typography.headlineMedium,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(RowGap))
             Text(
                 stringResource(R.string.templates_body),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(GroupGap))
             TemplateChips(selected, toggle)
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(RowGap))
         PrimaryButton(
             text = stringResource(R.string.templates_add),
             onClick = { viewModel.add(selected, finish) },
             enabled = selected.isNotEmpty(),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(RowGap))
         SecondaryButton(text = stringResource(R.string.templates_skip), onClick = finish)
     }
 }
@@ -141,7 +143,7 @@ fun TemplateSheet(
 
     AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.templates_sheet_title)) {
         TemplateChips(selected, toggle)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(RowGap))
         PrimaryButton(
             text = stringResource(R.string.templates_add),
             onClick = { viewModel.add(selected, onDismiss) },

@@ -19,6 +19,7 @@ import com.karan.anuj.core.domain.task.ObserveAgendaUseCase
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.OneHandList
+import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SectionTitle
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -58,7 +59,7 @@ fun AgendaScreen(onBack: () -> Unit, onOpenTask: (TaskId) -> Unit, viewModel: Ag
                     stringResource(R.string.agenda_empty),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 16.dp),
+                    modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap),
                 )
             }
         }

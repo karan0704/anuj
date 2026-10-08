@@ -317,6 +317,15 @@ fun rememberGlideFling(): FlingBehavior {
 }
 
 /**
+ * Scrolling up and down for anything that is not one of the two screen
+ * frames: a sheet, a dialog, a screen shown before the app is set up. It
+ * carries a flick exactly as far as the frames do, so nothing in the app
+ * scrolls with a different feel.
+ */
+@Composable
+fun Modifier.glideScroll(): Modifier = verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFling())
+
+/**
  * The pull-down for one screen, sized from the user's reach setting. With the
  * keyboard open the screen goes back to the top, so the field being typed in
  * is not pushed under the keyboard.

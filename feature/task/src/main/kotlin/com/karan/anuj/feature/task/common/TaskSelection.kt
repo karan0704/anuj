@@ -24,6 +24,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.karan.anuj.core.domain.task.TaskId
+import com.karan.anuj.core.ui.components.ScreenPadding
+import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.feature.task.R
 
 /**
@@ -69,7 +71,7 @@ class TaskSelection {
 fun SelectionBar(selection: TaskSelection, onSelectAll: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
     BackHandler(enabled = selection.isActive, onBack = selection::clear)
     Surface(shape = RoundedCornerShape(50), tonalElevation = 6.dp, shadowElevation = 6.dp, modifier = modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 20.dp, end = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = ScreenPadding, end = TextGap)) {
             Text(
                 pluralStringResource(R.plurals.tasks_selected, selection.ids.size, selection.ids.size),
                 style = MaterialTheme.typography.labelLarge,
