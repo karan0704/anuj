@@ -69,6 +69,12 @@ This file is the hand-over between sessions and between coding tools. It holds w
 * The build of commit after `c735d7d` is on the phone and starts; its screens have not been looked at by him yet.
 * Still not built: places leaving list and walking-away ring; phone-use limits and focus mode; shopping and bills; a camera scan screen; a month grid; simple mode; a widget that lists tasks; charts and targets; the animated tour; the small items of 2026-10-07.
 
+## Steps And Sleep (2026-10-08, late)
+* The step sensor on his phone counts only while listened to and reports 0 on registration, so steps are now taken by `WatchService`, a foreground service, switched on from the chip on the Steps card (flag `counting_on`).
+* The same service asks "Were you asleep?" on unlocking after three hours or more with the screen off; Yes writes to the Sleep tracker, which now adds up.
+* To confirm with him: its two notification channels are outside the reminder categories; three hours is a constant; MIUI needs Autostart and no battery restriction for it to survive.
+* Not yet seen running on the phone.
+
 ## What Is Next, In Order
 The plan is the lettered table in `features.md`, "Work Agreed On 2026-10-06".
 1. **His feedback on phase A** on the phone.

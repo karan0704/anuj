@@ -26,9 +26,9 @@ sealed class Tracker(val key: String, val quickAmounts: List<Double> = emptyList
         override fun summary(entries: List<TrackEntry>) = TrackSummary.Total(entries.sumOf { it.amount ?: 0.0 })
     }
 
-    /** Hours slept last night; the latest entry stands. */
+    /** Hours slept. A night and a nap are separate entries, and they add up over the day. */
     data object Sleep : Tracker("SLEEP", quickAmounts = listOf(5.0, 6.0, 7.0, 8.0)) {
-        override fun summary(entries: List<TrackEntry>) = latestAmount(entries)
+        override fun summary(entries: List<TrackEntry>) = TrackSummary.Total(entries.sumOf { it.amount ?: 0.0 })
     }
 
     /** Steps walked; several entries add up. */

@@ -58,6 +58,7 @@ import com.karan.anuj.feature.task.search.SearchScreen
 import com.karan.anuj.feature.task.search.TrashScreen
 import com.karan.anuj.feature.voice.dictate.DictationButton
 import com.karan.anuj.feature.voice.settings.VoiceSettingsScreen
+import com.karan.anuj.steps.KeepWatching
 import com.karan.anuj.ui.agenda.AgendaScreen
 import com.karan.anuj.ui.backup.BackupNudge
 import com.karan.anuj.ui.guide.GuideScreen
@@ -321,6 +322,7 @@ fun AnujApp(
         }
         }
         StoppedNotice(onOpenCheck = { navController.navigate(Routes.REMINDER_CHECK) })
+        KeepWatching()
         BackupNudge(snackbar = snackbar, onOpenBackup = { navController.navigate(SettingsSection.BACKUP.route) })
     }
 }

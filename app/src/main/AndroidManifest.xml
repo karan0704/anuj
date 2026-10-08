@@ -8,6 +8,10 @@
     <!-- Asked for only when the user switches on automatic step counting on the Track screen, never at install. -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
 
+    <!-- For the watcher that listens for steps and notices long stretches with the screen off. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+
     <uses-feature
         android:name="android.hardware.sensor.stepcounter"
         android:required="false" />
@@ -62,6 +66,15 @@
             android:taskAffinity=""
             android:theme="@style/Theme.Anuj.SeeThrough"
             android:windowSoftInputMode="adjustResize" />
+
+        <service
+            android:name=".steps.WatchService"
+            android:exported="false"
+            android:foregroundServiceType="health" />
+
+        <receiver
+            android:name=".steps.SleepAnswerReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".widget.AddTaskWidget"

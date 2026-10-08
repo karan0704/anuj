@@ -31,6 +31,9 @@ class StepsTest {
         override suspend fun save(total: Long) {
             remembered = total
         }
+
+        override suspend fun isOn() = true
+        override suspend fun setOn(on: Boolean) = Unit
     }
     private var now = MILLIS_PER_DAY * 10 + 1_000
     private val count = CountStepsUseCase(phone, store, entries, { now }, { ZoneOffset.UTC })
@@ -94,6 +97,15 @@ class StepsTest {
         phoneTotal = null
         count()
         assertNull(remembered)
+    }
+
+    @Test
+    fun `a stretch with the phone untouched is asked about only when it is long enough, to the nearest quarter hour`() {
+        val hour = 3_600_000L
+
+        assertEquals(null, restedHours(0, 2 * hour, minimumHours = 3.0))
+        assertEquals(7.25, restedHours(0, 7 * hour + 16 * 60_000, minimumHours = 3.0))
+        assertEquals(3.0, restedHours(hour, 4 * hour, minimumHours = 3.0))
     }
 
     private companion object {

@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -37,8 +38,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** How long to wait for the phone to hand over its figure before giving up on this reading. */
-private const val READING_WAIT_MILLIS = 4_000L
+/**
+ * How long to wait for the phone to hand over its figure before giving up on this reading.
+ * The sensor often says nothing until a step is taken, so a phone lying still may give none;
+ * that is why the watcher listens all the time and this one-off reading is only a fallback.
+ */
+private const val READING_WAIT_MILLIS = 15_000L
 
 /** How often the figure is read while the app is closed. The phone will not run it more often than every fifteen minutes. */
 private const val READ_EVERY_MINUTES = 30L
@@ -93,8 +98,15 @@ class DataStoreStepReadingStore @Inject constructor(@ApplicationContext private 
         context.stepStore.edit { it[LAST_TOTAL] = total }
     }
 
+    override suspend fun isOn(): Boolean = context.stepStore.data.first()[ON] ?: false
+
+    override suspend fun setOn(on: Boolean) {
+        context.stepStore.edit { it[ON] = on }
+    }
+
     private companion object {
         val LAST_TOTAL = longPreferencesKey("last_total")
+        val ON = booleanPreferencesKey("counting_on")
     }
 }
 
@@ -128,6 +140,10 @@ class StepCountWorker(context: Context, parameters: WorkerParameters) : Coroutin
                 ExistingPeriodicWorkPolicy.KEEP,
                 PeriodicWorkRequestBuilder<StepCountWorker>(READ_EVERY_MINUTES, TimeUnit.MINUTES).build(),
             )
+        }
+
+        fun cancel(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
         }
     }
 }

@@ -1,7 +1,6 @@
 package com.karan.anuj.ui.track
 
 import android.Manifest
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -24,10 +23,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,6 +44,7 @@ import com.karan.anuj.core.domain.track.CountStepsUseCase
 import com.karan.anuj.core.domain.track.DeleteTrackEntryUseCase
 import com.karan.anuj.core.domain.track.ObserveTrackedDayUseCase
 import com.karan.anuj.core.domain.track.RecordTrackEntryUseCase
+import com.karan.anuj.core.domain.track.StepReadingStore
 import com.karan.anuj.core.domain.track.StepSource
 import com.karan.anuj.core.domain.track.TrackEntry
 import com.karan.anuj.core.domain.track.TrackSummary
@@ -59,6 +57,7 @@ import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.core.ui.components.fieldCard
 import com.karan.anuj.steps.StepCountWorker
+import com.karan.anuj.steps.WatchService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.DecimalFormat
 import java.time.Instant
@@ -71,8 +70,10 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -94,10 +95,24 @@ class TrackViewModel @Inject constructor(
     private val writes: TrackWrites,
     private val countSteps: CountStepsUseCase,
     private val stepSource: StepSource,
+    private val stepStore: StepReadingStore,
 ) : ViewModel() {
 
     val canCountSteps: Boolean get() = stepSource.available
     val mayCountSteps: Boolean get() = stepSource.permitted
+
+    /** Whether the user has automatic counting switched on; null until that has been read. */
+    private val _counting = MutableStateFlow<Boolean?>(null)
+    val counting: StateFlow<Boolean?> = _counting.asStateFlow()
+
+    init {
+        viewModelScope.launch { _counting.value = stepStore.isOn() && stepSource.permitted }
+    }
+
+    fun setCounting(on: Boolean) {
+        _counting.value = on
+        writes.launch { stepStore.setOn(on) }
+    }
 
     /** Brings the Steps card up to date with what the phone has counted since the last reading. */
     fun readSteps() = writes.launch { countSteps() }
@@ -174,15 +189,19 @@ private fun TrackSummary.worded(words: TrackerWords): String = when (this) {
 fun TrackScreen(onBack: () -> Unit, viewModel: TrackViewModel = hiltViewModel()) {
     val day by viewModel.day.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var counting by remember { mutableStateOf(viewModel.mayCountSteps) }
+    val counting by viewModel.counting.collectAsStateWithLifecycle()
+    /** Switching on starts the watcher, which listens for steps all the time, and a now-and-then reading as a fallback. */
     val startCounting = {
-        counting = true
-        viewModel.readSteps()
+        viewModel.setCounting(true)
+        WatchService.start(context)
         StepCountWorker.schedule(context)
     }
+    val stopCounting = {
+        viewModel.setCounting(false)
+        WatchService.stop(context)
+        StepCountWorker.cancel(context)
+    }
     val askToCount = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) startCounting() }
-    /** Each time the screen is opened the phone's count is read, so the figure shown is of this moment. */
-    LaunchedEffect(Unit) { if (viewModel.canCountSteps && viewModel.mayCountSteps) startCounting() }
     OneHandList(title = stringResource(R.string.track_title), onBack = onBack) {
         items(day, key = { it.tracker.key }) { tracked ->
             val words = Words[tracked.tracker] ?: return@items
@@ -195,8 +214,14 @@ fun TrackScreen(onBack: () -> Unit, viewModel: TrackViewModel = hiltViewModel())
                 automatic = if (tracked.tracker == Tracker.Steps && viewModel.canCountSteps) {
                     {
                         AssistChip(
-                            onClick = { if (!counting && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) askToCount.launch(Manifest.permission.ACTIVITY_RECOGNITION) },
-                            label = { Text(stringResource(if (counting) R.string.track_steps_auto_on else R.string.track_steps_auto_off)) },
+                            onClick = {
+                                when {
+                                    counting == true -> stopCounting()
+                                    viewModel.mayCountSteps -> startCounting()
+                                    else -> askToCount.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                                }
+                            },
+                            label = { Text(stringResource(if (counting == true) R.string.track_steps_auto_on else R.string.track_steps_auto_off)) },
                         )
                     }
                 } else {

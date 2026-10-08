@@ -29,8 +29,15 @@
     <string name="agenda_earlier">Earlier, still open</string>
     <string name="agenda_today">Today</string>
     <string name="agenda_tomorrow">Tomorrow</string>
-    <string name="track_steps_auto_on">Counting by itself: on</string>
-    <string name="track_steps_auto_off">Count by itself: tap to allow</string>
+    <string name="track_steps_auto_on">Counting by itself: on (tap to stop)</string>
+    <string name="track_steps_auto_off">Count steps and notice sleep by itself: tap to switch on</string>
+    <string name="watch_channel">Counting steps</string>
+    <string name="watch_title">Anuj is counting your steps</string>
+    <string name="sleep_channel">Sleep question</string>
+    <string name="sleep_question_title">Were you asleep?</string>
+    <string name="sleep_question_body">The phone was not touched from %1$s to %2$s (%3$s hours).</string>
+    <string name="sleep_question_yes">Yes, save it</string>
+    <string name="sleep_question_no">No</string>
     <string name="track_nothing_yet">Nothing yet today</string>
     <string name="track_add_amount">+ %1$s</string>
     <string name="track_remove">Remove %1$s</string>
