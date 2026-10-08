@@ -34,8 +34,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
@@ -127,6 +129,8 @@ import com.karan.anuj.ui.track.TrackScreen
 import com.karan.anuj.ui.track.TrackViewModel
 import com.karan.anuj.ui.track.TrackerScreen
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 /**
@@ -181,6 +185,7 @@ private object Routes {
  * that depends on the date (carrying unfinished tasks over) can run
  * @param taskToOpen the id of a task a tapped reminder asked for, or null
  * @param onTaskOpened called once that task's screen has been opened
+ * @param copyEndsOn the last day of a test copy that is in its last days, so its user is told to take a backup; null otherwise
  */
 @Composable
 fun AnujApp(
@@ -189,6 +194,7 @@ fun AnujApp(
     onForeground: () -> Unit,
     taskToOpen: String? = null,
     onTaskOpened: () -> Unit = {},
+    copyEndsOn: LocalDate? = null,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -230,6 +236,16 @@ fun AnujApp(
     LifecycleStartEffect(Unit) {
         onForeground()
         onStopOrDispose {}
+    }
+
+    /** In a test copy's last days, each time it is opened it says when it stops and offers the way to a backup. */
+    val endsMessage = copyEndsOn?.let { stringResource(R.string.test_copy_ends_soon, it.format(CopyDayFormat)) }
+    val backupLabel = stringResource(R.string.settings_section_backup)
+    LaunchedEffect(endsMessage) {
+        if (endsMessage != null) {
+            val answer = snackbar.showSnackbar(endsMessage, backupLabel, duration = SnackbarDuration.Indefinite, withDismissAction = true)
+            if (answer == SnackbarResult.ActionPerformed) navController.navigate(SettingsSection.BACKUP.route)
+        }
     }
 
     LaunchedEffect(taskToOpen) {
@@ -508,6 +524,7 @@ fun AnujApp(
 }
 
 private const val SCREEN_CHANGE_MILLIS = 180
+private val CopyDayFormat = DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH)
 
 /** One line of the side menu: its icon, its words, and where it leads. */
 private class SideLine(val icon: ImageVector, @StringRes val label: Int, val go: () -> Unit)

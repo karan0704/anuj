@@ -31,4 +31,15 @@ class TestCopyTest {
     fun `a day that is not a date ends the copy at once`() {
         assertTrue(TestCopy.endingOn("next month").hasEnded(LocalDate.of(2026, 10, 6)))
     }
+
+    @Test
+    fun `the last five days of a test copy are its days of warning, and a build that never ends has none`() {
+        val copy = TestCopy.endingOn("2026-11-06")
+
+        assertTrue(copy.endsSoon(LocalDate.of(2026, 11, 2)))
+        assertTrue(copy.endsSoon(LocalDate.of(2026, 11, 6)))
+        assertTrue(!copy.endsSoon(LocalDate.of(2026, 11, 1)))
+        assertTrue(!copy.endsSoon(LocalDate.of(2026, 11, 7)))
+        assertTrue(!TestCopy.endingOn("").endsSoon(LocalDate.of(2026, 11, 6)))
+    }
 }

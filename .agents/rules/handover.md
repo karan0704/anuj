@@ -104,6 +104,38 @@ He looked at the new screens and said: scroll feel differs between screens, the 
 
 **A small build exists (2026-10-08 18:15):** `gradlew :app:assembleSlim` makes `app/build/outputs/apk/slim/app-slim.apk`: the release build (shrunk, not debuggable) signed with the debug key, so it installs over the debug copy and keeps his data. 31.9 MB against 46.4 MB. It is on his phone now and starts with no crash; only the start was checked, and shrinking can break a screen that works in debug. The first slim build takes over ten minutes. A store build needs his own signing key, which does not exist yet; ask him before making one.
 
+## START HERE: State At The End Of The Night Of 2026-10-08 (read this before anything below)
+Branch `screen-text`, nothing pushed, working tree clean after the last commit. Database version 10. His phone (Redmi Note 9 Pro Max, Android 12, three-button navigation) has the latest **debug** build.
+
+**How to work with him (all said this night, some in anger):**
+* Build and install the normal debug build. The small `slim` build only when he asks for a small or shareable APK.
+* Before building a screen: sketch it in text with choices and let him pick. He answers quickly from sketches.
+* A picture he sends is a reference for the thing he is talking about and nothing else. Do not restyle other screens from it.
+* No colour may break behind a screen (`ui.md`, One Colour Behind A Screen). No chips for choosing. Icons beside text. Controls near the thumb.
+* Write the record as each piece is finished; he compacts the chat often.
+* The spoken "build is installed" announcement (Windows speech from PowerShell) made him ask why .NET was loaded. Ask before using it again.
+
+**What the app looks like now (all built this night, all committed):**
+* Bottom bar: Home, Tasks, a round add button in the middle, Inbox, Reminders. Rounded top corners. Every tab's title bar is a rounded bar with a three-line button (side menu), the tab's own buttons, and a light/dark switch.
+* Home: day strip, tasks ring, four tracker rows (Steps, Sleep, Water, Meditation) each with an icon, a short figure and a progress line towards its goal, a row to everything tracked, then Inbox, Notes, Coming up.
+* Track: day strip and all eight tracker rows. A tracker's page: day strip, figure, week bars, entries, a floating dock of icon buttons in the thumb's corner, goal behind the gear.
+* Meditation: one page (strip, time, streak and goal, bars, rows Sit / Breathe / Japa with short start sheets, sessions); level and goal behind the gear.
+* Tasks: each task a white outlined field; search inside the title bar; tasks with a time on a timeline (Settings, Show today as, a timeline or a list); description under a task's name.
+* Choices: a line that opens a popup with radio buttons or check boxes; inside a bottom sheet the choice shows outright (a wheel for one, a ticked list for several).
+* Swipe from the left edge on a pushed screen goes back with a shrinking preview. Side menu opens by its button.
+* Step notification: count against his goal, distance, a progress bar, its own icon; a live update with segments and a status-bar chip on Android 16 (compiled, never run).
+
+**A test copy (for handing the app to testers):** built with `gradlew :app:assembleSlim -Panuj.testCopyLastDay=<date> -Panuj.testCopySignedBy=<fingerprint>`; see `gradle.properties`. It stops opening after its last day, counts its days from the latest date it has seen, opens only while signed with the key it was built with, and in its last five days tells its user to take a backup. A later copy (debug or slim) built on this computer installs over an earlier one and keeps its data, because the package name and the signing key are the same and the database migrates. Never install a test copy on his own phone. The copy made this night ends on 2026-11-08 and was put in his Downloads folder as `Anuj-test-copy-until-2026-11-08.apk`.
+
+**Not built, in the order he raised them:**
+1. The calendar behind the day strip (his choices are recorded under NOTES FOR LATER, point 6), with the day's tasks listed under the ring on Home.
+2. Reminder notifications: shorter text and icons. A live update while a meditation session runs.
+3. Icons on the settings rows inside the task, reminder, place and voice features (those modules have only the small icon set).
+4. Open choices: wheel or radio buttons for a single choice in a sheet; a real slider for text size and thumb reach.
+5. Older lists further down this file (Places leaving list, phone-use limits, shopping and bills, scanning, simple mode) are untouched.
+
+**Known small things:** the general tracker page still has an unreachable branch for Meditation; Inbox rows keep two chips; the kind, minutes and exercise last chosen for a meditation are remembered only while the app stays open; behind the swipe-back preview is the page colour, not the previous screen; what turns his auto-rotate off is still unknown.
+
 **AFTER THAT (same night):** the step notification is short, has a progress bar towards his own goal and its own icons; on Android 16 it is a live update with a segmented bar and a status-bar chip (compiled, never run; his phone is Android 12). **A mistake to learn from:** he sent a picture of a progress bar while asking for the notification; the bars inside the app were restyled to match without asking, and he was angry ("Why did you change the bar in the trackers? Keep as before"). They were put back. **A picture he sends is a reference for the thing he is talking about, not leave to restyle other screens.** Not done: reminder notifications (text and icons), a live update for a running meditation session.
 
 **NEWEST (2026-10-09, after midnight):** a side menu behind a three-line button on every tab's bar; the page is one flat colour (rule in `ui.md`, "One Colour Behind A Screen": he must never see a colour break); the timeline's line joined across fields; radio buttons and check boxes in choice lists; icons on the rows of Display, App lock, Backup and Storage settings. He asked why .NET was loaded: it was the spoken "build is installed" announcement (Windows speech from PowerShell). It was left out after that; ask before using it again. **Open with him:** wheel or radio buttons for a single choice in a sheet; a real slider for text size and thumb reach; icons for the settings rows inside the task, reminder, place and voice features (those modules only have the small icon set; `material-icons-extended` would have to be added to `core:ui`).

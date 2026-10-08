@@ -58,6 +58,11 @@ class MainActivity : FragmentActivity() {
         /** Only on a fresh start: after a rotation the same intent is delivered again and must not reopen the task. */
         if (savedInstanceState == null) taskToOpen = intent.getStringExtra(ReminderLinks.EXTRA_TASK_ID)
 
+        val asBuilt = isBuiltAs(BuildConfig.TEST_COPY_SIGNED_BY)
+        val copy = TestCopy.endingOn(BuildConfig.TEST_COPY_LAST_DAY)
+        /** Only a test copy keeps its own date; the developer's build goes by the phone's. */
+        val copyDay = if (copy.lastDay != null) testCopyToday() else LocalDate.now()
+
         setContent {
             val root by viewModel.state.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
@@ -89,8 +94,8 @@ class MainActivity : FragmentActivity() {
                     val current = root
                     val lockAvailable = authenticator.isAvailable(this)
                     when {
-                        /** A test copy past its last day shows nothing else, whatever is stored or however it is locked. */
-                        TestCopy.endingOn(BuildConfig.TEST_COPY_LAST_DAY).hasEnded(LocalDate.now()) -> TestCopyEndedScreen()
+                        /** A test copy past its last day, or one that is not as it was built, shows nothing else, whatever is stored or however it is locked. */
+                        copy.hasEnded(copyDay) || !asBuilt -> TestCopyEndedScreen()
 
                         current == null || current.lock == LockState.CHECKING -> Unit
 
@@ -119,6 +124,7 @@ class MainActivity : FragmentActivity() {
                                 onForeground = viewModel::onForeground,
                                 taskToOpen = taskToOpen,
                                 onTaskOpened = { taskToOpen = null },
+                                copyEndsOn = copy.lastDay.takeIf { copy.endsSoon(copyDay) },
                             )
                         }
                     }

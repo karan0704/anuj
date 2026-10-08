@@ -18,6 +18,7 @@
     <string name="dashboard_percent">%1$d%%</string>
     <string name="dashboard_next">Next: %1$s  %2$s</string>
     <string name="dashboard_more">More</string>
+    <string name="test_copy_ends_soon">This test copy stops opening after %1$s. Take a backup to keep what is in it.</string>
     <string name="dashboard_steps_value">%1$s  |  %2$s KM</string>
     <string name="dashboard_hours">%1$s Hr</string>
     <string name="dashboard_minutes">%1$s min</string>

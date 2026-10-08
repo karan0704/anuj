@@ -25,6 +25,13 @@ android {
             "\"${providers.gradleProperty("anuj.testCopyLastDay").getOrElse("")}\"",
         )
 
+        /** The fingerprint of the key a test copy is signed with; empty for a build that is not one. See gradle.properties. */
+        buildConfigField(
+            "String",
+            "TEST_COPY_SIGNED_BY",
+            "\"${providers.gradleProperty("anuj.testCopySignedBy").getOrElse("")}\"",
+        )
+
         /** Native code is only packed for the chip types named in gradle.properties. */
         ndk {
             abiFilters += providers.gradleProperty("anuj.abis").getOrElse("arm64-v8a").split(",").map { it.trim() }
