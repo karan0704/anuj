@@ -37,7 +37,7 @@ import kotlinx.coroutines.flow.flowOn
 @Singleton
 class PhoneSpeechEngine @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val bundled: VoskSpeechEngine,
+    private val bundled: BundledSpeechEngine,
 ) : SpeechEngine {
 
     override fun listen(): Flow<Speech> =

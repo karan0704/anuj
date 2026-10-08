@@ -42,7 +42,7 @@ import org.vosk.Recognizer
  * share of memory, so one loaded model is shared by everything that listens.
  */
 @Singleton
-class VoskSpeechEngine @Inject constructor(
+class BundledSpeechEngine @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : SpeechEngine, NameListener {
 

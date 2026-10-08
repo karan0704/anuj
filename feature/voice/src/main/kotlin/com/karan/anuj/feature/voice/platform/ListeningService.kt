@@ -57,7 +57,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class VoiceRunner @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settings: VoiceSettingsUseCase,
-    private val bundled: VoskSpeechEngine,
+    private val bundled: BundledSpeechEngine,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var attached = false

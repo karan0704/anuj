@@ -19,7 +19,7 @@ import com.karan.anuj.core.domain.voice.WhatNowCommand
 import com.karan.anuj.feature.voice.platform.AndroidSpeaker
 import com.karan.anuj.feature.voice.platform.AndroidTorch
 import com.karan.anuj.feature.voice.platform.PhoneSpeechEngine
-import com.karan.anuj.feature.voice.platform.VoskSpeechEngine
+import com.karan.anuj.feature.voice.platform.BundledSpeechEngine
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -41,7 +41,7 @@ abstract class VoiceModule {
 
     /** The bundled model keeps the one job it is good at: hearing the name. */
     @Binds
-    abstract fun bindNameListener(impl: VoskSpeechEngine): NameListener
+    abstract fun bindNameListener(impl: BundledSpeechEngine): NameListener
 
     @Binds
     abstract fun bindSpeaker(impl: AndroidSpeaker): Speaker

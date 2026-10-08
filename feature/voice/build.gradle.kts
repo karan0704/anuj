@@ -90,6 +90,14 @@ android {
 /** Whether the model goes into the app; see anuj.speechModel in gradle.properties. Without it nothing is downloaded either. */
 val bundleSpeechModel = providers.gradleProperty("anuj.speechModel").map { it.toBoolean() }.getOrElse(false)
 
+/**
+ * The engine that listens on the phone itself comes in two forms with one
+ * name. With the model in the build it is the real one; without it, a
+ * stand-in that says there is no model, so nothing else in the feature has
+ * to know which build it is in, and the engine's library stays out of the app.
+ */
+android.sourceSets.getByName("main").kotlin.srcDir(if (bundleSpeechModel) "src/withSpeech/kotlin" else "src/withoutSpeech/kotlin")
+
 androidComponents {
     onVariants { variant ->
         if (bundleSpeechModel) {
@@ -112,7 +120,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.vosk.android)
+    /** The speech engine is a native library of about 10 MB; it is only packed when the model it needs is packed too. */
+    if (bundleSpeechModel) implementation(libs.vosk.android)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

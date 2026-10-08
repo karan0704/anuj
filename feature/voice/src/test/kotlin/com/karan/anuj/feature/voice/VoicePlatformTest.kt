@@ -7,7 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.karan.anuj.core.domain.voice.Speech
 import com.karan.anuj.core.domain.voice.SpeechFailure
 import com.karan.anuj.feature.voice.platform.AndroidTorch
-import com.karan.anuj.feature.voice.platform.VoskSpeechEngine
+import com.karan.anuj.feature.voice.platform.BundledSpeechEngine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -32,7 +32,7 @@ class VoicePlatformTest {
     fun `listening without the microphone permission says so instead of failing`() = runBlocking {
         shadowOf(context as Application).denyPermissions(Manifest.permission.RECORD_AUDIO)
 
-        val first = VoskSpeechEngine(context).listen().first()
+        val first = BundledSpeechEngine(context).listen().first()
 
         assertEquals(Speech.Failed(SpeechFailure.NO_PERMISSION), first)
     }
