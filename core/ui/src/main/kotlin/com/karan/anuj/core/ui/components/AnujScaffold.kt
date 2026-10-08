@@ -6,9 +6,17 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.dp
+
+/** How strongly the main colour tints the top of the page, and how far down the tint runs before it is gone. */
+private const val WASH_STRENGTH = 0.10f
+private val WashHeight = 320.dp
 
 /**
  * The frame every full screen sits in.
@@ -36,9 +44,12 @@ fun AnujScaffold(
         bottomBar = bottomBar,
         snackbarHost = snackbarHost,
     ) { inner ->
+        val wash = MaterialTheme.colorScheme.primary.copy(alpha = WASH_STRENGTH)
+        val page = MaterialTheme.colorScheme.background
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .drawBehind { drawRect(Brush.verticalGradient(listOf(wash, page), endY = WashHeight.toPx())) }
                 .padding(inner)
                 .consumeWindowInsets(inner)
                 .imePadding(),

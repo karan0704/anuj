@@ -36,7 +36,7 @@ import com.karan.anuj.core.domain.reminder.ReminderCategory
 import com.karan.anuj.core.domain.reminder.ReminderSettings
 import com.karan.anuj.core.domain.reminder.ReminderSettingsUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
-import com.karan.anuj.core.ui.components.ChoiceChips
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.ClockDialog
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.GroupGap
@@ -45,7 +45,7 @@ import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.SwitchRow
-import com.karan.anuj.core.ui.components.ToggleChips
+import com.karan.anuj.core.ui.components.PickSeveral
 import com.karan.anuj.core.ui.components.clockLabel
 import com.karan.anuj.core.ui.components.glideScroll
 import com.karan.anuj.core.ui.components.withinThumbReach
@@ -204,7 +204,7 @@ fun NotificationSettingsScreen(
     when (sheet) {
         OpenSheet.NONE -> Unit
         OpenSheet.DAILY_LIMIT -> ChipSheet(stringResource(R.string.limit_title), closeSheet) {
-            ChoiceChips(
+            PickOne(
                 options = (ReminderSettings.DAILY_LIMIT_CHOICES + settings.dailyLimit).distinct().sorted(),
                 selected = settings.dailyLimit,
                 label = { limitLabel(it) },
@@ -213,7 +213,7 @@ fun NotificationSettingsScreen(
         }
         OpenSheet.SUMMARY_TIMES -> ChipSheet(stringResource(R.string.summary_times_title), closeSheet) {
             GroupLabel(stringResource(R.string.summary_times_hint))
-            ToggleChips(
+            PickSeveral(
                 options = settings.summaryTimes,
                 selected = settings.summaryTimes.toSet(),
                 label = { clockLabel(it) },
@@ -246,7 +246,7 @@ fun NotificationSettingsScreen(
             onDismiss = closeSheet,
         ) {
             GroupLabel(stringResource(R.string.snooze_one_tap))
-            ChoiceChips(
+            PickOne(
                 options = (settings.snoozeChoices + settings.defaultSnoozeMinutes).distinct().sorted(),
                 selected = settings.defaultSnoozeMinutes,
                 label = { lengthLabel(it) },
@@ -267,7 +267,7 @@ fun NotificationSettingsScreen(
             onDismiss = closeSheet,
         )
         OpenSheet.ROUTINE_WARNING -> ChipSheet(stringResource(R.string.routine_warning_title), closeSheet) {
-            ChoiceChips(
+            PickOne(
                 options = (ReminderSettings.ROUTINE_WARNING_CHOICES + settings.routineWarningMinutes).distinct().sorted(),
                 selected = settings.routineWarningMinutes,
                 label = { warningLabel(it) },
@@ -352,7 +352,7 @@ private fun CandidateSheet(
     below: @Composable () -> Unit = {},
 ) {
     ChipSheet(title, onDismiss) {
-        ToggleChips(
+        PickSeveral(
             options = (candidates + chosen).distinct().sorted(),
             selected = chosen.toSet(),
             label = label,
@@ -376,7 +376,7 @@ private fun CategorySheet(
             if (settings.enabled) {
                 if (kind != ReminderCategory.SUMMARY) {
                     GroupLabel(stringResource(R.string.kind_when))
-                    ChoiceChips(
+                    PickOne(
                         options = Delivery.entries,
                         selected = settings.delivery,
                         label = {
@@ -425,7 +425,7 @@ private fun ReasonsSheet(reasons: List<String>, onChange: (List<String>) -> Unit
     }
     ChipSheet(stringResource(R.string.choices_reasons), onDismiss) {
         GroupLabel(stringResource(R.string.reasons_hint))
-        ToggleChips(options = reasons, selected = reasons.toSet(), label = { it }, onToggle = { onChange(reasons - it) })
+        PickSeveral(options = reasons, selected = reasons.toSet(), label = { it }, onToggle = { onChange(reasons - it) })
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = text,

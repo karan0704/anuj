@@ -1,5 +1,7 @@
 package com.karan.anuj.ui.dashboard
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.StickyNote2
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,10 +42,9 @@ import com.karan.anuj.core.domain.task.Task
 import com.karan.anuj.core.domain.track.ObserveTrackedDaysUseCase
 import com.karan.anuj.core.domain.track.TrackedSpan
 import com.karan.anuj.core.domain.track.Tracker
-import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.RowGap
-import com.karan.anuj.core.ui.components.ScreenPadding
+import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.core.ui.components.ValueRow
 import com.karan.anuj.core.ui.components.WeekStrip
@@ -70,6 +75,14 @@ private val RingStroke = 10.dp
 private const val FULL_TURN = 360f
 private const val RING_STARTS_AT_TOP = -90f
 private const val PERCENT = 100
+private const val RING_FILLS_IN_MILLIS = 600
+
+/**
+ * The trackers shown on the first screen: the ones looked at through the
+ * day. Food, weight, blood pressure and the journal are written to now and
+ * then, so they are kept on the Track page and off the day's glance.
+ */
+private val OnHome = setOf(Tracker.Steps, Tracker.Sleep, Tracker.Water, Tracker.Meditation)
 
 /**
  * Everything the first screen shows, read together so it is one picture of
@@ -142,6 +155,7 @@ class DashboardViewModel @Inject constructor(
 class DashboardLinks(
     val tasks: () -> Unit,
     val tracker: (Tracker, LocalDate) -> Unit,
+    val track: () -> Unit,
     val inbox: () -> Unit,
     val notes: () -> Unit,
     val agenda: () -> Unit,
@@ -150,7 +164,7 @@ class DashboardLinks(
 /**
  * The screen the app opens on: a day at a glance. The days to look at, a
  * ring for how much of the day's tasks is done, then a line for each thing
- * that is tracked, then the ways on to the rest. Nothing is put in here;
+ * tracked through the day, then the ways on to the rest. Nothing is put in here;
  * every line is a way in to the page it came from, opened on the same day.
  */
 @Composable
@@ -169,20 +183,23 @@ fun DashboardScreen(links: DashboardLinks, actions: @Composable RowScope.() -> U
                 onOpen = links.tasks,
             )
         }
-        items(state.week, key = { it.tracker.key }) { span ->
+        items(state.week.filter { it.tracker in OnHome }, key = { it.tracker.key }) { span ->
             val words = Words[span.tracker] ?: return@items
             val day = span.days.getOrNull(index) ?: return@items
-            ValueRow(label = stringResource(words.name), value = day.summary.worded(words), onClick = { links.tracker(span.tracker, picked) })
+            ValueRow(label = stringResource(words.name), value = day.summary.worded(words), onClick = { links.tracker(span.tracker, picked) }, icon = words.icon)
         }
-        item(key = "ways-on") {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(ChipSpacing),
-                modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap),
-            ) {
-                AssistChip(onClick = links.inbox, label = { Text(stringResource(R.string.dashboard_inbox, state.inbox)) })
-                AssistChip(onClick = links.notes, label = { Text(stringResource(R.string.menu_notes)) })
-                AssistChip(onClick = links.agenda, label = { Text(stringResource(R.string.agenda_title)) })
-            }
+        item(key = "all-tracking") {
+            ValueRow(label = stringResource(R.string.dashboard_all_tracking), value = "", onClick = links.track, icon = Icons.Filled.Insights)
+        }
+        item(key = "more") { SectionTitle(stringResource(R.string.dashboard_more)) }
+        item(key = "inbox") {
+            ValueRow(label = stringResource(R.string.nav_inbox), value = state.inbox.toString(), onClick = links.inbox, icon = Icons.Filled.Inbox)
+        }
+        item(key = "notes") {
+            ValueRow(label = stringResource(R.string.menu_notes), value = "", onClick = links.notes, icon = Icons.AutoMirrored.Filled.StickyNote2)
+        }
+        item(key = "agenda") {
+            ValueRow(label = stringResource(R.string.agenda_title), value = "", onClick = links.agenda, icon = Icons.Filled.Event)
         }
     }
 }
@@ -202,6 +219,8 @@ private fun greeting(): String = stringResource(
 private fun TasksOfDay(state: DashboardState, title: String, nothing: String, onOpen: () -> Unit) {
     val ring = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.surfaceVariant
+    /** The ring fills to its share when the screen opens and when a task is ticked, so progress is seen to happen. */
+    val share by animateFloatAsState(state.share, animationSpec = tween(RING_FILLS_IN_MILLIS), label = "tasks ring")
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(RowGap),
@@ -217,7 +236,7 @@ private fun TasksOfDay(state: DashboardState, title: String, nothing: String, on
                 val inset = RingStroke.toPx() / 2
                 val arcSize = Size(size.width - RingStroke.toPx(), size.height - RingStroke.toPx())
                 drawArc(track, RING_STARTS_AT_TOP, FULL_TURN, useCenter = false, topLeft = Offset(inset, inset), size = arcSize, style = stroke)
-                drawArc(ring, RING_STARTS_AT_TOP, FULL_TURN * state.share, useCenter = false, topLeft = Offset(inset, inset), size = arcSize, style = stroke)
+                drawArc(ring, RING_STARTS_AT_TOP, FULL_TURN * share, useCenter = false, topLeft = Offset(inset, inset), size = arcSize, style = stroke)
             }
             Text(stringResource(R.string.dashboard_percent, (state.share * PERCENT).toInt()), style = MaterialTheme.typography.titleLarge)
         }

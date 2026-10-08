@@ -23,7 +23,7 @@ import com.karan.anuj.core.domain.place.PlaceMoment
 import com.karan.anuj.core.domain.place.TaskPlace
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.AnujBottomSheet
-import com.karan.anuj.core.ui.components.ChoiceChips
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.feature.place.R
@@ -80,7 +80,7 @@ fun TaskPlaceField(taskId: TaskId, viewModel: TaskPlaceViewModel = hiltViewModel
 
     if (open) {
         AnujBottomSheet(onDismiss = { open = false }, title = stringResource(R.string.task_place)) {
-            ChoiceChips(
+            PickOne(
                 options = listOf<Place?>(null) + places,
                 selected = place,
                 label = { it?.name?.ifBlank { unnamed } ?: stringResource(R.string.task_place_none) },
@@ -90,7 +90,7 @@ fun TaskPlaceField(taskId: TaskId, viewModel: TaskPlaceViewModel = hiltViewModel
             )
             if (current != null && place != null) {
                 Spacer(Modifier.height(RowGap))
-                ChoiceChips(
+                PickOne(
                     options = PlaceMoment.entries,
                     selected = current.moment,
                     label = { stringResource(if (it == PlaceMoment.ARRIVE) R.string.task_place_when_arrive else R.string.task_place_when_leave) },

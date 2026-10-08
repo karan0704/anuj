@@ -2,6 +2,9 @@ package com.karan.anuj.feature.task.settings
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,12 +21,15 @@ import com.karan.anuj.core.domain.task.CarryOverRule
 import com.karan.anuj.core.domain.task.DayParts
 import com.karan.anuj.core.domain.task.TaskPreferences
 import com.karan.anuj.core.domain.task.TaskPreferencesUseCase
+import com.karan.anuj.core.domain.task.TodayLook
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.FieldRow
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.Stepper
-import com.karan.anuj.core.ui.components.ToggleChips
+import com.karan.anuj.core.ui.components.PickSeveral
+import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.CarryOverSheet
 import com.karan.anuj.feature.task.common.Day
@@ -50,6 +56,10 @@ class TaskSettingsViewModel @Inject constructor(
 
     fun setDefaultCarryOver(rule: CarryOverRule) {
         writes.launch { preferences.setDefaultCarryOver(rule) }
+    }
+
+    fun setTodayLook(look: TodayLook) {
+        writes.launch { preferences.setTodayLook(look) }
     }
 
     fun setCarryLimit(limit: Int) {
@@ -91,6 +101,15 @@ fun TaskSettingsRows(viewModel: TaskSettingsViewModel = hiltViewModel()) {
     /** Which part of the day's clock is open, as its position in [rows]; saved so it survives rotation. */
     var editingPart by rememberSaveable { mutableStateOf<Int?>(null) }
 
+    PickOne(
+        options = TodayLook.entries,
+        selected = prefs.todayLook,
+        label = { stringResource(if (it == TodayLook.TIMELINE) R.string.today_look_timeline else R.string.today_look_list) },
+        onSelect = viewModel::setTodayLook,
+        title = stringResource(R.string.today_look_title),
+        icon = Icons.AutoMirrored.Filled.List,
+        modifier = Modifier.padding(horizontal = RowGap, vertical = TextGap),
+    )
     FieldRow(
         label = stringResource(R.string.carry_default_title),
         value = carryOverLabel(prefs.defaultCarryOver, today),
@@ -156,7 +175,7 @@ fun TaskSettingsRows(viewModel: TaskSettingsViewModel = hiltViewModel()) {
             onDismiss = { sheet = TaskSettingSheet.NONE },
             title = stringResource(R.string.settings_estimates),
         ) {
-            ToggleChips(
+            PickSeveral(
                 options = (TaskPreferences.ESTIMATE_CANDIDATES + prefs.estimateChoices).distinct().sorted(),
                 selected = prefs.estimateChoices.toSet(),
                 label = { estimateLabel(it) },

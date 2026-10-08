@@ -29,7 +29,7 @@ import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
-import com.karan.anuj.core.ui.components.ToggleChips
+import com.karan.anuj.core.ui.components.PickSeveral
 import com.karan.anuj.core.ui.components.glideScroll
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.Day
@@ -59,17 +59,16 @@ class TemplatesViewModel @Inject constructor(
 }
 
 /** The routines as chips; any number can be switched on. Keys are saved as text so the choice survives rotation. */
-/** Drawn with the shared [ToggleChips], which leaves a gap between wrapped rows. */
+/** Drawn with the shared [PickSeveral], which leaves a gap between wrapped rows. */
 @Composable
 private fun TemplateChips(selected: Set<String>, onToggle: (String) -> Unit, modifier: Modifier = Modifier) {
     val names = BuiltInTemplates.all.associate { it.key to it.name }
-    ToggleChips(
+    PickSeveral(
         options = BuiltInTemplates.all.map { it.key },
         selected = selected,
         label = { names.getValue(it) },
         onToggle = onToggle,
         modifier = modifier,
-        centered = true,
     )
 }
 

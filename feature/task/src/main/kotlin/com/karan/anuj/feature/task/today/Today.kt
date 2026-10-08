@@ -14,13 +14,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,12 +45,13 @@ import com.karan.anuj.core.domain.task.DoneEntry
 import com.karan.anuj.core.domain.task.ObserveTodayUseCase
 import com.karan.anuj.core.domain.task.Task
 import com.karan.anuj.core.domain.task.TaskId
+import com.karan.anuj.core.domain.task.TaskPreferencesUseCase
 import com.karan.anuj.core.domain.task.TodayItem
+import com.karan.anuj.core.domain.task.TodayLook
 import com.karan.anuj.core.domain.task.TodayTasks
 import com.karan.anuj.core.ui.components.AddButtonClearance
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.GroupGap
-import com.karan.anuj.core.ui.components.LocalOneHand
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.PrimaryButton
@@ -70,9 +69,9 @@ import com.karan.anuj.feature.task.common.SwipeActions
 import com.karan.anuj.feature.task.common.TaskActions
 import com.karan.anuj.feature.task.common.TaskActionsViewModel
 import com.karan.anuj.feature.task.common.TaskRow
+import com.karan.anuj.feature.task.common.TimelineSpot
 import com.karan.anuj.feature.task.common.TaskSelection
 import com.karan.anuj.feature.task.common.UndoSnackbars
-import com.karan.anuj.feature.task.quickadd.AddSheet
 import com.karan.anuj.feature.task.quickadd.QuickAddSheet
 import com.karan.anuj.feature.task.tree.rememberLaterTasks
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -81,6 +80,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -89,12 +89,14 @@ import kotlinx.coroutines.flow.stateIn
 data class TodayUiState(
     val day: Day,
     val tasks: TodayTasks?,
+    val look: TodayLook = TodayLook.TIMELINE,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TodayViewModel @Inject constructor(
     observeToday: ObserveTodayUseCase,
+    preferences: TaskPreferencesUseCase,
     actions: TaskActions,
 ) : TaskActionsViewModel(actions) {
 
@@ -104,13 +106,14 @@ class TodayViewModel @Inject constructor(
         .flatMapLatest { day ->
             observeToday(day.date, day.startMillis, day.endMillis).map { TodayUiState(day, it) }
         }
+        .combine(preferences.observe()) { state, prefs -> state.copy(look = prefs.todayLook) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState(clock.day.value, null))
 
     fun refreshDay() = clock.refresh()
 }
 
 /** Which sheet or dialog is open over the list. Task ids are kept as text so the choice survives rotation. */
-private enum class TodayOverlay { NONE, ADD, DECIDE, STUCK, ADD_STEP, RESCHEDULE }
+private enum class TodayOverlay { NONE, DECIDE, STUCK, ADD_STEP, RESCHEDULE }
 
 /**
  * The Tasks screen, the one the app opens on. It is a single list: what was
@@ -123,7 +126,6 @@ private enum class TodayOverlay { NONE, ADD, DECIDE, STUCK, ADD_STEP, RESCHEDULE
  * @param menuLines the lines the app adds to the menu under the screen's own, such as Settings
  * @param todayRows rows another feature adds under today's tasks, such as today's reminders
  * @param todayRowsEmpty whether those rows are none, so the empty message knows
- * @param onAddReminder opens the screen where a reminder is made, for the add button's "Reminder" choice
  */
 @Composable
 fun TasksScreen(
@@ -135,7 +137,6 @@ fun TasksScreen(
     menuLines: @Composable (close: () -> Unit) -> Unit = {},
     todayRows: LazyListScope.() -> Unit = {},
     todayRowsEmpty: Boolean = true,
-    onAddReminder: (() -> Unit)? = null,
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
     /** Rows picked by holding one, across today's part and the later part alike. */
@@ -213,8 +214,13 @@ fun TasksScreen(
             }
 
             if (tasks != null && tasks.due.isNotEmpty()) {
-                item(key = "due-title") { SectionTitle(stringResource(R.string.today_due_title)) }
-                tasks.due.forEach { item ->
+                item(key = "due-title") { SectionTitle(stringResource(R.string.today_due_title_left, tasks.due.size)) }
+                /** Tasks with a time run down a timeline in the order of the day; the rest follow under their own heading. */
+                val asTimeline = state.look == TodayLook.TIMELINE
+                val timed = if (asTimeline) tasks.due.filter { it.task.dueTime != null }.sortedBy { it.task.dueTime } else emptyList()
+                /** As a plain list every task is here, in the order it has always had. */
+                val anyTime = if (asTimeline) tasks.due.filter { it.task.dueTime == null } else tasks.due
+                val dueRow: LazyListScope.(TodayItem, TimelineSpot?) -> Unit = { item, spot ->
                     item(key = "due-${item.task.id.value}") {
                         DueRow(
                             item = item,
@@ -230,10 +236,16 @@ fun TasksScreen(
                                 overlayTaskId = item.task.id.value
                                 overlay = TodayOverlay.STUCK
                             },
+                            timeline = spot,
                         )
                     }
                     later.stepsOf(this, item.task.id)
                 }
+                timed.forEachIndexed { index, item -> dueRow(item, TimelineSpot(first = index == 0, last = index == timed.lastIndex)) }
+                if (timed.isNotEmpty() && anyTime.isNotEmpty()) {
+                    item(key = "any-time-title") { SectionTitle(stringResource(R.string.today_any_time)) }
+                }
+                anyTime.forEach { item -> dueRow(item, null) }
             }
 
             todayRows()
@@ -266,15 +278,6 @@ fun TasksScreen(
                     .navigationBarsPadding()
                     .padding(ScreenPadding),
             )
-        } else {
-            FloatingActionButton(
-                onClick = { overlay = TodayOverlay.ADD },
-                modifier = Modifier
-                    .align(LocalOneHand.current.hand.corner)
-                    .padding(ScreenPadding),
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.quick_add_open))
-            }
         }
     }
 
@@ -289,7 +292,6 @@ fun TasksScreen(
 
     when (overlay) {
         TodayOverlay.NONE -> Unit
-        TodayOverlay.ADD -> AddSheet(defaultDate = today, onDismiss = closeOverlay, onAddReminder = onAddReminder)
         TodayOverlay.DECIDE -> if (overlayTask != null) {
             val move = { date: LocalDate ->
                 viewModel.moveTo(overlayTask, date, countsAsCarry = true)
@@ -372,6 +374,7 @@ private fun DueRow(
     selecting: Boolean,
     onHold: () -> Unit,
     stepsArrow: (@Composable () -> Unit)? = null,
+    timeline: TimelineSpot? = null,
 ) {
     Column {
         val row: @Composable () -> Unit = {
@@ -384,6 +387,7 @@ private fun DueRow(
                 trailing = stepsArrow,
                 selected = selected,
                 onHold = onHold,
+                timeline = timeline,
             )
         }
         /** While rows are being selected nothing is swiped, so a drag cannot finish a task by accident. */

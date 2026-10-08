@@ -1,0 +1,228 @@
+package com.karan.anuj.core.ui.components
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import com.karan.anuj.core.ui.R
+
+private val PickShape = RoundedCornerShape(12.dp)
+private val PopupShape = RoundedCornerShape(24.dp)
+private val PopupShadow: Dp = 12.dp
+private val PopupTallest: Dp = 420.dp
+private val PickRowHeight: Dp = 48.dp
+private const val PICK_TINT = 0.45f
+private const val POPUP_STARTS_AT = 0.9f
+private const val POPUP_ARRIVES_IN_MILLIS = 160
+
+/** What a line shows when nothing is chosen, so the line is never blank. */
+private const val NOTHING_CHOSEN = "–"
+
+/**
+ * A small window in the middle of the screen, over whatever is behind it:
+ * the one shape every list of choices opens in. It grows a little as it
+ * appears, so the eye is led to it.
+ *
+ * @param title what is being chosen; left out when the line that opened it already says so
+ */
+@Composable
+fun AnujPopup(onDismiss: () -> Unit, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    /**
+     * The popup is laid out at its full size from the first frame and only
+     * drawn smaller and fainter while it arrives. Its window is then never
+     * empty, which a window that starts with nothing in it would be.
+     */
+    val arrival = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { arrival.animateTo(1f, tween(POPUP_ARRIVES_IN_MILLIS)) }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = PopupShape,
+            shadowElevation = PopupShadow,
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.graphicsLayer {
+                val scale = POPUP_STARTS_AT + (1f - POPUP_STARTS_AT) * arrival.value
+                scaleX = scale
+                scaleY = scale
+                alpha = arrival.value
+            },
+        ) {
+            Column(modifier = Modifier.padding(vertical = RowGap)) {
+                if (title != null) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap),
+                    )
+                }
+                Column(modifier = Modifier.heightIn(max = PopupTallest).glideScroll(), content = content)
+            }
+        }
+    }
+}
+
+/** One choice in a popup: its words, and a tick when it is the one, or one of the ones, chosen. */
+@Composable
+private fun PopupLine(text: String, chosen: Boolean, modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = MinTouchTarget)
+            .padding(horizontal = ScreenPadding),
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        if (chosen) Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/**
+ * The line a choice is shown on while its popup is closed: an icon if it
+ * has one, what is being chosen, what is chosen now, and an arrow.
+ */
+@Composable
+private fun PickLine(title: String?, icon: ImageVector?, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RowGap),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(PickShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = PICK_TINT))
+            .heightIn(min = PickRowHeight)
+            .clickable(role = Role.DropdownList, onClick = onClick)
+            .padding(horizontal = RowGap, vertical = RowGap / 2),
+    ) {
+        if (icon != null) Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        if (title != null) Text(title, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (title != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            textAlign = if (title != null) TextAlign.End else TextAlign.Start,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * A choice of exactly one among several, shown as one line that says what
+ * is chosen now. Tapping it opens a popup listing every choice with a tick
+ * on the current one; tapping a choice takes it and closes the popup. A
+ * screen with several such choices is then a short list of lines to read,
+ * and not a field of buttons.
+ *
+ * @param title what is being chosen, shown on the line and on the popup
+ * @param icon drawn at the start of the line
+ */
+@Composable
+fun <T> PickOne(
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    icon: ImageVector? = null,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    PickLine(title, icon, label(selected), onClick = { open = true }, modifier = modifier)
+    if (open) {
+        AnujPopup(onDismiss = { open = false }, title = title) {
+            options.forEach { option ->
+                PopupLine(
+                    label(option),
+                    chosen = option == selected,
+                    modifier = Modifier.selectable(
+                        selected = option == selected,
+                        role = Role.RadioButton,
+                        onClick = {
+                            onSelect(option)
+                            open = false
+                        },
+                    ),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A choice of any number among several, shown as one line that names the
+ * ones chosen. Its popup stays open while they are ticked on and off, and
+ * is closed by its Done button or a tap outside.
+ */
+@Composable
+fun <T> PickSeveral(
+    options: List<T>,
+    selected: Set<T>,
+    label: @Composable (T) -> String,
+    onToggle: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    icon: ImageVector? = null,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val chosen = options.filter { it in selected }.map { label(it) }
+    PickLine(title, icon, if (chosen.isEmpty()) NOTHING_CHOSEN else chosen.joinToString(), onClick = { open = true }, modifier = modifier)
+    if (open) {
+        AnujPopup(onDismiss = { open = false }, title = title) {
+            options.forEach { option ->
+                PopupLine(
+                    label(option),
+                    chosen = option in selected,
+                    modifier = Modifier.toggleable(value = option in selected, role = Role.Checkbox, onValueChange = { onToggle(option) }),
+                )
+            }
+            TextButton(onClick = { open = false }, modifier = Modifier.align(Alignment.End).padding(horizontal = RowGap)) {
+                Text(stringResource(R.string.done))
+            }
+        }
+    }
+}

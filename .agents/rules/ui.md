@@ -169,3 +169,14 @@ The developer found the screens overwhelming: every option was on the page at on
 8. **Before a screen is built or redone, it is sketched and he picks.** He chose rows over tiles, the week strip, and to keep the colours.
 
 Not taken from the pictures he sent: photographs, 3D figures, avatars, banners, and titles fixed at the very top (the thumb rules above stand).
+
+## The Look (agreed with the developer on 2026-10-08, evening)
+He sent pictures of a purple task app and a habit app and chose their style with Anuj's own colours.
+
+1. **No chips for choosing.** One of several is `PickOne`, any of several is `PickSeveral`: a line showing what is chosen that opens a popup with a tick on the choice. Give each a `title`, and an `icon` where one helps.
+2. **A popup is `AnujPopup`**: centred, rounded, with a shadow, growing slightly as it appears. A sheet is still used for typing and for long forms.
+3. **Cards are white with a soft shadow** on a light theme (`fieldCard()`); on a dark theme they are a tint, since a shadow does not show.
+4. **A row that names a thing carries its icon** in an `IconBadge`.
+5. **Colours come from the chosen palette only.** No colour is typed into a screen.
+6. **Movement shows a change, and is short:** the ring fills, bars grow, the picked day slides its colour, a screen fades into the next. The press flash stays off.
+7. **Adding starts at the round button in the middle of the bottom bar**, on every tab. A tab does not have a floating add button of its own.

@@ -70,7 +70,7 @@ import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.task.TaskPreferences
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChipSpacing
-import com.karan.anuj.core.ui.components.ChoiceChips
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.MoreRow
@@ -304,7 +304,7 @@ private fun LoadedTask(
                         onClick = { sheet = DetailSheet.DESCRIPTION },
                     )
                     ChipField(stringResource(R.string.detail_priority)) {
-                        ChoiceChips(
+                        PickOne(
                             options = Priority.entries,
                             selected = task.priority,
                             label = { priorityLabel(it) },
@@ -318,7 +318,7 @@ private fun LoadedTask(
                         onClick = { sheet = DetailSheet.TAGS },
                     )
                     ChipField(stringResource(R.string.detail_energy)) {
-                        ChoiceChips(
+                        PickOne(
                             options = listOf<Energy?>(null) + Energy.entries,
                             selected = task.energy,
                             label = { if (it == null) stringResource(R.string.task_none) else energyLabel(it) },
@@ -326,7 +326,7 @@ private fun LoadedTask(
                         )
                     }
                     ChipField(stringResource(R.string.detail_estimate)) {
-                        ChoiceChips(
+                        PickOne(
                             /** "None" first, then the user's lengths; a length no longer offered still shows while this task has it. */
                             options = (listOf<Int?>(null) + preferences.estimateChoices + task.estimatedMinutes).distinct(),
                             selected = task.estimatedMinutes,

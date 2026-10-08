@@ -24,7 +24,7 @@ import androidx.core.content.IntentCompat
 import com.karan.anuj.core.domain.reminder.Nagging
 import com.karan.anuj.core.domain.reminder.ReminderSettings
 import com.karan.anuj.core.domain.reminder.ReminderStyle
-import com.karan.anuj.core.ui.components.ChoiceChips
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.Stepper
@@ -57,7 +57,7 @@ fun GroupLabel(text: String) {
 @Composable
 fun NaggingPicker(nagging: Nagging?, gaps: List<Int>, fallbackTimes: Int, onChange: (Nagging?) -> Unit) {
     GroupLabel(stringResource(R.string.nag_title))
-    ChoiceChips(
+    PickOne(
         options = listOf<Int?>(null) + (gaps + listOfNotNull(nagging?.everyMinutes)).distinct().sorted(),
         selected = nagging?.everyMinutes,
         label = { if (it == null) stringResource(R.string.nag_off) else stringResource(R.string.nag_every, lengthLabel(it)) },
@@ -80,7 +80,7 @@ fun NaggingPicker(nagging: Nagging?, gaps: List<Int>, fallbackTimes: Int, onChan
 @Composable
 fun StylePicker(style: ReminderStyle, onChange: (ReminderStyle) -> Unit) {
     GroupLabel(stringResource(R.string.style_title))
-    ChoiceChips(
+    PickOne(
         options = ReminderStyle.entries,
         selected = style,
         label = { stringResource(it.labelRes()) },

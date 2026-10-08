@@ -1,12 +1,25 @@
 package com.karan.anuj.navigation
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.StickyNote2
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -15,11 +28,18 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -35,6 +55,8 @@ import com.karan.anuj.R
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.track.Tracker
 import com.karan.anuj.core.ui.components.AnujScaffold
+import com.karan.anuj.core.ui.components.ChipSpacing
+import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.CompactNavItem
 import com.karan.anuj.core.ui.components.CompactNavigationBar
 import com.karan.anuj.core.ui.components.LocalThumbCalls
@@ -56,6 +78,7 @@ import com.karan.anuj.feature.task.detail.TaskDetailScreen
 import com.karan.anuj.feature.task.detail.TaskDetailViewModel
 import com.karan.anuj.feature.task.inbox.InboxScreen
 import com.karan.anuj.feature.task.notes.NotesScreen
+import com.karan.anuj.feature.task.quickadd.AddSheet
 import com.karan.anuj.feature.task.search.SearchScreen
 import com.karan.anuj.feature.task.search.TrashScreen
 import com.karan.anuj.feature.voice.dictate.DictationButton
@@ -161,6 +184,8 @@ fun AnujApp(
     val openAgenda = { navController.navigate(Routes.AGENDA) }
     val openMeditation = { navController.navigate(Routes.MEDITATION) }
     val openTracker: (Tracker, LocalDate) -> Unit = { tracker, day -> navController.navigate(Routes.tracker(tracker, day)) }
+    /** Whether the add button of the bottom bar has its sheet open. */
+    var adding by rememberSaveable { mutableStateOf(false) }
     val menuLinks = MenuLinks(trash = openTrash, settings = openSettings, guide = openGuide, screenText = openScreenText, notes = openNotes, track = openTrack, agenda = openAgenda)
 
     LifecycleStartEffect(Unit) {
@@ -189,7 +214,9 @@ fun AnujApp(
         bottomBar = {
             if (onTab) {
                 CompactNavigationBar {
-                    TopLevelDestination.entries.forEach { destination ->
+                    TopLevelDestination.entries.forEachIndexed { index, destination ->
+                        /** The add button sits in the middle of the bar, between the two pairs of tabs, where either thumb reaches it. */
+                        if (index == TopLevelDestination.entries.size / 2) AddInBar(onClick = { adding = true })
                         val open = currentDestination?.hierarchy?.any { it.route == destination.route } == true
                         CompactNavItem(
                             selected = open,
@@ -215,12 +242,18 @@ fun AnujApp(
         NavHost(
             navController = navController,
             startDestination = TopLevelDestination.DASHBOARD.route,
+            /** One screen fades into the next. The stock change slides the whole screen, which is a lot of movement for every tap. */
+            enterTransition = { fadeIn(tween(SCREEN_CHANGE_MILLIS)) },
+            exitTransition = { fadeOut(tween(SCREEN_CHANGE_MILLIS)) },
+            popEnterTransition = { fadeIn(tween(SCREEN_CHANGE_MILLIS)) },
+            popExitTransition = { fadeOut(tween(SCREEN_CHANGE_MILLIS)) },
         ) {
             composable(TopLevelDestination.DASHBOARD.route) {
                 DashboardScreen(
                     links = DashboardLinks(
                         tasks = { navController.switchTab(TopLevelDestination.HOME.route) },
                         tracker = openTracker,
+                        track = openTrack,
                         inbox = { navController.switchTab(TopLevelDestination.INBOX.route) },
                         notes = openNotes,
                         agenda = openAgenda,
@@ -234,7 +267,6 @@ fun AnujApp(
                     onOpenTask = openTask,
                     links = HomeLinks(
                         search = { navController.navigate(Routes.SEARCH) },
-                        reminders = { navController.switchTab(TopLevelDestination.REMINDERS.route) },
                         trash = openTrash,
                         settings = openSettings,
                         guide = openGuide,
@@ -369,9 +401,60 @@ fun AnujApp(
             }
         }
         }
+        if (adding) {
+            AddSheet(
+                defaultDate = remember { LocalDate.now() },
+                onDismiss = { adding = false },
+                onAddReminder = { navController.switchTab(TopLevelDestination.REMINDERS.route) },
+                more = { close ->
+                    ChoiceRow(
+                        title = stringResource(R.string.add_note),
+                        detail = stringResource(R.string.add_note_detail),
+                        leading = { Icon(Icons.AutoMirrored.Filled.StickyNote2, contentDescription = null) },
+                        onClick = {
+                            close()
+                            openNotes()
+                        },
+                    )
+                    ChoiceRow(
+                        title = stringResource(R.string.add_track),
+                        detail = stringResource(R.string.add_track_detail),
+                        leading = { Icon(Icons.Filled.Insights, contentDescription = null) },
+                        onClick = {
+                            close()
+                            openTrack()
+                        },
+                    )
+                },
+            )
+        }
         StoppedNotice(onOpenCheck = { navController.navigate(Routes.REMINDER_CHECK) })
         KeepWatching()
         BackupNudge(snackbar = snackbar, onOpenBackup = { navController.navigate(SettingsSection.BACKUP.route) })
+    }
+}
+
+private const val SCREEN_CHANGE_MILLIS = 180
+private val AddInBarSize = 44.dp
+
+/**
+ * The add button of the whole app: a filled round button in the middle of
+ * the bottom bar. It opens the one sheet that asks what is being added,
+ * so adding starts in the same place on every tab.
+ */
+@Composable
+private fun AddInBar(onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .padding(horizontal = ChipSpacing)
+            .size(AddInBarSize)
+            .shadow(4.dp, CircleShape)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary)
+            .clickable(role = Role.Button, onClick = onClick),
+    ) {
+        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_open), tint = MaterialTheme.colorScheme.onPrimary)
     }
 }
 

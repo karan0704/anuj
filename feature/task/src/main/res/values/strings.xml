@@ -61,6 +61,11 @@
     <!-- Today -->
     <string name="today_decide_title">Not done on their day</string>
     <string name="today_due_title">Today</string>
+    <string name="today_due_title_left">Today · %1$d left</string>
+    <string name="today_any_time">Any time</string>
+    <string name="today_look_title">Show today as</string>
+    <string name="today_look_timeline">A timeline</string>
+    <string name="today_look_list">A list</string>
     <string name="today_done_title">Done today (%1$d)</string>
     <string name="today_empty_title">Nothing for today</string>
     <string name="today_empty_body">Tap + to add something, or enjoy the quiet.</string>

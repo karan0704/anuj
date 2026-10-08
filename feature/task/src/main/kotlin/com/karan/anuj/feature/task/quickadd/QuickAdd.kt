@@ -42,7 +42,7 @@ import com.karan.anuj.core.domain.task.TaskDraft
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChipSpacing
-import com.karan.anuj.core.ui.components.ChoiceChips
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.core.ui.components.PrimaryButton
@@ -107,12 +107,14 @@ class QuickAddViewModel @Inject constructor(
  * differently, so the choice is made here, where it is easiest to explain.
  *
  * @param onAddReminder opens the screen where a reminder is made; when null the choice is not offered
+ * @param more further lines under the three, for things other features add; each is given a way to close the sheet
  */
 @Composable
 fun AddSheet(
     defaultDate: LocalDate?,
     onDismiss: () -> Unit,
     onAddReminder: (() -> Unit)? = null,
+    more: @Composable (close: () -> Unit) -> Unit = {},
 ) {
     var kind by rememberSaveable { mutableStateOf<AddKind?>(null) }
     val chosen = kind
@@ -144,6 +146,7 @@ fun AddSheet(
                 },
             )
         }
+        more(onDismiss)
     }
 }
 
@@ -214,7 +217,7 @@ fun QuickAddSheet(
         Spacer(Modifier.height(RowGap))
         when (kind) {
             AddKind.TASK -> DateChips(date = date, today = today, onChange = { dateDay = it?.toEpochDay() })
-            AddKind.ROUTINE -> ChoiceChips(
+            AddKind.ROUTINE -> PickOne(
                 options = Rhythm.entries,
                 selected = rhythm,
                 label = { stringResource(it.label) },

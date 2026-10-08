@@ -37,7 +37,7 @@ import com.karan.anuj.core.domain.task.TaskNode
 import com.karan.anuj.core.domain.task.TaskTree
 import com.karan.anuj.core.domain.task.withoutUnsorted
 import com.karan.anuj.core.ui.components.AnujBottomSheet
-import com.karan.anuj.core.ui.components.ChoiceChips
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SectionTitle
@@ -256,7 +256,7 @@ class LaterTasks internal constructor(
             TreeOverlay.NONE -> Unit
             TreeOverlay.TEMPLATES -> TemplateSheet(onDismiss = closeSheet)
             TreeOverlay.TAG_FILTER -> AnujBottomSheet(onDismiss = closeSheet, title = stringResource(R.string.tasks_filter_tag)) {
-                ChoiceChips(
+                PickOne(
                     options = listOf<Tag?>(null) + state.tags,
                     selected = state.tags.firstOrNull { it.id == state.tagFilter },
                     label = { it?.name ?: stringResource(R.string.tasks_all_tags) },

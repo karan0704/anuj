@@ -38,7 +38,7 @@ import com.karan.anuj.core.domain.place.PlaceMoment
 import com.karan.anuj.core.domain.place.PlaceSettings
 import com.karan.anuj.core.domain.place.TrackPlacesUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
-import com.karan.anuj.core.ui.components.ChoiceChips
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.LocalVoiceInput
@@ -355,14 +355,14 @@ private fun TrySheet(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(RowGap))
-        ChoiceChips(
+        PickOne(
             options = places,
             selected = chosen,
             label = { it?.name?.ifBlank { stringResource(R.string.place_unnamed) }.orEmpty() },
             onSelect = { placeId = it?.id?.value },
         )
         Spacer(Modifier.height(RowGap))
-        ChoiceChips(
+        PickOne(
             options = PlaceMoment.entries,
             selected = moment,
             label = { stringResource(if (it == PlaceMoment.ARRIVE) R.string.places_try_arrive else R.string.places_try_leave) },
@@ -441,7 +441,7 @@ private fun PlaceSheet(
         )
         if (place != null) {
             Spacer(Modifier.height(RowGap))
-            ChoiceChips(
+            PickOne(
                 options = listOf(PlaceKind.SAVED, PlaceKind.VISITED, PlaceKind.IGNORED),
                 selected = kind,
                 label = { stringResource(it.label()) },
@@ -488,7 +488,7 @@ private fun NumberSheet(
     onSelect: (Int) -> Unit,
 ) {
     AnujBottomSheet(onDismiss = onDismiss, title = stringResource(title)) {
-        ChoiceChips(
+        PickOne(
             /** A number saved by another version of the app still shows as the selected chip. */
             options = (choices + selected).distinct().sorted(),
             selected = selected,

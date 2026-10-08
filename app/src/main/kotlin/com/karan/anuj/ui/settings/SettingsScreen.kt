@@ -28,7 +28,7 @@ import com.karan.anuj.core.domain.settings.TextScale
 import com.karan.anuj.core.domain.settings.ThemeMode
 import com.karan.anuj.core.domain.settings.ThumbReach
 import com.karan.anuj.core.ui.components.AnujBottomSheet
-import com.karan.anuj.core.ui.components.ChoiceChips
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.ColourDots
 import com.karan.anuj.core.ui.components.DotStrip
 import com.karan.anuj.core.ui.components.FieldRow
@@ -208,7 +208,7 @@ private fun DisplaySettingsRows(viewModel: SettingsViewModel = hiltViewModel()) 
         DisplaySheet.NONE -> Unit
 
         DisplaySheet.THEME -> AnujBottomSheet(onDismiss = close, title = stringResource(R.string.settings_theme)) {
-            ChoiceChips(
+            PickOne(
                 options = ThemeMode.entries,
                 selected = settings.themeMode,
                 label = { stringResource(it.labelRes()) },
@@ -253,7 +253,7 @@ private fun DisplaySettingsRows(viewModel: SettingsViewModel = hiltViewModel()) 
         }
 
         DisplaySheet.HAND -> AnujBottomSheet(onDismiss = close, title = stringResource(R.string.settings_hand)) {
-            ChoiceChips(
+            PickOne(
                 options = HandSide.entries,
                 selected = settings.handSide,
                 label = { stringResource(it.labelRes()) },
@@ -336,7 +336,7 @@ private fun LockSettingsRows(
 
     if (choosingDelay) {
         AnujBottomSheet(onDismiss = { choosingDelay = false }, title = stringResource(R.string.settings_lock_after)) {
-            ChoiceChips(
+            PickOne(
                 /** A delay saved by another version of the app still shows as the selected chip. */
                 options = (AppSettings.LOCK_AFTER_CHOICES + settings.lockAfterSeconds).distinct().sorted(),
                 selected = settings.lockAfterSeconds,
@@ -398,7 +398,7 @@ private fun StorageSettingsRows(onOpenHistory: () -> Unit, viewModel: SettingsVi
         StorageSheet.NONE -> Unit
 
         StorageSheet.TRASH -> AnujBottomSheet(onDismiss = close, title = stringResource(R.string.storage_trash)) {
-            ChoiceChips(
+            PickOne(
                 /** "Never" first; a wait saved by another version of the app still shows as the selected chip. */
                 options = (listOf<Int?>(null) + AppSettings.TRASH_DAYS_CHOICES + settings.emptyTrashAfterDays).distinct(),
                 selected = settings.emptyTrashAfterDays,
@@ -409,7 +409,7 @@ private fun StorageSettingsRows(onOpenHistory: () -> Unit, viewModel: SettingsVi
         }
 
         StorageSheet.PHOTOS -> AnujBottomSheet(onDismiss = close, title = stringResource(R.string.storage_photos)) {
-            ChoiceChips(
+            PickOne(
                 options = (AppSettings.PHOTO_DAYS_CHOICES + settings.keepRemovedPhotosDays).distinct().sorted(),
                 selected = settings.keepRemovedPhotosDays,
                 label = { daysLabel(it, R.string.storage_photos_at_once) },
@@ -419,7 +419,7 @@ private fun StorageSettingsRows(onOpenHistory: () -> Unit, viewModel: SettingsVi
         }
 
         StorageSheet.HISTORY -> AnujBottomSheet(onDismiss = close, title = stringResource(R.string.storage_history)) {
-            ChoiceChips(
+            PickOne(
                 options = (listOf<Int?>(null) + AppSettings.HISTORY_DAYS_CHOICES + settings.keepHistoryDays).distinct(),
                 selected = settings.keepHistoryDays,
                 label = { daysLabel(it, R.string.storage_history_always) },

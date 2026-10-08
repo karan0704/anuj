@@ -36,7 +36,7 @@ import com.karan.anuj.core.domain.voice.TalkUseCase
 import com.karan.anuj.core.domain.voice.VoiceSettings
 import com.karan.anuj.core.domain.voice.VoiceSettingsUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
-import com.karan.anuj.core.ui.components.ChoiceChips
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.OneHandColumn
@@ -164,7 +164,7 @@ fun VoiceSettingsScreen(
         VoiceSheet.NAME -> NameSheet(settings.wakeName, onSave = { viewModel.setName(it); close() }, onDismiss = close)
         VoiceSheet.TEACH -> TeachSheet(settings, viewModel, onDismiss = close)
         VoiceSheet.LISTEN_WHEN -> AnujBottomSheet(onDismiss = close, title = stringResource(R.string.voice_listen_when)) {
-            ChoiceChips(
+            PickOne(
                 options = ListenWhen.entries,
                 selected = settings.listenWhen,
                 label = { listenLabel(it) },
@@ -225,7 +225,7 @@ private fun NumberSheet(
     onDismiss: () -> Unit,
 ) {
     AnujBottomSheet(onDismiss = onDismiss, title = title) {
-        ChoiceChips(options = options, selected = selected, label = label, onSelect = onSelect)
+        PickOne(options = options, selected = selected, label = label, onSelect = onSelect)
         Spacer(Modifier.height(RowGap))
         PrimaryButton(text = stringResource(R.string.voice_ok), onClick = onDismiss)
     }

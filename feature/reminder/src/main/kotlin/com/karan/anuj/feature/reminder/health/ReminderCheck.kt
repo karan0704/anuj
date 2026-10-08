@@ -32,7 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.karan.anuj.core.domain.reminder.Reminder
 import com.karan.anuj.core.domain.reminder.ReminderTestUseCase
-import com.karan.anuj.core.ui.components.ChoiceChips
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.OneHandColumn
@@ -173,7 +173,7 @@ fun ReminderCheckScreen(
         Column(modifier = Modifier.padding(horizontal = ScreenPadding)) {
             Text(stringResource(R.string.test_body), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(RowGap))
-            ChoiceChips(
+            PickOne(
                 options = ReminderCheckViewModel.DELAY_CHOICES,
                 selected = state.delaySeconds,
                 label = { delayLabel(it) },

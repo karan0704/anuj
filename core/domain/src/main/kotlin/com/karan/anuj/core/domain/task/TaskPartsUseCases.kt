@@ -115,4 +115,6 @@ class TaskPreferencesUseCase @Inject constructor(
         val cleaned = minutes.filter { it > 0 }.distinct().sorted()
         if (cleaned.isNotEmpty()) repository.setEstimateChoices(cleaned)
     }
+
+    suspend fun setTodayLook(look: TodayLook) = repository.setTodayLook(look)
 }

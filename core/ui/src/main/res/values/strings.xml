@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="back">Back</string>
+    <string name="done">Done</string>
 
     <!-- Editing keys: what is printed on each, and what it is called -->
     <string name="key_line_start">|←</string>

@@ -48,7 +48,7 @@ import com.karan.anuj.core.domain.reminder.StandingReminderDraft
 import com.karan.anuj.core.domain.reminder.StandingRemindersUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChipSpacing
-import com.karan.anuj.core.ui.components.ChoiceChips
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.ClockDialog
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.MinTouchTarget
@@ -58,7 +58,7 @@ import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SectionTitle
-import com.karan.anuj.core.ui.components.ToggleChips
+import com.karan.anuj.core.ui.components.PickSeveral
 import com.karan.anuj.core.ui.components.clockLabel
 import com.karan.anuj.core.ui.components.glideScroll
 import com.karan.anuj.core.ui.components.withinThumbReach
@@ -343,7 +343,7 @@ private fun StandingEditorSheet(
             )
 
             GroupLabel(stringResource(R.string.regular_rhythm))
-            ChoiceChips(
+            PickOne(
                 options = Rhythm.entries,
                 selected = if (schedule is ReminderSchedule.Every) Rhythm.EVERY else Rhythm.AT_TIMES,
                 label = { stringResource(if (it == Rhythm.EVERY) R.string.rhythm_every else R.string.rhythm_at_times) },
@@ -353,7 +353,7 @@ private fun StandingEditorSheet(
             when (schedule) {
                 is ReminderSchedule.AtTimes -> {
                     GroupLabel(stringResource(R.string.regular_times_hint))
-                    ToggleChips(
+                    PickSeveral(
                         options = schedule.times.sorted(),
                         selected = schedule.times.toSet(),
                         label = { clockLabel(it) },
@@ -364,7 +364,7 @@ private fun StandingEditorSheet(
                 }
                 is ReminderSchedule.Every -> {
                     GroupLabel(stringResource(R.string.regular_gap))
-                    ChoiceChips(
+                    PickOne(
                         options = (ReminderSettings.INTERVAL_CANDIDATES + schedule.everyMinutes).distinct().sorted(),
                         selected = schedule.everyMinutes,
                         label = { lengthLabel(it) },
@@ -378,7 +378,7 @@ private fun StandingEditorSheet(
             }
 
             GroupLabel(stringResource(R.string.regular_days_hint))
-            ToggleChips(
+            PickSeveral(
                 options = DayOfWeek.entries,
                 selected = schedule.days(),
                 label = { it.shortLabel() },
@@ -386,7 +386,7 @@ private fun StandingEditorSheet(
             )
 
             GroupLabel(stringResource(R.string.regular_matters))
-            ChoiceChips(
+            PickOne(
                 options = listOf(false, true),
                 selected = reminder.important,
                 label = { stringResource(if (it) R.string.regular_important else R.string.regular_ordinary) },
@@ -407,7 +407,7 @@ private fun StandingEditorSheet(
             }
 
             GroupLabel(stringResource(R.string.regular_skip))
-            ToggleChips(
+            PickSeveral(
                 options = (listOf(today, today.plusDays(1)) + reminder.skippedDays.filter { it > today.plusDays(1) }.sorted()),
                 selected = reminder.skippedDays,
                 label = { dayLabel(it, today) },
@@ -415,7 +415,7 @@ private fun StandingEditorSheet(
             )
 
             GroupLabel(stringResource(R.string.regular_heading))
-            ChoiceChips(
+            PickOne(
                 options = (listOf("") + headings + reminder.groupName).distinct(),
                 selected = reminder.groupName,
                 label = { it.ifEmpty { stringResource(R.string.regular_heading_none) } },
@@ -443,7 +443,7 @@ private fun StandingEditorSheet(
                 if (gapsOpen) {
                     schedule.times.sorted().forEach { time ->
                         GroupLabel(stringResource(R.string.regular_gap_at, clockLabel(time)))
-                        ChoiceChips(
+                        PickOne(
                             options = listOf(SAME_GAP) + settings.nagChoices,
                             selected = reminder.nagMinutesByTime[time] ?: SAME_GAP,
                             label = { if (it == SAME_GAP) stringResource(R.string.regular_gap_same) else lengthLabel(it) },

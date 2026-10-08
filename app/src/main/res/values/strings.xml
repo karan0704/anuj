@@ -17,7 +17,13 @@
     <string name="dashboard_tasks_done">%1$d of %2$d done</string>
     <string name="dashboard_percent">%1$d%%</string>
     <string name="dashboard_next">Next: %1$s  %2$s</string>
-    <string name="dashboard_inbox">Inbox (%1$d)</string>
+    <string name="dashboard_more">More</string>
+    <string name="dashboard_all_tracking">Everything you track</string>
+    <string name="add_open">Add</string>
+    <string name="add_note">A note</string>
+    <string name="add_note_detail">Something to keep and read again</string>
+    <string name="add_track">Something to track</string>
+    <string name="add_track_detail">Water, sleep, food, weight and the rest</string>
     <string name="nav_inbox">Inbox</string>
     <string name="nav_reminders">Reminders</string>
 

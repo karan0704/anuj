@@ -1,12 +1,18 @@
 package com.karan.anuj
 
 import android.content.Context
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -114,17 +120,72 @@ class AppJourneyTest {
      * at a screen position. The outcome is the same code running, and it does
      * not depend on where Robolectric places a bottom sheet's window.
      */
-    private fun tapText(text: String) {
-        val tappable = hasText(text, substring = true) and hasClickAction()
-        waitOrExplain("something tappable saying \"$text\"") { app.onAllNodes(tappable).fetchSemanticsNodes().isNotEmpty() }
-        app.onAllNodes(tappable).onFirst().performSemanticsAction(SemanticsActions.OnClick)
-    }
+    private fun tapText(text: String) = tapSaying(text, exact = false)
 
     /** For a word that is also part of other labels: "Ask" is inside "Ask what to do after". */
-    private fun tapExactText(text: String) {
-        val tappable = hasText(text, substring = false) and hasClickAction()
-        waitOrExplain("something tappable saying exactly \"$text\"") { app.onAllNodes(tappable).fetchSemanticsNodes().isNotEmpty() }
-        app.onAllNodes(tappable).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+    private fun tapExactText(text: String) = tapSaying(text, exact = true)
+
+    /** The line a choice is shown on while its popup is closed. */
+    private val pickLine = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList)
+
+    /** A choice inside an open popup: one of several, or one that is ticked on and off. */
+    private val popupChoice =
+        (SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton) or SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)) and
+            hasAnyAncestor(isDialog())
+
+    private fun anyShown(matcher: SemanticsMatcher) = app.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+
+    /**
+     * Taps the control saying [text]. A choice among several is no longer on
+     * the page itself: it is in a popup behind a line that shows only the
+     * current choice. So when nothing on screen says [text], each such line
+     * is opened in turn until one offers it. And when [text] is what a line
+     * already shows, the line is opened and the choice tapped inside, so the
+     * journey ends with the popup closed either way.
+     */
+    private fun tapSaying(text: String, exact: Boolean) {
+        val tappable = hasText(text, substring = !exact) and hasClickAction()
+        val offered = hasText(text, substring = !exact) and popupChoice
+        if (!shownSoon(tappable)) openPickOffering(offered)
+        waitOrExplain("something tappable saying \"$text\"") { anyShown(tappable) }
+        /** A choice in an open popup is taken before anything behind the popup that says the same. */
+        val first = app.onAllNodes(if (anyShown(offered)) offered else tappable).onFirst()
+        val isLine = pickLine.matches(first.fetchSemanticsNode())
+        first.performSemanticsAction(SemanticsActions.OnClick)
+        if (isLine) {
+            waitOrExplain("the popup to offer \"$text\"") { anyShown(offered) }
+            app.onAllNodes(offered).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        }
+    }
+
+    private fun openPickOffering(offered: SemanticsMatcher) {
+        val lines = app.onAllNodes(pickLine).fetchSemanticsNodes().size
+        for (index in 0 until lines) {
+            app.onAllNodes(pickLine)[index].performSemanticsAction(SemanticsActions.OnClick)
+            if (shownSoon(offered)) return
+            closePopup()
+        }
+    }
+
+    /** Closes a popup that did not offer what was wanted, by taking again the choice it already has, or by its Done button. */
+    private fun closePopup() {
+        val chosen = popupChoice and isSelected()
+        val done = hasText("Done") and hasClickAction() and hasAnyAncestor(isDialog())
+        val close = if (anyShown(chosen)) chosen else done
+        if (anyShown(close)) app.onAllNodes(close).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        waitOrExplain("the popup to close") { !anyShown(popupChoice) }
+    }
+
+    /**
+     * Whether something matching turns up within a short while. The screen is
+     * polled and not waited on to fall idle: some screens hold a movement
+     * that never ends, and waiting for those to settle would wait for ever.
+     */
+    private fun shownSoon(matcher: SemanticsMatcher): Boolean = try {
+        app.waitUntil(SHORT_WAIT) { anyShown(matcher) }
+        true
+    } catch (notYet: ComposeTimeoutException) {
+        false
     }
 
     private fun tapLabel(label: String) {
@@ -198,11 +259,11 @@ class AppJourneyTest {
         tapLabel("Add")
         waitForText("Take a bag")
 
-        // A reminder is set by tapping a chip; the repeat and style only appear once there is one.
+        // A reminder is set by picking when; the repeat and style only appear once there is one.
         tapText("Remind me")
         tapText("At the time")
         waitForText("Keep reminding until done")
-        waitForText("Full-screen alarm")
+        waitForText("Show as")
         tapText("OK")
         waitForNoText("Keep reminding until done")
         waitForText("At the time")
@@ -290,7 +351,7 @@ class AppJourneyTest {
         waitForText("Backups kept")
         tapLabel("Back")
 
-        // Reminder settings: the daily limit is changed by a chip, and shows on its row.
+        // Reminder settings: the daily limit is picked, and shows on its row.
         tapText("Calm mode, notifications, regular reminders, a check")
         waitForText("Calm mode")
         tapText("Notifications")
@@ -303,7 +364,7 @@ class AppJourneyTest {
         waitForNoText("Up to 30 a day")
         tapLabel("Back")
 
-        // A regular reminder is added from a ready-made chip, with nothing typed.
+        // A regular reminder is added from a ready-made one, with nothing typed.
         tapText("Regular reminders")
         waitForText("Nothing here yet")
         tapText("Water")
@@ -350,11 +411,11 @@ class AppJourneyTest {
         tapLabel("Back")
         tapLabel("Back")
 
-        // App lock: the delay is a chip.
+        // App lock: the delay is picked from a popup, and its line then shows it.
         tapText("Fingerprint or screen lock")
         tapText("Lock again after")
         tapText("5 min away")
-        waitForText("Straight away")
+        waitForText("5 min away")
         tapLabel("Back")
         tapLabel("Back")
 
@@ -365,5 +426,8 @@ class AppJourneyTest {
 
     private companion object {
         const val TIMEOUT = 15_000L
+
+        /** How long a control is waited for on the page before it is looked for behind a line that opens a popup. */
+        const val SHORT_WAIT = 1_500L
     }
 }

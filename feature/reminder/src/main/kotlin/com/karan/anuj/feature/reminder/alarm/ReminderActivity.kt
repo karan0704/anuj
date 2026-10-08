@@ -45,7 +45,7 @@ import com.karan.anuj.core.domain.reminder.ReminderSettingsUseCase
 import com.karan.anuj.core.domain.settings.AppSettings
 import com.karan.anuj.core.domain.settings.ObserveSettingsUseCase
 import com.karan.anuj.core.domain.settings.ThemeMode
-import com.karan.anuj.core.ui.components.ChoiceChips
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
@@ -233,7 +233,7 @@ private fun AnswerScreen(
         Column(horizontalAlignment = Alignment.Start) {
             if (state.reminders.snoozeReasons.isNotEmpty()) {
                 GroupLabel(stringResource(R.string.answer_reason))
-                ChoiceChips(
+                PickOne(
                     options = state.reminders.snoozeReasons,
                     selected = reason,
                     label = { it.orEmpty() },
@@ -242,7 +242,7 @@ private fun AnswerScreen(
                 )
             }
             GroupLabel(stringResource(R.string.answer_again_in))
-            ChoiceChips<Int?>(
+            PickOne<Int?>(
                 options = state.reminders.snoozeChoices,
                 selected = null,
                 label = { lengthLabel(it ?: 0) },

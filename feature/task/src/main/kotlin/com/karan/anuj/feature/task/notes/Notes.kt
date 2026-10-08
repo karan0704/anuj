@@ -57,7 +57,7 @@ import com.karan.anuj.core.domain.note.SaveNoteUseCase
 import com.karan.anuj.core.domain.note.TextCursor
 import com.karan.anuj.core.domain.note.arranged
 import com.karan.anuj.core.ui.components.AddButtonClearance
-import com.karan.anuj.core.ui.components.ChoiceChips
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.EditKeys
 import com.karan.anuj.core.ui.components.LocalOneHand
@@ -174,7 +174,7 @@ fun NotesScreen(snackbar: SnackbarHostState, onBack: () -> Unit, viewModel: Note
                 )
             }
             item(key = "order") {
-                ChoiceChips(
+                PickOne(
                     options = NoteOrder.entries,
                     selected = state.order,
                     label = { stringResource(if (it == NoteOrder.NEWEST) R.string.notes_order_newest else R.string.notes_order_name) },

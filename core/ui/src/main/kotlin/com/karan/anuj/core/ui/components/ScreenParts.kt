@@ -3,12 +3,14 @@ package com.karan.anuj.core.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,6 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,6 +94,13 @@ val GroupGap: Dp = 20.dp
 private val CardEdge: Dp = 12.dp
 private val CardShape = RoundedCornerShape(16.dp)
 private const val CARD_TINT = 0.45f
+private const val HALF_BRIGHT = 0.5f
+
+/** The space above and below a card; enough for its shadow to show without two cards looking apart. */
+private val CardGap: Dp = 4.dp
+private val CardShadow: Dp = 3.dp
+private val ShadowColour = Color(0x33000000)
+private val BadgeSize: Dp = 36.dp
 
 /**
  * The background that makes one row read as one field: a soft rounded
@@ -96,10 +109,34 @@ private const val CARD_TINT = 0.45f
  * the touch target.
  */
 @Composable
-fun Modifier.fieldCard(): Modifier = this
-    .padding(horizontal = CardEdge, vertical = 3.dp)
-    .clip(CardShape)
-    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = CARD_TINT))
+fun Modifier.fieldCard(): Modifier {
+    /**
+     * On a light theme the card is the lightest surface with a soft shadow
+     * under it, so it stands off the page. A shadow does not show on a dark
+     * page, so there the card is a lighter tint of the page instead.
+     */
+    val light = MaterialTheme.colorScheme.background.luminance() > HALF_BRIGHT
+    val colour = if (light) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = CARD_TINT)
+    return this
+        .padding(horizontal = CardEdge, vertical = CardGap)
+        .shadow(if (light) CardShadow else 0.dp, CardShape, ambientColor = ShadowColour, spotColor = ShadowColour)
+        .clip(CardShape)
+        .background(colour)
+}
+
+/** The round coloured patch an icon sits on at the start of a row, so rows can be told apart at a glance. */
+@Composable
+fun IconBadge(icon: ImageVector, modifier: Modifier = Modifier) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(BadgeSize)
+            .clip(RoundedCornerShape(BadgeSize / 3))
+            .background(MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(BadgeSize / 2))
+    }
+}
 
 /** The small label above a group of related rows. */
 @Composable
@@ -150,7 +187,7 @@ fun FieldRow(
  * read and not a page of controls.
  */
 @Composable
-fun ValueRow(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ValueRow(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -161,6 +198,7 @@ fun ValueRow(label: String, value: String, onClick: () -> Unit, modifier: Modifi
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(RowGap),
     ) {
+        if (icon != null) IconBadge(icon)
         Text(label, style = MaterialTheme.typography.bodyLarge)
         Text(
             value,

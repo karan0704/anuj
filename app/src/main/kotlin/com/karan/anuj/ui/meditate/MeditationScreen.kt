@@ -66,7 +66,7 @@ import com.karan.anuj.core.domain.meditate.SittingKind
 import com.karan.anuj.core.domain.meditate.sittingMinutes
 import com.karan.anuj.core.domain.track.RecordTrackEntryUseCase
 import com.karan.anuj.core.domain.track.Tracker
-import com.karan.anuj.core.ui.components.ChoiceChips
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.OneHandList
@@ -285,7 +285,7 @@ fun MeditationScreen(onBack: () -> Unit, viewModel: MeditationViewModel = hiltVi
         item(key = "stats") { StatsCard(stats) }
         item(key = "level-title") { SectionTitle(stringResource(R.string.meditate_level)) }
         item(key = "level") {
-            ChoiceChips(
+            PickOne(
                 options = Level.entries,
                 selected = level,
                 label = { stringResource(LevelNames.getValue(it)) },
@@ -296,7 +296,7 @@ fun MeditationScreen(onBack: () -> Unit, viewModel: MeditationViewModel = hiltVi
 
         item(key = "sit-title") { SectionTitle(stringResource(R.string.meditate_sit)) }
         item(key = "kind") {
-            ChoiceChips(
+            PickOne(
                 options = SittingKind.entries,
                 selected = kind,
                 label = { stringResource(KindNames.getValue(it)) },
@@ -305,7 +305,7 @@ fun MeditationScreen(onBack: () -> Unit, viewModel: MeditationViewModel = hiltVi
             )
         }
         item(key = "minutes") {
-            ChoiceChips(
+            PickOne(
                 options = SittingLengths,
                 selected = minutes,
                 label = { pluralStringResource(R.plurals.track_minutes, it, it.toString()) },

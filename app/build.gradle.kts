@@ -69,6 +69,8 @@ android {
     /** The app's own test drives the real screens on the computer with Robolectric, which needs the Android resources. */
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        /** The walk-through opens nearly every screen in one run; the stock half a gigabyte is not enough for it. */
+        unitTests.all { it.maxHeapSize = "2g" }
     }
 }
 
@@ -81,6 +83,7 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:security"))
     implementation(project(":core:ui"))
+    implementation(libs.androidx.compose.material.icons.extended)
     implementation(project(":core:backup"))
     implementation(project(":feature:task"))
     implementation(project(":feature:reminder"))

@@ -152,6 +152,7 @@ class FakeTaskPreferences(initial: TaskPreferences = TaskPreferences()) : TaskPr
     override suspend fun setCarryLimit(limit: Int) = state.update { it.copy(carryLimit = limit) }
     override suspend fun setDayParts(parts: DayParts) = state.update { it.copy(dayParts = parts) }
     override suspend fun setEstimateChoices(minutes: List<Int>) = state.update { it.copy(estimateChoices = minutes) }
+    override suspend fun setTodayLook(look: TodayLook) = state.update { it.copy(todayLook = look) }
 }
 
 /** Everything a task use-case test needs, wired together. */

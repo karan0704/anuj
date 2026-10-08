@@ -44,7 +44,7 @@ private val StripLine = 2.dp
  * is the large one.
  *
  * Choices without an order, and lists where several can be on at once, stay
- * chips ([ChoiceChips], [ToggleChips]).
+ * chips ([PickOne], [PickSeveral]).
  *
  * @param options in order, at most [MOST_DOTS_ON_A_STRIP]
  */

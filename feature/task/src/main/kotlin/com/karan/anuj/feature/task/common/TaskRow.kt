@@ -1,5 +1,6 @@
 package com.karan.anuj.feature.task.common
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
@@ -34,11 +36,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -71,6 +77,18 @@ private val KindMarkSize: Dp = 14.dp
 private val CheckboxInset: Dp = 12.dp
 
 /**
+ * Where a row stands on the day's timeline, which decides how much of the
+ * line is drawn through it: none above the first, none below the last.
+ */
+data class TimelineSpot(val first: Boolean, val last: Boolean)
+
+private val TimelineMark: Dp = 14.dp
+private val TimelineStroke: Dp = 2.dp
+
+/** The tick box and the timeline mark take the same room, so a name starts at the same place in either kind of row. */
+private val TickRoom: Dp = 48.dp
+
+/**
  * One task in any list.
  *
  * The tick box completes the task; tapping anywhere else opens it. Under the
@@ -84,6 +102,7 @@ private val CheckboxInset: Dp = 12.dp
  * @param trailing extra control at the right edge, such as the tree's expand arrow
  * @param selected drawn as one of the rows picked for a shared action
  * @param onHold called when the row has been held long enough to start a selection; null means it cannot be held
+ * @param timeline set for a task with a time, listed in time order: the row then shows a mark on a line and its time at the right
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -99,6 +118,7 @@ fun TaskRow(
     trailing: @Composable (() -> Unit)? = null,
     selected: Boolean = false,
     onHold: (() -> Unit)? = null,
+    timeline: TimelineSpot? = null,
 ) {
     /** Only this row waits longer than usual for a hold; everything else on the phone keeps its normal timing. */
     val usual = LocalViewConfiguration.current
@@ -108,7 +128,7 @@ fun TaskRow(
         }
     }
     CompositionLocalProvider(LocalViewConfiguration provides patient) {
-        HeldRow(task, today, onToggleDone, onClick, modifier, tags, progress, depth, trailing, selected, onHold)
+        HeldRow(task, today, onToggleDone, onClick, modifier, tags, progress, depth, trailing, selected, onHold, timeline)
     }
 }
 
@@ -126,9 +146,13 @@ private fun HeldRow(
     trailing: @Composable (() -> Unit)?,
     selected: Boolean,
     onHold: (() -> Unit)?,
+    timeline: TimelineSpot?,
 ) {
     val checkLabel = stringResource(R.string.task_mark_done, task.name)
     val overdue = task.isOpen && task.dueDate != null && task.dueDate!! < today
+    val start = ScreenPadding - CheckboxInset + IndentStep * depth
+    val line = MaterialTheme.colorScheme.outlineVariant
+    val mark = MaterialTheme.colorScheme.primary
 
     Row(
         modifier = modifier
@@ -136,18 +160,43 @@ private fun HeldRow(
             .heightIn(min = MinTouchTarget)
             .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onHold)
-            .padding(start = ScreenPadding - CheckboxInset + IndentStep * depth, end = ChipSpacing),
+            .drawBehind {
+                /** The line runs through the middle of the mark, from the row above to the row below. */
+                if (timeline != null) {
+                    val x = (start + TickRoom / 2).toPx()
+                    val gap = TimelineMark.toPx()
+                    if (!timeline.first) drawLine(line, Offset(x, 0f), Offset(x, size.height / 2 - gap), TimelineStroke.toPx())
+                    if (!timeline.last) drawLine(line, Offset(x, size.height / 2 + gap), Offset(x, size.height), TimelineStroke.toPx())
+                }
+            }
+            .padding(start = start, end = ChipSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(
-            checked = task.isDone,
-            onCheckedChange = { onToggleDone() },
-            modifier = Modifier.semantics { contentDescription = checkLabel },
-        )
+        if (timeline == null) {
+            Checkbox(
+                checked = task.isDone,
+                onCheckedChange = { onToggleDone() },
+                modifier = Modifier.semantics { contentDescription = checkLabel },
+            )
+        } else {
+            /** The mark is the tick box of a timeline row: a ring while the task is open, filled once it is done. */
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(TickRoom)
+                    .toggleable(value = task.isDone, role = Role.Checkbox, onValueChange = { onToggleDone() })
+                    .semantics { contentDescription = checkLabel },
+            ) {
+                Canvas(Modifier.size(TimelineMark)) {
+                    if (task.isDone) drawCircle(mark) else drawCircle(mark, radius = (size.minDimension - TimelineStroke.toPx()) / 2, style = Stroke(TimelineStroke.toPx()))
+                }
+            }
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
                 .padding(vertical = RowGap / 2),
+            verticalArrangement = Arrangement.spacedBy(TextGap),
         ) {
             Text(
                 text = task.name,
@@ -157,7 +206,7 @@ private fun HeldRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val details = taskDetailsLine(task, today, progress)
+            val details = taskDetailsLine(task, today, progress, withDay = timeline == null)
             if (details.isNotEmpty()) {
                 val detailColor = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -183,16 +232,22 @@ private fun HeldRow(
             val taskTags = tags?.let { all -> task.tagIds.mapNotNull(all::get) }.orEmpty()
             if (taskTags.isNotEmpty()) TagDots(taskTags)
         }
+        /** On the timeline the time stands at the right, where the eye runs down the times of the day. */
+        val time = task.dueTime
+        if (timeline != null && time != null) {
+            Text(timeLabel(time), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = ChipSpacing))
+        }
         trailing?.invoke()
     }
 }
 
 @Composable
-private fun taskDetailsLine(task: Task, today: LocalDate, progress: ChildProgress?): String {
+private fun taskDetailsLine(task: Task, today: LocalDate, progress: ChildProgress?, withDay: Boolean): String {
     val parts = buildList {
         if (task.repetition != null) add(stringResource(R.string.kind_routine))
         if (task.isMissed) add(stringResource(R.string.task_missed))
-        dueLabel(task.dueDate, task.dueTime, today)?.let(::add)
+        /** A timeline row is under today's heading with its time at the right, so saying the day and time again would only be noise. */
+        if (withDay) dueLabel(task.dueDate, task.dueTime, today)?.let(::add)
         if (task.repetition != null) add(repetitionLabel(task.repetition, task.daysOff))
         if (progress != null && progress.total > 0) add(stringResource(R.string.task_progress, progress.done, progress.total))
         if (task.priority != Priority.NONE) add(priorityLabel(task.priority))
@@ -205,7 +260,6 @@ private fun taskDetailsLine(task: Task, today: LocalDate, progress: ChildProgres
 @Composable
 private fun TagDots(tags: List<Tag>) {
     Row(
-        modifier = Modifier.padding(top = TextGap),
         horizontalArrangement = Arrangement.spacedBy(ChipSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {

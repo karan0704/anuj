@@ -1,14 +1,10 @@
 package com.karan.anuj.core.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -21,11 +17,8 @@ import androidx.compose.ui.unit.dp
 /** The smallest height of anything meant to be tapped, sized for a thumb. */
 val MinTouchTarget: Dp = 56.dp
 
-/** The gap between chips, sideways and between wrapped rows. */
+/** The gap between small things that sit side by side: an icon and its words, two buttons in a row. */
 val ChipSpacing: Dp = 8.dp
-
-/** How tall a chip is drawn: its whole height is the touch target. */
-private val ChipHeight: Dp = 40.dp
 
 /**
  * How tall a button is drawn. It is as wide as its words need and no wider,
@@ -74,75 +67,6 @@ fun SecondaryButton(
             modifier = Modifier.defaultMinSize(minWidth = ButtonNarrowest, minHeight = ButtonHeight),
         ) {
             Text(text, style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}
-
-/**
- * A row of chips where exactly one is selected: the tap replacement for
- * typing a value or opening a dropdown. Wraps onto more lines when the
- * options do not fit, so it also works at the largest text size.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun <T> ChoiceChips(
-    options: List<T>,
-    selected: T,
-    label: @Composable (T) -> String,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    /**
-     * The chips fill their whole 48dp row, so without a gap between rows a
-     * second line of chips would sit flush against the first and look overlapped.
-     */
-    FlowRow(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ChipSpacing),
-        verticalArrangement = Arrangement.spacedBy(ChipSpacing),
-    ) {
-        options.forEach { option ->
-            FilterChip(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                label = { Text(label(option), style = MaterialTheme.typography.titleSmall) },
-                modifier = Modifier.heightIn(min = ChipHeight),
-            )
-        }
-    }
-}
-
-/**
- * A row of chips where any number can be switched on: the tap replacement
- * for a list of checkboxes. Spaced and wrapped exactly like [ChoiceChips].
- *
- * @param centered lines the chips up in the middle, for a page whose text is centred
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun <T> ToggleChips(
-    options: List<T>,
-    selected: Set<T>,
-    label: @Composable (T) -> String,
-    onToggle: (T) -> Unit,
-    modifier: Modifier = Modifier,
-    centered: Boolean = false,
-) {
-    FlowRow(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(
-            ChipSpacing,
-            if (centered) Alignment.CenterHorizontally else Alignment.Start,
-        ),
-        verticalArrangement = Arrangement.spacedBy(ChipSpacing),
-    ) {
-        options.forEach { option ->
-            FilterChip(
-                selected = option in selected,
-                onClick = { onToggle(option) },
-                label = { Text(label(option), style = MaterialTheme.typography.titleSmall) },
-                modifier = Modifier.heightIn(min = ChipHeight),
-            )
         }
     }
 }

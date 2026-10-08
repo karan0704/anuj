@@ -123,6 +123,19 @@ data class DayParts(
     val night: LocalTime = LocalTime.of(21, 0),
 )
 
+/**
+ * How the tasks due today are laid out on the Tasks screen. Both are kept,
+ * and the user picks: some people read a day as a list to tick off, some
+ * as times to get through.
+ */
+enum class TodayLook {
+    /** One list, each task with a tick box. */
+    LIST,
+
+    /** Tasks with a time on a line down the page in time order, then the ones for any time. */
+    TIMELINE,
+}
+
 data class TaskPreferences(
     val defaultCarryOver: CarryOverRule = CarryOverRule.NextDay,
     /** After this many carries the app asks what to do with the task. */
@@ -130,6 +143,7 @@ data class TaskPreferences(
     val dayParts: DayParts = DayParts(),
     /** The lengths offered as "Time needed" chips on a task, in minutes. */
     val estimateChoices: List<Int> = DEFAULT_ESTIMATE_CHOICES,
+    val todayLook: TodayLook = TodayLook.TIMELINE,
 ) {
     companion object {
         val DEFAULT_ESTIMATE_CHOICES: List<Int> = listOf(5, 15, 30, 60, 120)
@@ -145,4 +159,5 @@ interface TaskPreferencesRepository {
     suspend fun setCarryLimit(limit: Int)
     suspend fun setDayParts(parts: DayParts)
     suspend fun setEstimateChoices(minutes: List<Int>)
+    suspend fun setTodayLook(look: TodayLook)
 }

@@ -25,7 +25,7 @@ import com.karan.anuj.core.domain.history.HistoryText
 import com.karan.anuj.core.domain.history.ObserveHistoryUseCase
 import com.karan.anuj.core.domain.reminder.ReminderEventKind
 import com.karan.anuj.core.domain.reminder.ZoneSource
-import com.karan.anuj.core.ui.components.ChoiceChips
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
@@ -97,7 +97,7 @@ fun HistoryScreen(onBack: () -> Unit, viewModel: HistoryViewModel = hiltViewMode
         onBack = onBack,
     ) {
         item(key = "history_chips") {
-            ChoiceChips(
+            PickOne(
                 options = HistoryKind.entries,
                 selected = kind,
                 label = { stringResource(it.label) },

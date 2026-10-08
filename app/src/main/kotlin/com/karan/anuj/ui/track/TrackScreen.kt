@@ -2,8 +2,18 @@ package com.karan.anuj.ui.track
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.MonitorHeart
+import androidx.compose.material.icons.filled.MonitorWeight
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -237,18 +247,19 @@ class TrackViewModel @Inject constructor(
  *
  * @property unit the plural that puts a number with its unit ("3 glasses")
  * @property hint what the typing field asks for
+ * @property icon drawn beside its name wherever it is listed
  */
-internal class TrackerWords(@StringRes val name: Int, val unit: Int, @StringRes val hint: Int)
+internal class TrackerWords(@StringRes val name: Int, val unit: Int, @StringRes val hint: Int, val icon: ImageVector)
 
 internal val Words: Map<Tracker, TrackerWords> = mapOf(
-    Tracker.Water to TrackerWords(R.string.track_water, R.plurals.track_glasses, R.string.track_hint_number),
-    Tracker.Sleep to TrackerWords(R.string.track_sleep, R.plurals.track_hours, R.string.track_hint_hours),
-    Tracker.Meditation to TrackerWords(R.string.track_meditation, R.plurals.track_minutes, R.string.track_hint_minutes),
-    Tracker.Food to TrackerWords(R.string.track_food, R.plurals.track_meals, R.string.track_hint_food),
-    Tracker.Weight to TrackerWords(R.string.track_weight, R.plurals.track_kilos, R.string.track_hint_weight),
-    Tracker.BloodPressure to TrackerWords(R.string.track_pressure, R.plurals.track_readings, R.string.track_hint_pressure),
-    Tracker.Steps to TrackerWords(R.string.track_steps, R.plurals.track_steps_count, R.string.track_hint_number),
-    Tracker.Journal to TrackerWords(R.string.track_journal, R.plurals.track_lines, R.string.track_hint_journal),
+    Tracker.Water to TrackerWords(R.string.track_water, R.plurals.track_glasses, R.string.track_hint_number, Icons.Filled.WaterDrop),
+    Tracker.Sleep to TrackerWords(R.string.track_sleep, R.plurals.track_hours, R.string.track_hint_hours, Icons.Filled.Bedtime),
+    Tracker.Meditation to TrackerWords(R.string.track_meditation, R.plurals.track_minutes, R.string.track_hint_minutes, Icons.Filled.SelfImprovement),
+    Tracker.Food to TrackerWords(R.string.track_food, R.plurals.track_meals, R.string.track_hint_food, Icons.Filled.Restaurant),
+    Tracker.Weight to TrackerWords(R.string.track_weight, R.plurals.track_kilos, R.string.track_hint_weight, Icons.Filled.MonitorWeight),
+    Tracker.BloodPressure to TrackerWords(R.string.track_pressure, R.plurals.track_readings, R.string.track_hint_pressure, Icons.Filled.MonitorHeart),
+    Tracker.Steps to TrackerWords(R.string.track_steps, R.plurals.track_steps_count, R.string.track_hint_number, Icons.AutoMirrored.Filled.DirectionsWalk),
+    Tracker.Journal to TrackerWords(R.string.track_journal, R.plurals.track_lines, R.string.track_hint_journal, Icons.AutoMirrored.Filled.MenuBook),
 )
 
 /** Whole numbers are shown without a decimal point, and others with one place: "7" and "71.5". */
@@ -290,7 +301,7 @@ fun TrackScreen(onBack: () -> Unit, onOpen: (Tracker, LocalDate) -> Unit, viewMo
         items(week, key = { it.tracker.key }) { span ->
             val words = Words[span.tracker] ?: return@items
             val day = span.days.getOrNull(index) ?: return@items
-            ValueRow(label = stringResource(words.name), value = day.summary.worded(words), onClick = { onOpen(span.tracker, picked) })
+            ValueRow(label = stringResource(words.name), value = day.summary.worded(words), onClick = { onOpen(span.tracker, picked) }, icon = words.icon)
         }
     }
 }
