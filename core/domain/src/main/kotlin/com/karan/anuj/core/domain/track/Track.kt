@@ -31,6 +31,11 @@ sealed class Tracker(val key: String, val quickAmounts: List<Double> = emptyList
         override fun summary(entries: List<TrackEntry>) = TrackSummary.Total(entries.sumOf { it.amount ?: 0.0 })
     }
 
+    /** Minutes spent meditating; several sittings add up. */
+    data object Meditation : Tracker("MEDITATION", quickAmounts = listOf(5.0, 10.0, 15.0, 20.0)) {
+        override fun summary(entries: List<TrackEntry>) = TrackSummary.Total(entries.sumOf { it.amount ?: 0.0 })
+    }
+
     /** Steps walked; several entries add up. */
     data object Steps : Tracker("STEPS", quickAmounts = listOf(1_000.0, 5_000.0)) {
         override fun summary(entries: List<TrackEntry>) = TrackSummary.Total(entries.sumOf { it.amount ?: 0.0 })
@@ -68,7 +73,7 @@ sealed class Tracker(val key: String, val quickAmounts: List<Double> = emptyList
          * class loads: the trackers are objects of this class, so reading
          * them while it is still loading would find them not made yet.
          */
-        val all: List<Tracker> by lazy { listOf(Water, Sleep, Food, Weight, BloodPressure, Steps, Journal) }
+        val all: List<Tracker> by lazy { listOf(Steps, Sleep, Water, Meditation, Food, Weight, BloodPressure, Journal) }
 
         fun named(key: String): Tracker? = all.firstOrNull { it.key == key }
     }
@@ -161,6 +166,16 @@ class RecordTrackEntryUseCase @Inject constructor(
         val text = said.trim()
         if (text.isEmpty()) return
         if (tracker.takesWords) save(tracker, null, text) else text.replace(',', '.').toDoubleOrNull()?.let { amount(tracker, it) }
+    }
+
+    /**
+     * Records one stretch of sleep. A day can have several (a night, a nap);
+     * each is its own entry and the Sleep tracker adds them up.
+     *
+     * @param label the stretch as the user reads it, such as its two clock times
+     */
+    suspend fun sleep(fromMillis: Long, untilMillis: Long, label: String) {
+        restedHours(fromMillis, untilMillis, minimumHours = 0.0)?.takeIf { it > 0 }?.let { save(Tracker.Sleep, it, label) }
     }
 
     private suspend fun save(tracker: Tracker, amount: Double?, text: String) {

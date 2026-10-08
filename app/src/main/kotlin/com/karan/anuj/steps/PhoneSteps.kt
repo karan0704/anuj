@@ -104,9 +104,16 @@ class DataStoreStepReadingStore @Inject constructor(@ApplicationContext private 
         context.stepStore.edit { it[ON] = on }
     }
 
+    override suspend fun isSleepOn(): Boolean = context.stepStore.data.first()[SLEEP_ON] ?: false
+
+    override suspend fun setSleepOn(on: Boolean) {
+        context.stepStore.edit { it[SLEEP_ON] = on }
+    }
+
     private companion object {
         val LAST_TOTAL = longPreferencesKey("last_total")
         val ON = booleanPreferencesKey("counting_on")
+        val SLEEP_ON = booleanPreferencesKey("sleep_asking_on")
     }
 }
 

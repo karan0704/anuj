@@ -75,6 +75,16 @@ This file is the hand-over between sessions and between coding tools. It holds w
 * To confirm with him: its two notification channels are outside the reminder categories; three hours is a constant; MIUI needs Autostart and no battery restriction for it to survive.
 * Not yet seen running on the phone.
 
+## Steps And Sleep, Done Properly (2026-10-08, night)
+* He found the first version thin ("why do I have to reinvent the wheel every time"). Lesson: for a thing every phone already has a well-known form of (a step counter, a sleep log), build that known form the first time: figure, goal, progress, start and stop, status, and a notification that says something.
+* Steps card: large figure, goal bar (6,000, a constant), rough km and kcal, a status line, Start / Stop / Refresh. Refresh restarts the watcher for when MIUI has stopped it.
+* Sleep card: its own switch for the sleep question, and "Add sleep by its times" (two clocks). Sleep is several stretches a day that add up; each shows its two times.
+* The watcher's notification shows today's steps and opens the app. The two jobs are switched on separately (`counting_on`, `sleep_asking_on`); the watcher runs while either is on.
+* Meditation added as a tracker (minutes, sittings add up). Order of cards: steps, sleep, water, meditation, food, weight, blood pressure, journal.
+* The sleep question cannot know about stretches from before it was switched on; he asked why yesterday was not asked about.
+* Never start the app with `adb shell monkey`: it switches the phone's auto-rotate off. Use `adb shell am start -n com.karan.anuj/.MainActivity`.
+* **He now wants the UI decided before more is built: a dashboard, and where each section lives.** Propose a layout and agree it with him first.
+
 ## What Is Next, In Order
 The plan is the lettered table in `features.md`, "Work Agreed On 2026-10-06".
 1. **His feedback on phase A** on the phone.

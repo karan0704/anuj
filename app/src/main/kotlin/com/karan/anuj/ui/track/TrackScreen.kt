@@ -44,6 +44,7 @@ import com.karan.anuj.core.domain.track.CountStepsUseCase
 import com.karan.anuj.core.domain.track.DeleteTrackEntryUseCase
 import com.karan.anuj.core.domain.track.ObserveTrackedDayUseCase
 import com.karan.anuj.core.domain.track.RecordTrackEntryUseCase
+import com.karan.anuj.core.domain.track.StepFigures
 import com.karan.anuj.core.domain.track.StepReadingStore
 import com.karan.anuj.core.domain.track.StepSource
 import com.karan.anuj.core.domain.track.TrackEntry
@@ -58,10 +59,12 @@ import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.core.ui.components.fieldCard
 import com.karan.anuj.steps.StepCountWorker
 import com.karan.anuj.steps.WatchService
+import com.karan.anuj.steps.sleepLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.DecimalFormat
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -106,12 +109,49 @@ class TrackViewModel @Inject constructor(
     val counting: StateFlow<Boolean?> = _counting.asStateFlow()
 
     init {
-        viewModelScope.launch { _counting.value = stepStore.isOn() && stepSource.permitted }
+        viewModelScope.launch {
+            _counting.value = stepStore.isOn() && stepSource.permitted
+            _sleepAsking.value = stepStore.isSleepOn()
+        }
     }
 
-    fun setCounting(on: Boolean) {
+    /** Whether the user wants the sleep question; null until that has been read. */
+    private val _sleepAsking = MutableStateFlow<Boolean?>(null)
+    val sleepAsking: StateFlow<Boolean?> = _sleepAsking.asStateFlow()
+
+    /** True while the watcher is alive, so the Steps card can say when the phone has stopped it. */
+    val watcherRunning: StateFlow<Boolean> = WatchService.running
+
+    /**
+     * Each switch is written before [then] runs, because the watcher reads
+     * what is switched on as it starts.
+     */
+    fun setCounting(on: Boolean, then: () -> Unit) {
         _counting.value = on
-        writes.launch { stepStore.setOn(on) }
+        writes.launch {
+            stepStore.setOn(on)
+            then()
+        }
+    }
+
+    fun setSleepAsking(on: Boolean, then: () -> Unit) {
+        _sleepAsking.value = on
+        writes.launch {
+            stepStore.setSleepOn(on)
+            then()
+        }
+    }
+
+    /**
+     * Records a stretch of sleep from its two clock times. It is taken to have
+     * ended today; a beginning later in the day than the end began yesterday.
+     */
+    fun addSleep(from: LocalTime, until: LocalTime) = writes.launch {
+        val ended = today.atTime(until).atZone(zone)
+        val began = (if (from < until) today else today.minusDays(1)).atTime(from).atZone(zone)
+        val fromMillis = began.toInstant().toEpochMilli()
+        val untilMillis = ended.toInstant().toEpochMilli()
+        record.sleep(fromMillis, untilMillis, sleepLabel(fromMillis, untilMillis))
     }
 
     /** Brings the Steps card up to date with what the phone has counted since the last reading. */
@@ -149,6 +189,7 @@ private class TrackerWords(@StringRes val name: Int, val unit: Int, @StringRes v
 private val Words: Map<Tracker, TrackerWords> = mapOf(
     Tracker.Water to TrackerWords(R.string.track_water, R.plurals.track_glasses, R.string.track_hint_number),
     Tracker.Sleep to TrackerWords(R.string.track_sleep, R.plurals.track_hours, R.string.track_hint_hours),
+    Tracker.Meditation to TrackerWords(R.string.track_meditation, R.plurals.track_minutes, R.string.track_hint_minutes),
     Tracker.Food to TrackerWords(R.string.track_food, R.plurals.track_meals, R.string.track_hint_food),
     Tracker.Weight to TrackerWords(R.string.track_weight, R.plurals.track_kilos, R.string.track_hint_weight),
     Tracker.BloodPressure to TrackerWords(R.string.track_pressure, R.plurals.track_readings, R.string.track_hint_pressure),
@@ -190,15 +231,18 @@ fun TrackScreen(onBack: () -> Unit, viewModel: TrackViewModel = hiltViewModel())
     val day by viewModel.day.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val counting by viewModel.counting.collectAsStateWithLifecycle()
-    /** Switching on starts the watcher, which listens for steps all the time, and a now-and-then reading as a fallback. */
+    val sleepAsking by viewModel.sleepAsking.collectAsStateWithLifecycle()
+    val watcherRunning by viewModel.watcherRunning.collectAsStateWithLifecycle()
+    /** The watcher runs while either of its two jobs is switched on, and is started afresh so it takes up the change. */
+    fun watch(steps: Boolean, sleep: Boolean) {
+        if (steps || sleep) WatchService.restart(context) else WatchService.stop(context)
+    }
     val startCounting = {
-        viewModel.setCounting(true)
-        WatchService.start(context)
+        viewModel.setCounting(true) { watch(steps = true, sleep = sleepAsking == true) }
         StepCountWorker.schedule(context)
     }
     val stopCounting = {
-        viewModel.setCounting(false)
-        WatchService.stop(context)
+        viewModel.setCounting(false) { watch(steps = false, sleep = sleepAsking == true) }
         StepCountWorker.cancel(context)
     }
     val askToCount = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) startCounting() }
@@ -211,21 +255,32 @@ fun TrackScreen(onBack: () -> Unit, viewModel: TrackViewModel = hiltViewModel())
                 onAmount = { viewModel.add(tracked.tracker, it) },
                 onSaid = { viewModel.add(tracked.tracker, it) },
                 onDelete = viewModel::delete,
-                automatic = if (tracked.tracker == Tracker.Steps && viewModel.canCountSteps) {
-                    {
-                        AssistChip(
-                            onClick = {
-                                when {
-                                    counting == true -> stopCounting()
-                                    viewModel.mayCountSteps -> startCounting()
-                                    else -> askToCount.launch(Manifest.permission.ACTIVITY_RECOGNITION)
-                                }
-                            },
-                            label = { Text(stringResource(if (counting == true) R.string.track_steps_auto_on else R.string.track_steps_auto_off)) },
-                        )
+                automatic = when {
+                    tracked.tracker == Tracker.Steps && viewModel.canCountSteps -> {
+                        {
+                            StepsPanel(
+                                figures = StepFigures(((tracked.summary as? TrackSummary.Total)?.amount ?: 0.0).toInt()),
+                                state = when {
+                                    counting != true -> CountingState.OFF
+                                    watcherRunning -> CountingState.COUNTING
+                                    else -> CountingState.STOPPED_BY_PHONE
+                                },
+                                onStart = { if (viewModel.mayCountSteps) startCounting() else askToCount.launch(Manifest.permission.ACTIVITY_RECOGNITION) },
+                                onStop = stopCounting,
+                                onRefresh = startCounting,
+                            )
+                        }
                     }
-                } else {
-                    null
+                    tracked.tracker == Tracker.Sleep -> {
+                        {
+                            SleepPanel(
+                                asking = sleepAsking == true,
+                                onAsking = { on -> viewModel.setSleepAsking(on) { watch(steps = counting == true, sleep = on) } },
+                                onAdd = viewModel::addSleep,
+                            )
+                        }
+                    }
+                    else -> null
                 },
             )
         }
@@ -299,7 +354,9 @@ private fun TrackerCard(
 @Composable
 private fun EntryLine(entry: TrackEntry, words: TrackerWords, onDelete: () -> Unit) {
     val time = Instant.ofEpochMilli(entry.at).atZone(ZoneId.systemDefault()).format(EntryTimeFormat)
-    val what = entry.amount?.let { pluralStringResource(words.unit, it.toInt(), AmountFormat.format(it)) } ?: entry.text
+    /** An amount that came with a note (a stretch of sleep with its two times) shows both. */
+    val amount = entry.amount?.let { pluralStringResource(words.unit, it.toInt(), AmountFormat.format(it)) }
+    val what = listOfNotNull(amount, entry.text.takeIf { it.isNotBlank() }).joinToString("  ·  ")
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = ScreenPadding / 4)) {
         Text("$time  ·  $what", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         IconButton(onClick = onDelete) {

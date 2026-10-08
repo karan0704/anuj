@@ -34,6 +34,8 @@ class StepsTest {
 
         override suspend fun isOn() = true
         override suspend fun setOn(on: Boolean) = Unit
+        override suspend fun isSleepOn() = true
+        override suspend fun setSleepOn(on: Boolean) = Unit
     }
     private var now = MILLIS_PER_DAY * 10 + 1_000
     private val count = CountStepsUseCase(phone, store, entries, { now }, { ZoneOffset.UTC })
@@ -106,6 +108,14 @@ class StepsTest {
         assertEquals(null, restedHours(0, 2 * hour, minimumHours = 3.0))
         assertEquals(7.25, restedHours(0, 7 * hour + 16 * 60_000, minimumHours = 3.0))
         assertEquals(3.0, restedHours(hour, 4 * hour, minimumHours = 3.0))
+    }
+
+    @Test
+    fun `a day's steps are measured against the goal and never show more than a full bar`() {
+        assertEquals(0.5f, StepFigures(3_000, goal = 6_000).progress)
+        assertEquals(1f, StepFigures(9_000, goal = 6_000).progress)
+        assertEquals(3.0, StepFigures(4_000).kilometres, 0.001)
+        assertEquals(160.0, StepFigures(4_000).kilocalories, 0.001)
     }
 
     private companion object {

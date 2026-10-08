@@ -31,6 +31,34 @@ interface StepReadingStore {
     suspend fun isOn(): Boolean
 
     suspend fun setOn(on: Boolean)
+
+    /** Whether the user wants to be asked about sleep after the phone has lain untouched. Off until they say so. */
+    suspend fun isSleepOn(): Boolean
+
+    suspend fun setSleepOn(on: Boolean)
+}
+
+/**
+ * A day's steps, and what they come to.
+ *
+ * The distance and the energy are rough: they assume an average stride and
+ * an average body, as every step counter without more to go on does.
+ *
+ * @property goal the number of steps the day aims for
+ */
+data class StepFigures(val steps: Int, val goal: Int = DEFAULT_GOAL) {
+    /** How far towards the goal, from 0 to 1; a day past its goal stays at 1. */
+    val progress: Float get() = if (goal <= 0) 0f else (steps.toFloat() / goal).coerceIn(0f, 1f)
+    val kilometres: Double get() = steps * METRES_PER_STEP / METRES_PER_KILOMETRE
+    val kilocalories: Double get() = steps * KILOCALORIES_PER_STEP
+
+    companion object {
+        /** Assumption pending confirmation: it should become a setting. */
+        const val DEFAULT_GOAL = 6_000
+        private const val METRES_PER_STEP = 0.75
+        private const val METRES_PER_KILOMETRE = 1_000.0
+        private const val KILOCALORIES_PER_STEP = 0.04
+    }
 }
 
 /**

@@ -88,6 +88,26 @@ class TrackTest {
     }
 
     @Test
+    fun `two sittings of meditation add up in minutes`() = runTest {
+        record.amount(Tracker.Meditation, 10.0)
+        now = 200
+        record.words(Tracker.Meditation, "15")
+
+        assertEquals(TrackSummary.Total(25.0), summaryOf(Tracker.Meditation))
+    }
+
+    @Test
+    fun `a night and a nap are two entries that add up`() = runTest {
+        val hour = 3_600_000L
+        record.sleep(0, 7 * hour, "11:00 PM – 6:00 AM")
+        now = 200
+        record.sleep(0, hour + hour / 2, "2:00 PM – 3:30 PM")
+
+        assertEquals(TrackSummary.Total(8.5), summaryOf(Tracker.Sleep))
+        assertEquals(listOf("2:00 PM – 3:30 PM", "11:00 PM – 6:00 AM"), day(0, 1_000).first().first { it.tracker == Tracker.Sleep }.entries.map { it.text })
+    }
+
+    @Test
     fun `a deleted entry and one from another day are left out`() = runTest {
         record.amount(Tracker.Water, 1.0)
         now = 5_000
