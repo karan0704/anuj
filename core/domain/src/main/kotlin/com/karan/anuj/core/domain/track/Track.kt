@@ -147,14 +147,59 @@ class ObserveTrackedDayUseCase @Inject constructor(private val entries: TrackRep
     }
 }
 
+/**
+ * How large a day's summary is, for drawing days side by side. A day that
+ * holds words and no number counts as one, so it shows as written on.
+ */
+val TrackSummary.size: Double
+    get() = when (this) {
+        TrackSummary.Nothing -> 0.0
+        is TrackSummary.Total -> amount
+        is TrackSummary.Latest -> amount
+        is TrackSummary.Words -> 1.0
+        is TrackSummary.Count -> entries.toDouble()
+    }
+
+/** One tracker over a run of days, oldest first. */
+data class TrackedSpan(val tracker: Tracker, val days: List<TrackedDay>)
+
+class ObserveTrackedDaysUseCase @Inject constructor(private val entries: TrackRepository) {
+    /**
+     * Every tracker, in showing order, with each day of the run summed up on
+     * its own.
+     *
+     * @param dayEdges the instant each day begins, oldest first, and last the instant the run ends;
+     * so seven days are given as eight instants. They are instants and not counted in hours,
+     * because a day the clocks change on is not 24 hours long
+     */
+    operator fun invoke(dayEdges: List<Long>): Flow<List<TrackedSpan>> =
+        entries.observeBetween(dayEdges.first(), dayEdges.last()).map { recorded ->
+            val byTracker = recorded.groupBy { it.tracker }
+            Tracker.all.map { tracker ->
+                val own = byTracker[tracker].orEmpty()
+                TrackedSpan(
+                    tracker,
+                    dayEdges.zipWithNext { from, until ->
+                        val ofDay = own.filter { it.at in from until until }
+                        TrackedDay(tracker, ofDay, tracker.summary(ofDay))
+                    },
+                )
+            }
+        }
+}
+
 class RecordTrackEntryUseCase @Inject constructor(
     private val entries: TrackRepository,
     private val ids: IdGenerator,
     private val time: TimeSource,
 ) {
-    /** Records a number. Nothing is recorded for a number that is not above zero. */
-    suspend fun amount(tracker: Tracker, amount: Double) {
-        if (amount > 0) save(tracker, amount, "")
+    /**
+     * Records a number. Nothing is recorded for a number that is not above zero.
+     *
+     * @param at the moment it belongs to, for something put in afterwards on an earlier day; now when left out
+     */
+    suspend fun amount(tracker: Tracker, amount: Double, at: Long? = null) {
+        if (amount > 0) save(tracker, amount, "", at)
     }
 
     /**
@@ -162,10 +207,10 @@ class RecordTrackEntryUseCase @Inject constructor(
      * number and ignores anything that is not one; a tracker that takes
      * words keeps it as it is.
      */
-    suspend fun words(tracker: Tracker, said: String) {
+    suspend fun words(tracker: Tracker, said: String, at: Long? = null) {
         val text = said.trim()
         if (text.isEmpty()) return
-        if (tracker.takesWords) save(tracker, null, text) else text.replace(',', '.').toDoubleOrNull()?.let { amount(tracker, it) }
+        if (tracker.takesWords) save(tracker, null, text, at) else text.replace(',', '.').toDoubleOrNull()?.let { amount(tracker, it, at) }
     }
 
     /**
@@ -184,13 +229,13 @@ class RecordTrackEntryUseCase @Inject constructor(
      *
      * @param label the stretch as the user reads it, such as its two clock times
      */
-    suspend fun sleep(fromMillis: Long, untilMillis: Long, label: String) {
-        restedHours(fromMillis, untilMillis, minimumHours = 0.0)?.takeIf { it > 0 }?.let { save(Tracker.Sleep, it, label) }
+    suspend fun sleep(fromMillis: Long, untilMillis: Long, label: String, at: Long? = null) {
+        restedHours(fromMillis, untilMillis, minimumHours = 0.0)?.takeIf { it > 0 }?.let { save(Tracker.Sleep, it, label, at) }
     }
 
-    private suspend fun save(tracker: Tracker, amount: Double?, text: String) {
+    private suspend fun save(tracker: Tracker, amount: Double?, text: String, at: Long? = null) {
         val now = time.nowMillis()
-        entries.save(TrackEntry(ids.newId(), tracker, amount, text, at = now, stamps = RecordStamps.created(now)))
+        entries.save(TrackEntry(ids.newId(), tracker, amount, text, at = at ?: now, stamps = RecordStamps.created(now)))
     }
 }
 

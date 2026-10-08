@@ -155,3 +155,17 @@ He asked for the layout to be decided before more is built. This is what was agr
 6. Is there an undo?
 7. With the keyboard open, are the focused field and its button both visible?
 8. Does it still fit at the Extra large text size and in dark theme?
+
+## One Page, One Job (agreed with the developer on 2026-10-08)
+The developer found the screens overwhelming: every option was on the page at once. These rules came out of that and apply to every screen, old and new.
+
+1. **A page that lists things only lists them.** Each thing is one `ValueRow`: its name on the left, what it comes to on the right, an arrow. No buttons, fields or switches on a list page.
+2. **A thing's controls live on its own page**, opened by tapping its row. All pages of one kind have the same shape, in the same order. For a tracker: week strip, the figure, week bars, add buttons, entries.
+3. **At most one filled button on a page**, for the way used most; the others are outlined.
+4. **Typing happens in a sheet**, opened by a button. A page does not show a text field waiting to be used.
+5. **Settings of a section are behind a gear** in that section's bar, not among its content.
+6. **A day is changed in one place:** the `WeekStrip` under the bar. It shows today and the six days before, today last.
+7. **Spacing is only `TextGap`, `RowGap`, `GroupGap`, `ScreenPadding` and `ChipSpacing`.** A hand-typed gap is a mistake. So is a scroll that does not use the shared frame or `rememberGlideFling()`.
+8. **Before a screen is built or redone, it is sketched and he picks.** He chose rows over tiles, the week strip, and to keep the colours.
+
+Not taken from the pictures he sent: photographs, 3D figures, avatars, banners, and titles fixed at the very top (the thumb rules above stand).

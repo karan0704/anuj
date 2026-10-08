@@ -88,6 +88,22 @@ class TrackTest {
     }
 
     @Test
+    fun `a run of days is summed up day by day, and an entry put in afterwards lands on its own day`() = runTest {
+        now = 350
+        record.amount(Tracker.Water, 1.0)
+        record.amount(Tracker.Water, 2.0, at = 150)
+        record.words(Tracker.Food, "Poha", at = 250)
+
+        val spans = ObserveTrackedDaysUseCase(repository)(listOf(100, 200, 300, 400)).first()
+        val water = spans.first { it.tracker == Tracker.Water }
+        val food = spans.first { it.tracker == Tracker.Food }
+
+        assertEquals(listOf(2.0, 0.0, 1.0), water.days.map { it.summary.size })
+        assertEquals(listOf(0.0, 1.0, 0.0), food.days.map { it.summary.size })
+        assertEquals(listOf("Poha"), food.days[1].entries.map { it.text })
+    }
+
+    @Test
     fun `two sittings of meditation add up in minutes`() = runTest {
         record.amount(Tracker.Meditation, 10.0)
         now = 200

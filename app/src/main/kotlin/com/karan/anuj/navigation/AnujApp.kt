@@ -33,6 +33,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.karan.anuj.R
 import com.karan.anuj.core.domain.task.TaskId
+import com.karan.anuj.core.domain.track.Tracker
 import com.karan.anuj.core.ui.components.AnujScaffold
 import com.karan.anuj.core.ui.components.CompactNavItem
 import com.karan.anuj.core.ui.components.CompactNavigationBar
@@ -75,6 +76,9 @@ import com.karan.anuj.ui.settings.SettingsScreen
 import com.karan.anuj.ui.settings.SettingsSection
 import com.karan.anuj.ui.settings.SettingsSectionScreen
 import com.karan.anuj.ui.track.TrackScreen
+import com.karan.anuj.ui.track.TrackViewModel
+import com.karan.anuj.ui.track.TrackerScreen
+import java.time.LocalDate
 
 /**
  * A tab in the bottom bar: the day at a glance, and the three places that are used all day. Settings
@@ -105,6 +109,11 @@ private object Routes {
     const val SCREEN_TEXT = "screen-text"
     const val NOTES = "notes"
     const val TRACK = "track"
+    const val TRACKER_ARG = "tracker"
+    const val TRACKER_PATTERN = "$TRACK/{$TRACKER_ARG}?${TrackViewModel.DAY_ARG}={${TrackViewModel.DAY_ARG}}"
+
+    fun tracker(tracker: Tracker, day: LocalDate) = "$TRACK/${tracker.key}?${TrackViewModel.DAY_ARG}=${day.toEpochDay()}"
+
     const val AGENDA = "agenda"
     const val MEDITATION = "meditation"
     const val HISTORY = "settings/history"
@@ -151,6 +160,7 @@ fun AnujApp(
     val openTrack = { navController.navigate(Routes.TRACK) }
     val openAgenda = { navController.navigate(Routes.AGENDA) }
     val openMeditation = { navController.navigate(Routes.MEDITATION) }
+    val openTracker: (Tracker, LocalDate) -> Unit = { tracker, day -> navController.navigate(Routes.tracker(tracker, day)) }
     val menuLinks = MenuLinks(trash = openTrash, settings = openSettings, guide = openGuide, screenText = openScreenText, notes = openNotes, track = openTrack, agenda = openAgenda)
 
     LifecycleStartEffect(Unit) {
@@ -210,11 +220,10 @@ fun AnujApp(
                 DashboardScreen(
                     links = DashboardLinks(
                         tasks = { navController.switchTab(TopLevelDestination.HOME.route) },
-                        track = openTrack,
+                        tracker = openTracker,
                         inbox = { navController.switchTab(TopLevelDestination.INBOX.route) },
                         notes = openNotes,
                         agenda = openAgenda,
-                        meditation = openMeditation,
                     ),
                     actions = { AppMenuButton(menuLinks) },
                 )
@@ -265,7 +274,23 @@ fun AnujApp(
                 AgendaScreen(onBack = navController::popBackStack, onOpenTask = openTask)
             }
             composable(Routes.TRACK) {
-                TrackScreen(onBack = navController::popBackStack, onOpenMeditation = openMeditation)
+                TrackScreen(onBack = navController::popBackStack, onOpen = openTracker)
+            }
+            composable(
+                route = Routes.TRACKER_PATTERN,
+                arguments = listOf(
+                    navArgument(Routes.TRACKER_ARG) { type = NavType.StringType },
+                    navArgument(TrackViewModel.DAY_ARG) {
+                        type = NavType.LongType
+                        defaultValue = TrackViewModel.NO_DAY
+                    },
+                ),
+            ) { entry ->
+                TrackerScreen(
+                    trackerKey = entry.arguments?.getString(Routes.TRACKER_ARG).orEmpty(),
+                    onBack = navController::popBackStack,
+                    onOpenMeditation = openMeditation,
+                )
             }
             composable(Routes.NOTES) {
                 NotesScreen(snackbar = snackbar, onBack = navController::popBackStack)

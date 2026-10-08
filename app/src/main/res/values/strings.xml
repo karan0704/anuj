@@ -13,6 +13,7 @@
     <string name="dashboard_night">Good night</string>
     <string name="dashboard_tasks">Today\'s list</string>
     <string name="dashboard_no_tasks">Nothing is due today</string>
+    <string name="dashboard_no_tasks_that_day">Nothing was due</string>
     <string name="dashboard_tasks_done">%1$d of %2$d done</string>
     <string name="dashboard_percent">%1$d%%</string>
     <string name="dashboard_next">Next: %1$s  %2$s</string>
@@ -35,7 +36,14 @@
     <!-- Tracking -->
     <string name="track_title">Track</string>
     <string name="track_detail">Steps, sleep, water, meditation, food, weight, blood pressure, journal</string>
-    <string name="track_days_before">Last 6 days:   %1$s</string>
+    <string name="track_nothing_that_day">Nothing recorded</string>
+    <string name="track_week_spoken">The last seven days: %1$s</string>
+    <string name="track_other_amount">Other amount</string>
+    <string name="track_add_by_hand">Add steps yourself</string>
+    <string name="track_add">Add</string>
+    <string name="track_save">Save</string>
+    <string name="track_entries_today">Today</string>
+    <string name="track_settings_of">%1$s settings</string>
     <string name="agenda_title">Coming up</string>
     <string name="agenda_detail">Every task with a day, day by day</string>
     <string name="agenda_empty">No task has a day yet.</string>

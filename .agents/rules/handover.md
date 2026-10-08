@@ -90,6 +90,25 @@ This file is the hand-over between sessions and between coding tools. It holds w
 * Built: `DashboardScreen` as the first tab and the start screen; the walk-through test now taps Tasks after first run.
 * Open: auto-rotate was found off twice after installs; `monkey` was blamed, then it was off again after an install that used `am start`. Cause not known. Read `settings get system accelerometer_rotation` before and after an install to find out.
 
+## READ FIRST: The Look Was Redone On The Evening Of 2026-10-08
+He looked at the new screens and said: scroll feel differs between screens, the gap rule is not followed, and the pages are overwhelming ("not like giving all option at a time"). He sent six pictures of health and task apps as the direction. The agreed rule is in `ui.md` under "One Page, One Job". Read it before touching any screen.
+
+**His answers (asked with sketches, he picked):** Track is rows, one per line. A week strip of dates on Home and Track. Anuj's colours stay. Home is the ring and then all eight tracker rows. A tracker's own page is: figure, week bars, add buttons, entries, settings behind a gear. A past day can be looked at, added to and removed from. On a past day the ring shows that day's tasks.
+
+**Built and on the phone (installed 2026-10-08 17:56, starts with no crash, not yet looked at by him):**
+* `core/ui`: `ValueRow` (name, figure, arrow), `WeekStrip`, `WeekBars`. Every list-of-things page is made of `ValueRow`.
+* Home (`DashboardScreen`): week strip, tasks ring, eight rows, three chips. No add buttons.
+* Track (`TrackScreen`): week strip and eight rows only.
+* `TrackerScreen` (new, route `track/{tracker}?day=`): one page shape for all eight trackers. Typing is in a sheet; the sleep question switch is behind the gear on Sleep; Steps keeps Start / Stop / Refresh on the page, for today only.
+* `LastWeek` (in `TrackScreen.kt`) gives the seven days to all three screens. `ObserveTrackedDaysUseCase` sums a run of days; `RecordTrackEntryUseCase` takes `at` for an entry put in on an earlier day.
+
+**Found in the code and NOT fixed yet (he knows):**
+* Scroll: 12 places use plain `verticalScroll(rememberScrollState())` and so do not glide like the main screens: all 9 bottom sheets, the saved-text sheet, first-run, Templates, the ringing reminder screen. The fix is to give them `rememberGlideFling()`.
+* Gaps: only Home, Track, the tracker page and Meditation use `TextGap` / `RowGap` / `GroupGap`. Tasks, Notes, Screen text, Settings, Reminders, Coming up still have hand-typed numbers.
+* Still overwhelming and not redone: Meditation (he was offered: three choices first, Sit / Breathe / Japa, level and length asked after) and Task details (offered: label left, value right, description and subtasks closed until tapped). Ask before building either.
+
+**Guesses made in this round, to tell him and confirm:** the Meditation row opens the same tracker page as the others, with an "Open meditation" button on it (one more tap than before); the strip is the last seven days ending today, not a Monday-to-Sunday week; a day with nothing shows a dash in a row; an entry added to a past day is filed at the present time of day on that day; the Track list stays in the menu although Home now lists the same eight rows.
+
 ## START HERE: State At The End Of 2026-10-08
 * Branch `screen-text`, nothing pushed, working tree clean after the last commit. Database version 10.
 * **On the phone:** the build of `05c392e`, installed 2026-10-08 08:51, which holds everything built so far including the Meditation page and Find sleep. It starts with no crash; he has not yet said what he saw. Install with `adb install -r app/build/outputs/apk/debug/app-debug.apk`, start with `adb shell am start -n com.karan.anuj/.MainActivity`, never with `monkey`.
