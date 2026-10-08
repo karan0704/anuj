@@ -95,9 +95,36 @@ This file is the hand-over between sessions and between coding tools. It holds w
 * **On the phone:** the build of `a1db414` (Home tab). **Not on the phone:** the commit after it (Meditation page, Find sleep). Install with `adb install -r app/build/outputs/apk/debug/app-debug.apk`, start with `adb shell am start -n com.karan.anuj/.MainActivity`, never with `monkey`.
 * He has looked at very little of what was built on 2026-10-07 and 2026-10-08. Expect a round of fixes when he does. The list to walk through with him: assistant (draw a box, tap a word, small menu, pause media), multi-select on Tasks, Inbox items absent from Tasks, cards and spacing, shared screen height, Notes and its key pad, the microphone staying on, the widget, Home, Track (steps Start / Stop / Refresh and the notification, sleep switch, add by times, find in 24 hours), Meditation (timer, four breathing exercises, japa), Coming up, text from a photo.
 * **How he wants to be worked with (said with anger, three times):** before building any new section, say what standard apps offer there, sketch the pages, ask him to choose, then build the whole well-known form. Ask every question; do not assume. Keep answers short. He also pasted an operating note saying the same: map before changing, ask at decision points.
-* **He asked for the same review of every section** ("check for every section what you can add like basic things"). A first list was given to him in chat on 2026-10-08 for Steps, Sleep, Water, Food, Weight, Blood pressure, Journal, Tasks, Reminders, Notes; he has not chosen yet. Do not build from it until he picks.
-* **Guesses still waiting for his answer:** the press flash switched off app-wide; three hours as the shortest stretch the sleep question asks about; one hour for Find sleep; 6,000 steps as the goal, with a fixed stride and energy per step; two seconds to start selecting tasks; the watcher's two notification channels outside the reminder categories; Hindi and Marathi text reading not added; a generated tone as the meditation bell; level lengths of 5, 10 and 20 minutes and the breathing counts per level.
+* **He asked for the same review of every section** ("check for every section what you can add like basic things"). The list offered to him is below, under "Basics Each Section Could Get"; he has not chosen yet. Do not build from it until he picks.
+* **Seven questions are waiting for his answer**, listed below under "Open Questions For The Developer". Other guesses he has not been asked about directly: one hour as the shortest stretch Find sleep offers; a fixed stride and energy per step; the watcher's two notification channels sitting outside the reminder categories; the breathing counts per level.
 * **Unknown:** what switches his auto-rotate off. It was off before and after an install that did not use `monkey`.
+
+## Open Questions For The Developer (asked 2026-10-08, not answered yet)
+Ask these again at the start of the next session; build nothing that depends on one until he answers.
+1. Press flash: it was switched off everywhere and the cards kept. Is that what he meant by "no background rectangle thing with animation"?
+2. Hindi and Marathi reading from pictures: add it, or not?
+3. Step goal: 6,000 was used. What number does he want?
+4. Sleep question: it asks after 3 hours untouched. Keep 3, or another number?
+5. Hold to select tasks: 2 seconds, as he said. Still right after trying it?
+6. Meditation lengths by level: 5, 10 and 20 minutes. Acceptable?
+7. Meditation bell: a plain phone tone, since the app has no bell sound file. Acceptable for now?
+
+## Basics Each Section Could Get (offered 2026-10-08; he has not chosen)
+What standard apps usually have that Anuj lacks. Nothing here is to be built until he says which rows and in what order.
+
+| Section | Standard basics not built |
+|---|---|
+| Steps | His own goal; height and weight for real distance and calories; hourly and weekly chart |
+| Sleep | Bedtime and wake-time goal; weekly average; no double entries when a stretch is found twice |
+| Water | Daily goal with progress; glass size in ml; a reminder tied to it |
+| Food | Meal type (breakfast, lunch, dinner, snack); a photo; favourites to add again |
+| Weight | Target weight; trend line; BMI |
+| Blood pressure | Separate upper, lower and pulse fields; normal-range colour; history list |
+| Journal | Mood for the day; one entry per day that can be reopened; search |
+| Tasks | Sort and filter; move several at once; priority colour |
+| Reminders | Snooze choices on the notification; a done count per day |
+| Notes | Folders or tags; checklists inside a note; share a note |
+| Meditation | Guided audio; interval bells; background sound; a daily reminder; a recorded bell |
 
 ## Meditation And Find Sleep (2026-10-08, last)
 * Meditation page (`MeditationScreen`): stats, level, a timed sitting, four led breathing exercises, a japa counter, sessions. Sessions are `track_entry` rows of the Meditation tracker with the kind as text; no new table. Rules in `core/domain/meditate/Meditation.kt`.
