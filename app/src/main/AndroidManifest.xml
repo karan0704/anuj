@@ -8,6 +8,15 @@
     <!-- Asked for only when the user switches on automatic step counting on the Track screen, never at install. -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
 
+    <!--
+        Lets the app read the phone's own record of when the screen was on and off, to offer
+        past stretches of rest as sleep. It does nothing until the user allows it in the
+        phone's "usage access" list, which the app opens when the user asks to find sleep.
+    -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
     <!-- For the watcher that listens for steps and notices long stretches with the screen off. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />

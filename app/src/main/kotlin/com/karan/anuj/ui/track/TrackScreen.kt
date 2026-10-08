@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +45,7 @@ import com.karan.anuj.core.domain.track.CountStepsUseCase
 import com.karan.anuj.core.domain.track.DeleteTrackEntryUseCase
 import com.karan.anuj.core.domain.track.ObserveTrackedDayUseCase
 import com.karan.anuj.core.domain.track.RecordTrackEntryUseCase
+import com.karan.anuj.core.domain.track.RestStretch
 import com.karan.anuj.core.domain.track.StepFigures
 import com.karan.anuj.core.domain.track.StepReadingStore
 import com.karan.anuj.core.domain.track.StepSource
@@ -57,6 +59,7 @@ import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.core.ui.components.fieldCard
+import com.karan.anuj.steps.PhoneRestHistory
 import com.karan.anuj.steps.StepCountWorker
 import com.karan.anuj.steps.WatchService
 import com.karan.anuj.steps.sleepLabel
@@ -79,6 +82,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Where a record is written so that it is kept even if the screen is left the moment after the tap. */
 @Singleton
@@ -99,6 +103,7 @@ class TrackViewModel @Inject constructor(
     private val countSteps: CountStepsUseCase,
     private val stepSource: StepSource,
     private val stepStore: StepReadingStore,
+    private val restHistory: PhoneRestHistory,
 ) : ViewModel() {
 
     val canCountSteps: Boolean get() = stepSource.available
@@ -118,6 +123,37 @@ class TrackViewModel @Inject constructor(
     /** Whether the user wants the sleep question; null until that has been read. */
     private val _sleepAsking = MutableStateFlow<Boolean?>(null)
     val sleepAsking: StateFlow<Boolean?> = _sleepAsking.asStateFlow()
+
+    val canFindSleep: Boolean get() = restHistory.supported
+
+    /** The stretches found in the phone's own record of the last day, for the user to pick from; null while none have been looked for. */
+    private val _found = MutableStateFlow<List<RestStretch>?>(null)
+    val found: StateFlow<List<RestStretch>?> = _found.asStateFlow()
+
+    /**
+     * Looks through the last twenty-four hours for stretches with the screen
+     * off. If the phone has not been told to let the app see that, its
+     * screen for allowing it is opened instead.
+     */
+    fun findSleep() {
+        if (!restHistory.allowed) {
+            restHistory.askToAllow()
+            return
+        }
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            _found.value = withContext(Dispatchers.IO) { restHistory.stretches(now - LOOK_BACK_MILLIS, now, SHORTEST_STRETCH_HOURS) }
+        }
+    }
+
+    fun closeFound() {
+        _found.value = null
+    }
+
+    fun addStretches(stretches: List<RestStretch>) = writes.launch {
+        stretches.forEach { record.sleep(it.fromMillis, it.untilMillis, sleepLabel(it.fromMillis, it.untilMillis)) }
+        _found.value = null
+    }
 
     /** True while the watcher is alive, so the Steps card can say when the phone has stopped it. */
     val watcherRunning: StateFlow<Boolean> = WatchService.running
@@ -175,6 +211,10 @@ class TrackViewModel @Inject constructor(
     private companion object {
         /** How many days before today each card looks back over. */
         const val DAYS_BEFORE = 6
+        const val LOOK_BACK_MILLIS = 24 * 60 * 60 * 1_000L
+
+        /** Shorter than the question's three hours on purpose: here the user picks, so a nap is offered too. */
+        const val SHORTEST_STRETCH_HOURS = 1.0
     }
 }
 
@@ -227,7 +267,7 @@ internal fun TrackSummary.worded(words: TrackerWords): String = when (this) {
  * here reminds or interrupts; it is only written to and read.
  */
 @Composable
-fun TrackScreen(onBack: () -> Unit, viewModel: TrackViewModel = hiltViewModel()) {
+fun TrackScreen(onBack: () -> Unit, onOpenMeditation: () -> Unit, viewModel: TrackViewModel = hiltViewModel()) {
     val day by viewModel.day.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val counting by viewModel.counting.collectAsStateWithLifecycle()
@@ -245,6 +285,8 @@ fun TrackScreen(onBack: () -> Unit, viewModel: TrackViewModel = hiltViewModel())
         viewModel.setCounting(false) { watch(steps = false, sleep = sleepAsking == true) }
         StepCountWorker.cancel(context)
     }
+    val found by viewModel.found.collectAsStateWithLifecycle()
+    found?.let { stretches -> FoundSleepSheet(stretches, onAdd = viewModel::addStretches, onClose = viewModel::closeFound) }
     val askToCount = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) startCounting() }
     OneHandList(title = stringResource(R.string.track_title), onBack = onBack) {
         items(day, key = { it.tracker.key }) { tracked ->
@@ -277,8 +319,13 @@ fun TrackScreen(onBack: () -> Unit, viewModel: TrackViewModel = hiltViewModel())
                                 asking = sleepAsking == true,
                                 onAsking = { on -> viewModel.setSleepAsking(on) { watch(steps = counting == true, sleep = on) } },
                                 onAdd = viewModel::addSleep,
+                                finding = viewModel.canFindSleep,
+                                onFind = viewModel::findSleep,
                             )
                         }
+                    }
+                    tracked.tracker == Tracker.Meditation -> {
+                        { Button(onClick = onOpenMeditation) { Text(stringResource(R.string.meditate_open)) } }
                     }
                     else -> null
                 },

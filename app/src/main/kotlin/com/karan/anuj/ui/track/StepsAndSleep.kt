@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -27,8 +28,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.karan.anuj.R
+import com.karan.anuj.core.domain.track.RestStretch
 import com.karan.anuj.core.domain.track.StepFigures
+import com.karan.anuj.core.domain.track.restedHours
+import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ClockDialog
+import com.karan.anuj.core.ui.components.PrimaryButton
+import com.karan.anuj.core.ui.components.SwitchRow
+import com.karan.anuj.steps.sleepLabel
 import java.text.DecimalFormat
 import java.time.LocalTime
 
@@ -96,10 +103,18 @@ private enum class SleepPick { NONE, FELL_ASLEEP, WOKE_UP }
  * lain untouched for a long stretch, and a way to put a stretch in by its
  * two times. A day can hold several stretches; they add up.
  *
+ * @param finding false on a phone too old to keep a record of its screen
+ * @param onFind looks through the phone's record of the last day for stretches to pick from
  * @param onAdd receives when sleep began and when it ended; an end earlier than the beginning means the sleep ran over midnight
  */
 @Composable
-fun SleepPanel(asking: Boolean, onAsking: (Boolean) -> Unit, onAdd: (from: LocalTime, until: LocalTime) -> Unit) {
+fun SleepPanel(
+    asking: Boolean,
+    onAsking: (Boolean) -> Unit,
+    onAdd: (from: LocalTime, until: LocalTime) -> Unit,
+    finding: Boolean,
+    onFind: () -> Unit,
+) {
     var picking by rememberSaveable { mutableStateOf(SleepPick.NONE) }
     var fellAsleep by rememberSaveable { mutableStateOf(LocalTime.of(23, 0).toSecondOfDay()) }
 
@@ -116,6 +131,7 @@ fun SleepPanel(asking: Boolean, onAsking: (Boolean) -> Unit, onAdd: (from: Local
             }
             Switch(checked = asking, onCheckedChange = null, modifier = Modifier.scale(0.8f))
         }
+        if (finding) Button(onClick = onFind) { Text(stringResource(R.string.sleep_find)) }
         OutlinedButton(onClick = { picking = SleepPick.FELL_ASLEEP }) { Text(stringResource(R.string.sleep_add)) }
     }
 
@@ -142,5 +158,40 @@ fun SleepPanel(asking: Boolean, onAsking: (Boolean) -> Unit, onAdd: (from: Local
             },
             onDismiss = { picking = SleepPick.NONE },
         )
+    }
+}
+
+private val StretchHours = DecimalFormat("0.##")
+
+/**
+ * The stretches the phone lay untouched in the last day, for picking the
+ * ones that were sleep. None is picked to begin with: the phone lying
+ * still is not proof of sleep, so each one is the user's to say.
+ */
+@Composable
+fun FoundSleepSheet(stretches: List<RestStretch>, onAdd: (List<RestStretch>) -> Unit, onClose: () -> Unit) {
+    var picked by remember(stretches) { mutableStateOf(emptySet<RestStretch>()) }
+    AnujBottomSheet(onDismiss = onClose, title = stringResource(R.string.sleep_found_title)) {
+        if (stretches.isEmpty()) {
+            Text(stringResource(R.string.sleep_found_none), style = MaterialTheme.typography.bodyLarge)
+        }
+        stretches.forEach { stretch ->
+            SwitchRow(
+                label = sleepLabel(stretch.fromMillis, stretch.untilMillis),
+                detail = stringResource(
+                    R.string.sleep_found_hours,
+                    StretchHours.format(restedHours(stretch.fromMillis, stretch.untilMillis, minimumHours = 0.0) ?: 0.0),
+                ),
+                checked = stretch in picked,
+                onChange = { on -> picked = if (on) picked + stretch else picked - stretch },
+            )
+        }
+        if (stretches.isNotEmpty()) {
+            PrimaryButton(
+                text = stringResource(R.string.sleep_found_add),
+                enabled = picked.isNotEmpty(),
+                onClick = { onAdd(stretches.filter { it in picked }) },
+            )
+        }
     }
 }

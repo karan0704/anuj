@@ -118,6 +118,27 @@ class StepsTest {
         assertEquals(160.0, StepFigures(4_000).kilocalories, 0.001)
     }
 
+    @Test
+    fun `long stretches with the screen off are picked out, newest first, short ones left`() {
+        val hour = 3_600_000L
+        val changes = listOf(
+            ScreenChange(1 * hour, on = true),
+            ScreenChange(2 * hour, on = false),
+            ScreenChange(9 * hour, on = true),
+            ScreenChange(10 * hour, on = false),
+            ScreenChange(10 * hour + 1, on = false),
+            ScreenChange(10 * hour + hour / 2, on = true),
+            ScreenChange(14 * hour, on = false),
+        )
+
+        val found = restStretches(changes, fromMillis = 0, untilMillis = 24 * hour, minimumHours = 1.0)
+
+        assertEquals(
+            listOf(RestStretch(14 * hour, 24 * hour), RestStretch(2 * hour, 9 * hour), RestStretch(0, 1 * hour)),
+            found,
+        )
+    }
+
     private companion object {
         const val MILLIS_PER_DAY = 86_400_000L
     }

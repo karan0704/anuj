@@ -169,6 +169,16 @@ class RecordTrackEntryUseCase @Inject constructor(
     }
 
     /**
+     * Records something that lasted a while and has a name: a sitting of
+     * meditation, a breathing exercise. Nothing is recorded for no time at all.
+     *
+     * @param note what it was, as the user reads it in the list
+     */
+    suspend fun session(tracker: Tracker, amount: Double, note: String) {
+        if (amount > 0) save(tracker, amount, note)
+    }
+
+    /**
      * Records one stretch of sleep. A day can have several (a night, a nap);
      * each is its own entry and the Sleep tracker adds them up.
      *

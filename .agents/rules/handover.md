@@ -90,6 +90,19 @@ This file is the hand-over between sessions and between coding tools. It holds w
 * Built: `DashboardScreen` as the first tab and the start screen; the walk-through test now taps Tasks after first run.
 * Open: auto-rotate was found off twice after installs; `monkey` was blamed, then it was off again after an install that used `am start`. Cause not known. Read `settings get system accelerometer_rotation` before and after an install to find out.
 
+## START HERE: State At The End Of 2026-10-08
+* Branch `screen-text`, nothing pushed, working tree clean after the last commit. Database version 10.
+* **On the phone:** the build of `a1db414` (Home tab). **Not on the phone:** the commit after it (Meditation page, Find sleep). Install with `adb install -r app/build/outputs/apk/debug/app-debug.apk`, start with `adb shell am start -n com.karan.anuj/.MainActivity`, never with `monkey`.
+* He has looked at very little of what was built on 2026-10-07 and 2026-10-08. Expect a round of fixes when he does. The list to walk through with him: assistant (draw a box, tap a word, small menu, pause media), multi-select on Tasks, Inbox items absent from Tasks, cards and spacing, shared screen height, Notes and its key pad, the microphone staying on, the widget, Home, Track (steps Start / Stop / Refresh and the notification, sleep switch, add by times, find in 24 hours), Meditation (timer, four breathing exercises, japa), Coming up, text from a photo.
+* **How he wants to be worked with (said with anger, three times):** before building any new section, say what standard apps offer there, sketch the pages, ask him to choose, then build the whole well-known form. Ask every question; do not assume. Keep answers short. He also pasted an operating note saying the same: map before changing, ask at decision points.
+* **He asked for the same review of every section** ("check for every section what you can add like basic things"). A first list was given to him in chat on 2026-10-08 for Steps, Sleep, Water, Food, Weight, Blood pressure, Journal, Tasks, Reminders, Notes; he has not chosen yet. Do not build from it until he picks.
+* **Guesses still waiting for his answer:** the press flash switched off app-wide; three hours as the shortest stretch the sleep question asks about; one hour for Find sleep; 6,000 steps as the goal, with a fixed stride and energy per step; two seconds to start selecting tasks; the watcher's two notification channels outside the reminder categories; Hindi and Marathi text reading not added; a generated tone as the meditation bell; level lengths of 5, 10 and 20 minutes and the breathing counts per level.
+* **Unknown:** what switches his auto-rotate off. It was off before and after an install that did not use `monkey`.
+
+## Meditation And Find Sleep (2026-10-08, last)
+* Meditation page (`MeditationScreen`): stats, level, a timed sitting, four led breathing exercises, a japa counter, sessions. Sessions are `track_entry` rows of the Meditation tracker with the kind as text; no new table. Rules in `core/domain/meditate/Meditation.kt`.
+* Find sleep: `PhoneRestHistory` reads `UsageStatsManager` screen events of the last 24 hours (needs usage access, which he must allow in the phone's list); `restStretches` picks stretches of an hour or more; he switches on the ones that were sleep.
+
 ## What Is Next, In Order
 The plan is the lettered table in `features.md`, "Work Agreed On 2026-10-06".
 1. **His feedback on phase A** on the phone.

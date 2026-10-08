@@ -2,6 +2,40 @@ package com.karan.anuj.core.domain.track
 
 import kotlin.math.roundToInt
 
+/** The screen going on or off, at a moment. */
+data class ScreenChange(val at: Long, val on: Boolean)
+
+/** A stretch in which the phone was not touched. */
+data class RestStretch(val fromMillis: Long, val untilMillis: Long)
+
+/**
+ * Picks out, from the screen's goings on and off, the stretches of
+ * [minimumHours] or more in which it stayed off. A screen that was
+ * already off when the record begins is taken to have been off since
+ * [fromMillis]; one still off at the end is taken to be off until
+ * [untilMillis]. With no change recorded at all, the screen was off throughout.
+ * The newest stretch comes first.
+ */
+fun restStretches(changes: List<ScreenChange>, fromMillis: Long, untilMillis: Long, minimumHours: Double): List<RestStretch> {
+    val found = mutableListOf<RestStretch>()
+    var offSince: Long? = null
+    var first = true
+    changes.sortedBy { it.at }.forEach { change ->
+        /** Only a record that opens with the screen coming on tells us it was off before the record began. */
+        val since = offSince ?: fromMillis.takeIf { first && change.on }
+        first = false
+        if (change.on) {
+            if (since != null && restedHours(since, change.at, minimumHours) != null) found += RestStretch(since, change.at)
+            offSince = null
+        } else if (since == null) {
+            offSince = change.at
+        }
+    }
+    if (first) offSince = fromMillis
+    offSince?.let { if (restedHours(it, untilMillis, minimumHours) != null) found += RestStretch(it, untilMillis) }
+    return found.sortedByDescending { it.fromMillis }
+}
+
 private const val MILLIS_PER_HOUR = 3_600_000.0
 private const val QUARTERS_PER_HOUR = 4
 

@@ -128,6 +128,7 @@ class DashboardLinks(
     val inbox: () -> Unit,
     val notes: () -> Unit,
     val agenda: () -> Unit,
+    val meditation: () -> Unit,
 )
 
 /**
@@ -154,7 +155,7 @@ fun DashboardScreen(links: DashboardLinks, actions: @Composable RowScope.() -> U
             item(key = "tiles-${pair.first().tracker.key}") {
                 Row(modifier = Modifier.padding(horizontal = 6.dp)) {
                     pair.forEach { tracked ->
-                        TrackTile(tracked, onOpen = links.track, onAdd = { viewModel.add(tracked.tracker, it) }, modifier = Modifier.weight(1f))
+                        TrackTile(tracked, onOpen = if (tracked.tracker == Tracker.Meditation) links.meditation else links.track, onAdd = { viewModel.add(tracked.tracker, it) }, modifier = Modifier.weight(1f))
                     }
                     /** An odd tile out keeps its half of the row instead of stretching across it. */
                     if (pair.size < TILES_PER_ROW) Spacer(Modifier.weight(1f))
@@ -259,7 +260,8 @@ private fun TrackTile(tracked: TrackedDay, onOpen: () -> Unit, onAdd: (Double) -
                     .clip(RoundedCornerShape(3.dp)),
             )
         }
-        tracked.tracker.quickAmounts.firstOrNull()?.takeIf { tracked.tracker != Tracker.Steps && tracked.tracker != Tracker.Sleep }?.let { amount ->
+        /** Only where one tap is the whole act: steps are counted, sleep has times, and meditation is done on its own page. */
+        tracked.tracker.quickAmounts.firstOrNull()?.takeIf { tracked.tracker == Tracker.Water }?.let { amount ->
             AssistChip(
                 onClick = { onAdd(amount) },
                 label = { Text(stringResource(R.string.track_add_amount, pluralStringResource(words.unit, amount.toInt(), amount.toInt().toString()))) },

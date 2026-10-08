@@ -70,6 +70,7 @@ import com.karan.anuj.ui.home.AppMenuButton
 import com.karan.anuj.ui.home.HomeLinks
 import com.karan.anuj.ui.home.HomeScreen
 import com.karan.anuj.ui.home.MenuLinks
+import com.karan.anuj.ui.meditate.MeditationScreen
 import com.karan.anuj.ui.settings.SettingsScreen
 import com.karan.anuj.ui.settings.SettingsSection
 import com.karan.anuj.ui.settings.SettingsSectionScreen
@@ -105,6 +106,7 @@ private object Routes {
     const val NOTES = "notes"
     const val TRACK = "track"
     const val AGENDA = "agenda"
+    const val MEDITATION = "meditation"
     const val HISTORY = "settings/history"
     const val NOTIFICATIONS = "settings/notifications"
     const val REGULAR_REMINDERS = "settings/regular-reminders"
@@ -148,6 +150,7 @@ fun AnujApp(
     val openNotes = { navController.navigate(Routes.NOTES) }
     val openTrack = { navController.navigate(Routes.TRACK) }
     val openAgenda = { navController.navigate(Routes.AGENDA) }
+    val openMeditation = { navController.navigate(Routes.MEDITATION) }
     val menuLinks = MenuLinks(trash = openTrash, settings = openSettings, guide = openGuide, screenText = openScreenText, notes = openNotes, track = openTrack, agenda = openAgenda)
 
     LifecycleStartEffect(Unit) {
@@ -211,6 +214,7 @@ fun AnujApp(
                         inbox = { navController.switchTab(TopLevelDestination.INBOX.route) },
                         notes = openNotes,
                         agenda = openAgenda,
+                        meditation = openMeditation,
                     ),
                     actions = { AppMenuButton(menuLinks) },
                 )
@@ -254,11 +258,14 @@ fun AnujApp(
             composable(Routes.GUIDE) {
                 GuideScreen(onBack = navController::popBackStack)
             }
+            composable(Routes.MEDITATION) {
+                MeditationScreen(onBack = navController::popBackStack)
+            }
             composable(Routes.AGENDA) {
                 AgendaScreen(onBack = navController::popBackStack, onOpenTask = openTask)
             }
             composable(Routes.TRACK) {
-                TrackScreen(onBack = navController::popBackStack)
+                TrackScreen(onBack = navController::popBackStack, onOpenMeditation = openMeditation)
             }
             composable(Routes.NOTES) {
                 NotesScreen(snackbar = snackbar, onBack = navController::popBackStack)
