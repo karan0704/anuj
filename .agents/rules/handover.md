@@ -131,6 +131,20 @@ Branch `screen-text`, nothing pushed, working tree clean after the last commit. 
 
 **State on 2026-10-09, when the chat was compacted:** everything is committed (last code commit `70b47c2`), nothing pushed, the debug build without the speech engine is on his phone. He decided the picture text reader stays built in (11 MB) because the app must run offline; do not offer to remove it again. He asked for every check to be run. `gradlew qualityCheck --continue` was started and **was cut off when the session ended, with no result read**: run it again first thing and report to him what Detekt, Lint, the duplicate check and the architecture tests say, then fix what they report. The unit tests, the architecture tests and the walk-through test last passed on commit `70b47c2`. The project's `.claude/settings.json` gained five read-only allow patterns (`git grep`, `git ls-tree`, `adb shell settings list`, `tasklist`).
 
+**THE FULL QUALITY CHECK WAS RUN ON 2026-10-09 (commit `7500903`), about 13 minutes, build successful. Results, told to him:**
+* Architecture tests (Konsist): pass, 5 of 5. Duplicate code (CPD): none.
+* Android Lint: 1 error, 58 warnings. The error: `@StringRes` on a value that is not an Int, `feature/screentext/.../platform/ClipActionRunners.kt:61` (SupportAnnotationUsage). Warnings: 23 PluralsCandidate, 10 UnusedResources, 10 UseKtx, 3 UnusedAttribute, 1 InlinedApi (`ACTIVITY_RECOGNITION` used at `TrackerScreen.kt` with min SDK 26; needs a version guard), and single ones.
+* Detekt: 1,086 findings. About 850 are formatting (Indentation 269, Wrapping 112, MaxLineLength 106, ParameterListWrapping 102, MaximumLineLength 101, spacing between declarations 90, AnnotationOnSeparateLine 31, ImportOrdering 24, MultiLineIfElse 22, PropertyWrapping 15). The rest: MagicNumber 111, NoUnusedImports 22, SwallowedException 17, LongParameterList 13, MatchingDeclarationName 11, TooGenericExceptionCaught 9, ReturnCount 8, TooManyFunctions 4, UnusedPrivateProperty 3, and a few complexity ones. By module: app 477, core/domain 195, core/data 106, feature/task 91, core/ui 63, feature/reminder 53, feature/screentext 45, feature/voice 22, feature/place 17, core/backup 13. How many are from the night of 8 October and how many are older is not known: the check was not run before that night.
+* Dependency advice (`build/reports/dependency-analysis/build-health-report.txt`): `:app` lists four libraries it does not use (core-ktx, fragment-ktx, work-runtime-ktx, test core-ktx) and uses many it does not list directly.
+* Reports: `<module>/build/reports/detekt/detekt.html`, `app/build/reports/lint-results-debug.txt`.
+
+**The plan put to him, in this order. He was asked to say yes to all five, and compacted the chat before answering; ask again, then do it. No phone is needed for any of it, and he does not want a build on his phone for this.**
+1. Fix the Lint error and the missing version guard.
+2. Remove unused imports, private values, resources and libraries.
+3. Let the formatter correct the roughly 850 formatting findings automatically. This touches many files in one formatting-only commit, which is the one thing he was asked to agree to.
+4. The structural work listed under "Owed to him" just below, plus naming the magic numbers and narrowing the broad catches.
+5. Run everything again and tell him the new numbers.
+
 **Owed to him, agreed and not done:** a tidy-up round with no new features: run the full `qualityCheck` (Detekt and Lint were not run all night), fix what it reports, split `MeditationScreen.kt`, tidy `AnujApp.kt`, remove the unreachable Meditation branch of `TrackerScreen.kt`, and add architecture tests for the new look rules (no hand-typed gaps, no scrolling outside the shared parts, no colour typed into a screen).
 
 **Not built, in the order he raised them:**
