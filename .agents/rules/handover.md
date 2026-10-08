@@ -145,8 +145,8 @@ He said Home looks good. What he wants next, in his order:
     * Steps: the step count, a bar, the distance, the arrow. His example: `{step count} | .2KM >`.
     * Sleep: hours with one decimal and `Hr`. His example: `3.8Hr`.
     * Water: the glass count followed by a glass icon, not the word.
-    * Meditation: the time, a bar, then an icon for each type of meditation done that day, the arrow. He said "in Min if less than 10min else in Hr"; that is probably a slip for 60 minutes. **Ask before building.**
-15. **A progress line in every tracker field:** a horizontal line along the bottom of the field, just above its border; the part reached is in a dark colour and the rest, up to 100 %, in a light one, and it grows as the figure grows. This needs a goal for each tracker; only Steps has one (6,000). **Ask him the goal for sleep, water and meditation**, and whether he sets them himself.
+    * Meditation: the time, a bar, then an icon for each type of meditation done that day, the arrow. **The time is in minutes up to and including 10 minutes, and above that in hours with one decimal (`0.3Hr`)**; he confirmed this when asked whether he had meant 60.
+15. **A progress line in every tracker field:** a horizontal line along the bottom of the field, just above its border; the part reached is in a dark colour and the rest, up to 100 %, in a light one, and it grows as the figure grows. This needs a goal for each tracker; only Steps has one (6,000). **He said yes to setting the goals himself in the app**, so each tracker needs a goal he can change; he gave no starting numbers for sleep, water or meditation, so offer sensible ones for him to confirm.
 
 **Found in the code and NOT fixed yet (he knows):**
 * Scroll: 12 places use plain `verticalScroll(rememberScrollState())` and so do not glide like the main screens: all 9 bottom sheets, the saved-text sheet, first-run, Templates, the ringing reminder screen. The fix is to give them `rememberGlideFling()`.
