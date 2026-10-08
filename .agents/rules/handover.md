@@ -140,6 +140,13 @@ He said Home looks good. What he wants next, in his order:
 10. **The menu sheet** (the three-dots menu): the same as point 7 and 8, through the same shared code. His words: "use same field, white background, outline theme everywhere".
 11. **Thumb height movement:** when the page has been pulled down to thumb height and is let go back to the top, it should move with the same physics as the ordinary scroll, which he likes (smooth, and it bounces when it meets the top). The same when the tab is tapped again and the page comes down to thumb height: it should arrive with a bounce, not stop hard. Both directions need this animation.
 12. **The title bar of each tab** reaches both edges like a strip. He wants it with rounded corners, a "bubbly" shape, not touching the sides.
+13. **Point 9 said again, more widely:** when a task is opened, its description is shown just below its title, inside the task page (not only for Inbox items).
+14. **Home, what each tracker row says** (in place of the count and the unit word):
+    * Steps: the step count, a bar, the distance, the arrow. His example: `{step count} | .2KM >`.
+    * Sleep: hours with one decimal and `Hr`. His example: `3.8Hr`.
+    * Water: the glass count followed by a glass icon, not the word.
+    * Meditation: the time, a bar, then an icon for each type of meditation done that day, the arrow. He said "in Min if less than 10min else in Hr"; that is probably a slip for 60 minutes. **Ask before building.**
+15. **A progress line in every tracker field:** a horizontal line along the bottom of the field, just above its border; the part reached is in a dark colour and the rest, up to 100 %, in a light one, and it grows as the figure grows. This needs a goal for each tracker; only Steps has one (6,000). **Ask him the goal for sleep, water and meditation**, and whether he sets them himself.
 
 **Found in the code and NOT fixed yet (he knows):**
 * Scroll: 12 places use plain `verticalScroll(rememberScrollState())` and so do not glide like the main screens: all 9 bottom sheets, the saved-text sheet, first-run, Templates, the ringing reminder screen. The fix is to give them `rememberGlideFling()`.
