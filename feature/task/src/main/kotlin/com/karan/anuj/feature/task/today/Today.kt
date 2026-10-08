@@ -249,7 +249,7 @@ fun TasksScreen(
                                 overlayTaskId = item.task.id.value
                                 overlay = TodayOverlay.DECIDE
                             },
-                            modifier = Modifier.padding(end = ScreenPadding, bottom = TextGap),
+                            modifier = Modifier.padding(end = ScreenPadding, bottom = RowGap),
                         )
                     }
                 }
@@ -448,7 +448,7 @@ private fun DueRow(
             SmallAction(
                 text = stringResource(R.string.today_stuck, item.task.carryCount),
                 onClick = onStuck,
-                modifier = Modifier.padding(end = ScreenPadding, bottom = TextGap),
+                modifier = Modifier.padding(end = ScreenPadding, bottom = RowGap),
             )
         }
     }

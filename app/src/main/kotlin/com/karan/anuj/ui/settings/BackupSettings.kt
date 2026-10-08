@@ -7,6 +7,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Password
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -178,26 +185,31 @@ fun BackupSettingsRows(viewModel: BackupViewModel = hiltViewModel()) {
 
     FieldRow(
         label = stringResource(R.string.backup_folder),
+        icon = Icons.Filled.Folder,
         value = settings.folderName ?: stringResource(R.string.backup_folder_none),
         onClick = { folderPicker.launch(null) },
     )
     FieldRow(
         label = stringResource(R.string.backup_schedule),
+        icon = Icons.Filled.Schedule,
         value = stringResource(settings.schedule.labelRes()),
         onClick = { sheet = BackupSheet.SCHEDULE },
     )
     FieldRow(
         label = stringResource(R.string.backup_password),
+        icon = Icons.Filled.Password,
         value = stringResource(if (settings.passwordSet) R.string.backup_password_set else R.string.backup_password_none),
         onClick = { sheet = BackupSheet.PASSWORD },
     )
     FieldRow(
         label = stringResource(R.string.backup_keep),
+        icon = Icons.Filled.Inventory2,
         value = stringResource(R.string.backup_keep_value, settings.keepCount),
         onClick = { sheet = BackupSheet.KEEP },
     )
     FieldRow(
         label = stringResource(R.string.backup_now),
+        icon = Icons.Filled.Backup,
         value = when {
             state.busy -> stringResource(R.string.backup_now_working)
             settings.lastAttemptFailed -> stringResource(R.string.backup_now_failed)
@@ -211,6 +223,7 @@ fun BackupSettingsRows(viewModel: BackupViewModel = hiltViewModel()) {
     )
     FieldRow(
         label = stringResource(R.string.backup_restore),
+        icon = Icons.Filled.Restore,
         value = stringResource(R.string.backup_restore_hint),
         /** Any file type is offered, because cloud folders do not always report a backup as a zip. */
         onClick = { filePicker.launch(arrayOf("*/*")) },

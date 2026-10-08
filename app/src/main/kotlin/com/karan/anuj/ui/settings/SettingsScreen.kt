@@ -5,14 +5,24 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BackHand
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.FormatSize
+import androidx.compose.material.icons.filled.Height
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.ManageSearch
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Swipe
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.VerticalAlignBottom
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -194,19 +204,21 @@ private fun DisplaySettingsRows(viewModel: SettingsViewModel = hiltViewModel()) 
     var sheet by rememberSaveable { mutableStateOf(DisplaySheet.NONE) }
     val close = { sheet = DisplaySheet.NONE }
 
-    FieldRow(stringResource(R.string.settings_theme), stringResource(settings.themeMode.labelRes()), { sheet = DisplaySheet.THEME })
-    FieldRow(stringResource(R.string.settings_colours), stringResource(settings.colourStyle.labelRes()), { sheet = DisplaySheet.COLOURS })
-    FieldRow(stringResource(R.string.settings_text_size), stringResource(settings.textScale.labelRes()), { sheet = DisplaySheet.TEXT_SIZE })
-    FieldRow(stringResource(R.string.settings_hand), stringResource(settings.handSide.labelRes()), { sheet = DisplaySheet.HAND })
-    FieldRow(stringResource(R.string.settings_thumb_reach), stringResource(settings.thumbReach.labelRes()), { sheet = DisplaySheet.THUMB_REACH })
+    FieldRow(stringResource(R.string.settings_theme), stringResource(settings.themeMode.labelRes()), { sheet = DisplaySheet.THEME }, icon = Icons.Filled.Brightness6)
+    FieldRow(stringResource(R.string.settings_colours), stringResource(settings.colourStyle.labelRes()), { sheet = DisplaySheet.COLOURS }, icon = Icons.Filled.Palette)
+    FieldRow(stringResource(R.string.settings_text_size), stringResource(settings.textScale.labelRes()), { sheet = DisplaySheet.TEXT_SIZE }, icon = Icons.Filled.FormatSize)
+    FieldRow(stringResource(R.string.settings_hand), stringResource(settings.handSide.labelRes()), { sheet = DisplaySheet.HAND }, icon = Icons.Filled.BackHand)
+    FieldRow(stringResource(R.string.settings_thumb_reach), stringResource(settings.thumbReach.labelRes()), { sheet = DisplaySheet.THUMB_REACH }, icon = Icons.Filled.Height)
     FieldRow(
         label = stringResource(R.string.settings_swipe_distance),
+        icon = Icons.Filled.Swipe,
         value = stringResource(settings.swipeDistance.labelRes()),
         onClick = { sheet = DisplaySheet.SWIPE_DISTANCE },
     )
-    FieldRow(stringResource(R.string.settings_list_glide), stringResource(settings.listGlide.labelRes()), { sheet = DisplaySheet.LIST_GLIDE })
+    FieldRow(stringResource(R.string.settings_list_glide), stringResource(settings.listGlide.labelRes()), { sheet = DisplaySheet.LIST_GLIDE }, icon = Icons.Filled.Speed)
     SwitchRow(
         label = stringResource(R.string.settings_lower_lists),
+        icon = Icons.Filled.VerticalAlignBottom,
         detail = stringResource(R.string.settings_lower_lists_detail),
         checked = settings.lowerLists,
         onChange = viewModel::setLowerLists,
@@ -333,14 +345,15 @@ private fun LockSettingsRows(
     if (lockAvailable || settings.appLockEnabled) {
         SwitchRow(
             label = stringResource(R.string.settings_app_lock),
+            icon = Icons.Filled.Fingerprint,
             detail = stringResource(if (settings.appLockEnabled) R.string.settings_app_lock_on else R.string.settings_app_lock_off),
             checked = settings.appLockEnabled,
             onChange = onAppLockToggled,
         )
     } else {
-        FieldRow(stringResource(R.string.settings_app_lock), stringResource(R.string.settings_app_lock_unavailable), onClick = {})
+        FieldRow(stringResource(R.string.settings_app_lock), stringResource(R.string.settings_app_lock_unavailable), onClick = {}, icon = Icons.Filled.Fingerprint)
     }
-    FieldRow(stringResource(R.string.settings_lock_after), lockAfterLabel(settings.lockAfterSeconds), { choosingDelay = true })
+    FieldRow(stringResource(R.string.settings_lock_after), lockAfterLabel(settings.lockAfterSeconds), { choosingDelay = true }, icon = Icons.Filled.Timer)
 
     if (choosingDelay) {
         AnujBottomSheet(onDismiss = { choosingDelay = false }, title = stringResource(R.string.settings_lock_after)) {
@@ -399,7 +412,7 @@ private fun StorageSettingsRows(onOpenHistory: () -> Unit, viewModel: SettingsVi
         daysLabel(settings.keepHistoryDays, R.string.storage_history_always),
         { sheet = StorageSheet.HISTORY },
     )
-    FieldRow(stringResource(R.string.storage_see_history_detail), stringResource(R.string.history_title), onOpenHistory, valueFirst = true)
+    FieldRow(stringResource(R.string.storage_see_history_detail), stringResource(R.string.history_title), onOpenHistory, valueFirst = true, icon = Icons.Filled.ManageSearch)
 
     when (sheet) {
         StorageSheet.NONE -> Unit

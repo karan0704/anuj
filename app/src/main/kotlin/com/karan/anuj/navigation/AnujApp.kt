@@ -7,26 +7,37 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.StickyNote2
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.filled.TextSnippet
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,11 +78,16 @@ import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.CompactNavItem
 import com.karan.anuj.core.ui.components.CompactNavigationBar
 import com.karan.anuj.core.ui.components.LocalBarExtras
+import com.karan.anuj.core.ui.components.LocalBarMenu
 import com.karan.anuj.core.ui.components.LocalThumbCalls
 import com.karan.anuj.core.ui.components.LocalThumbRest
 import com.karan.anuj.core.ui.components.LocalVoiceInput
+import com.karan.anuj.core.ui.components.RowGap
+import com.karan.anuj.core.ui.components.ScreenPadding
+import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.SwipeBack
 import com.karan.anuj.core.ui.components.ThumbRest
+import com.karan.anuj.core.ui.components.glideScroll
 import com.karan.anuj.feature.place.settings.PlacesScreen
 import com.karan.anuj.feature.place.task.TaskPlaceField
 import com.karan.anuj.feature.reminder.health.ReminderCheckScreen
@@ -110,6 +127,7 @@ import com.karan.anuj.ui.track.TrackScreen
 import com.karan.anuj.ui.track.TrackViewModel
 import com.karan.anuj.ui.track.TrackerScreen
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 /**
  * A tab in the bottom bar: the day at a glance, and the three places that are used all day. Settings
@@ -227,6 +245,38 @@ fun AnujApp(
     val onTab = currentDestination == null ||
         TopLevelDestination.entries.any { tab -> currentDestination.hierarchy.any { it.route == tab.route } }
 
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    /** Closes the side menu and then goes where the tapped line leads. */
+    val leave: (() -> Unit) -> Unit = { go ->
+        scope.launch { drawer.close() }
+        go()
+    }
+
+    /**
+     * The side menu slides in over the app from the left. It is opened by
+     * the three-line button of a tab's bar and not by a swipe, since a swipe
+     * across a task finishes the task; once open it can be swiped shut.
+     */
+    ModalNavigationDrawer(
+        drawerState = drawer,
+        gesturesEnabled = drawer.isOpen,
+        drawerContent = {
+            SideMenu(
+                places = listOf(
+                    SideLine(Icons.Filled.Event, R.string.agenda_title, openAgenda),
+                    SideLine(Icons.AutoMirrored.Filled.StickyNote2, R.string.menu_notes, openNotes),
+                    SideLine(Icons.Filled.Insights, R.string.track_title, openTrack),
+                    SideLine(Icons.Filled.SelfImprovement, R.string.track_meditation, openMeditation),
+                    SideLine(Icons.Filled.TextSnippet, R.string.menu_screen_text, openScreenText),
+                    SideLine(Icons.Filled.Delete, R.string.home_menu_trash, openTrash),
+                ),
+                settings = SettingsSection.entries.map { section -> SideLine(section.icon, section.title) { navController.navigate(section.route) } } +
+                    SideLine(Icons.AutoMirrored.Filled.HelpOutline, R.string.guide_title, openGuide),
+                onPick = { line -> leave(line.go) },
+            )
+        },
+    ) {
     AnujScaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
@@ -257,6 +307,7 @@ fun AnujApp(
             LocalThumbCalls provides thumbCalls,
             LocalThumbRest provides thumbRest,
             LocalBarExtras provides themeSwitch,
+            LocalBarMenu provides { scope.launch { drawer.open() } },
         ) {
         /** A pushed screen can be left by a swipe from the left edge; a tab has nowhere to go back to. */
         SwipeBack(enabled = !onTab, onBack = { navController.popBackStack() }) {
@@ -450,9 +501,41 @@ fun AnujApp(
         KeepWatching()
         BackupNudge(snackbar = snackbar, onOpenBackup = { navController.navigate(SettingsSection.BACKUP.route) })
     }
+    }
 }
 
 private const val SCREEN_CHANGE_MILLIS = 180
+
+/** One line of the side menu: its icon, its words, and where it leads. */
+private class SideLine(val icon: ImageVector, @StringRes val label: Int, val go: () -> Unit)
+
+/**
+ * What the side menu holds: the places that are not tabs, then the
+ * branches of Settings, each with its icon. It is the whole map of the
+ * app in one list, for getting anywhere in two taps from any tab.
+ */
+@Composable
+private fun SideMenu(places: List<SideLine>, settings: List<SideLine>, onPick: (SideLine) -> Unit) {
+    ModalDrawerSheet {
+        Column(modifier = Modifier.glideScroll().padding(vertical = RowGap)) {
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap))
+            places.forEach { line -> SideMenuLine(line, onPick) }
+            SectionTitle(stringResource(R.string.settings_title))
+            settings.forEach { line -> SideMenuLine(line, onPick) }
+        }
+    }
+}
+
+@Composable
+private fun SideMenuLine(line: SideLine, onPick: (SideLine) -> Unit) {
+    NavigationDrawerItem(
+        icon = { Icon(line.icon, contentDescription = null) },
+        label = { Text(stringResource(line.label)) },
+        selected = false,
+        onClick = { onPick(line) },
+        modifier = Modifier.padding(horizontal = RowGap),
+    )
+}
 private const val HALF_BRIGHT = 0.5f
 private val AddInBarSize = 44.dp
 

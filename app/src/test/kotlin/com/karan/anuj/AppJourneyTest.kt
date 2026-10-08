@@ -249,9 +249,8 @@ class AppJourneyTest {
         // A task opens with a few rows; the rest is under "More", which says what is hidden there.
         tapText("Buy milk")
         waitForText("Remind me")
-        waitForText("Description, priority, tags, notes, photos")
+        waitForText("Priority, tags, notes, photos")
         waitForNoText("If not done on its day")
-        waitForNoText("Notes")
         waitForNoText("Photos")
 
         // A step is typed straight onto the task and is a task of its own.

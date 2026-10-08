@@ -99,6 +99,9 @@ val GroupGap: Dp = 20.dp
 /** How far a row's card is set in from the screen's edge; the text inside still lines up at [ScreenPadding]. */
 private val CardEdge: Dp = 12.dp
 private val CardShape = RoundedCornerShape(16.dp)
+
+/** How far a card stands in from the edge of its row, for anything that must be drawn in line with what is inside a card but outside it. */
+val FieldCardInset: Dp = CardEdge
 private const val CARD_TINT = 0.45f
 private const val HALF_BRIGHT = 0.5f
 
@@ -268,6 +271,7 @@ private const val SWITCH_SCALE = 0.8f
  * so the switch does not have to be hit exactly.
  *
  * @param detail one line under the label saying what "on" means
+ * @param icon drawn at the start of the row
  */
 @Composable
 fun SwitchRow(
@@ -276,6 +280,7 @@ fun SwitchRow(
     onChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     detail: String? = null,
+    icon: ImageVector? = null,
 ) {
     Row(
         modifier = modifier
@@ -285,7 +290,9 @@ fun SwitchRow(
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
             .padding(horizontal = ScreenPadding - CardEdge, vertical = RowGap),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RowGap),
     ) {
+        if (icon != null) IconBadge(icon)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TextGap)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
             if (detail != null) {

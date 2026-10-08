@@ -21,10 +21,11 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -47,7 +49,6 @@ import com.karan.anuj.core.domain.task.TaskDraft
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.GroupGap
-import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
@@ -148,7 +149,8 @@ fun InboxScreen(
     }
 }
 
-private val ThoughtBoxShape = RoundedCornerShape(20.dp)
+private val ThoughtBoxShape = RoundedCornerShape(16.dp)
+private val SendSize = 40.dp
 
 @Composable
 private fun ThoughtBox(onCapture: (String) -> Unit) {
@@ -175,23 +177,30 @@ private fun ThoughtBox(onCapture: (String) -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = RowGap, vertical = RowGap / 2),
+                .padding(end = ChipSpacing),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedTextField(
+            /** The field draws no outline or fill of its own: the box round it is its outline. */
+            TextField(
                 value = text,
                 onValueChange = { text = it },
                 placeholder = { Text(stringResource(R.string.inbox_hint)) },
                 maxLines = 3,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { send() }),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                ),
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(ChipSpacing))
             FilledIconButton(
                 onClick = send,
                 enabled = text.isNotBlank(),
-                modifier = Modifier.size(MinTouchTarget),
+                modifier = Modifier.size(SendSize),
             ) {
                 Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.inbox_send))
             }

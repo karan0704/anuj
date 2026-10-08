@@ -21,9 +21,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -122,24 +123,32 @@ fun AnujPopup(onDismiss: () -> Unit, title: String? = null, content: @Composable
     }
 }
 
-/** One choice in a popup: its words, and a tick when it is the one, or one of the ones, chosen. */
+/**
+ * One choice in a list of choices, drawn with the control that says what
+ * kind of choice it is: a radio button where one of them is taken, a check
+ * box where any number are. The whole line is what is tapped; the control
+ * only shows the state.
+ *
+ * @param several true where any number can be chosen
+ */
 @Composable
-private fun PopupLine(text: String, chosen: Boolean, modifier: Modifier = Modifier) {
+private fun PopupLine(text: String, chosen: Boolean, modifier: Modifier = Modifier, several: Boolean = false) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RowGap),
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = MinTouchTarget)
-            .padding(horizontal = ScreenPadding),
+            .padding(horizontal = RowGap),
     ) {
+        if (several) Checkbox(checked = chosen, onCheckedChange = null) else RadioButton(selected = chosen, onClick = null)
         Text(
             text,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
-        if (chosen) Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -247,6 +256,7 @@ fun <T> PickSeveral(
                     label(option),
                     chosen = option in selected,
                     modifier = Modifier.toggleable(value = option in selected, role = Role.Checkbox, onValueChange = { onToggle(option) }),
+                    several = true,
                 )
             }
         }
@@ -262,6 +272,7 @@ fun <T> PickSeveral(
                     label(option),
                     chosen = option in selected,
                     modifier = Modifier.toggleable(value = option in selected, role = Role.Checkbox, onValueChange = { onToggle(option) }),
+                    several = true,
                 )
             }
             TextButton(onClick = { open = false }, modifier = Modifier.align(Alignment.End).padding(horizontal = RowGap)) {

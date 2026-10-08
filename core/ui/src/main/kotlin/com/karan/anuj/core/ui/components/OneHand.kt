@@ -54,6 +54,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -182,7 +183,8 @@ private const val SCROLL_THUMB_ALPHA = 0.45f
 /** The bar's own side padding; the title adds the rest so it lines up with the rows at [ScreenPadding]. */
 private val BarEdge = 4.dp
 private val BarShape = RoundedCornerShape(24.dp)
-private val NavBarShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+/** The same corner as a field's card, so the bar and the fields on the page are of one family. */
+private val NavBarShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
 private val NavBarShadow = 12.dp
 private val ChoiceRowShape = RoundedCornerShape(14.dp)
 private val BarShadow = 3.dp
@@ -193,6 +195,12 @@ private const val SETTLE_BOUNCE = 0.62f
  * switch between light and dark. A pushed screen, which has a back arrow, does not show it.
  */
 val LocalBarExtras = staticCompositionLocalOf<(@Composable RowScope.() -> Unit)?> { null }
+
+/**
+ * Opens the app's side menu. When the app gives one, every tab's bar starts with the three-line
+ * button that calls it; a pushed screen has its back arrow there instead.
+ */
+val LocalBarMenu = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /**
  * How far a screen has been pulled down toward the thumb.
@@ -491,7 +499,8 @@ fun ThumbBar(
         }
     }
     /** Whatever sits before the title brings its own inner space, so the title only keeps a small gap from it. */
-    val somethingBeforeTitle = if (rightHand) onBack != null else actions != null
+    val openMenu = LocalBarMenu.current.takeIf { onBack == null }
+    val somethingBeforeTitle = openMenu != null || if (rightHand) onBack != null else actions != null
 
     /**
      * The bar is a rounded shape of its own that stops short of the screen's
@@ -514,6 +523,10 @@ fun ThumbBar(
                     .padding(horizontal = BarEdge),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                /** The side menu's button is always first, on the left, whichever hand the rest is laid out for. */
+                if (openMenu != null) {
+                    IconButton(onClick = openMenu) { Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.side_menu_open)) }
+                }
                 if (rightHand) back() else buttons()
                 val titleSpace = Modifier
                     .weight(1f)

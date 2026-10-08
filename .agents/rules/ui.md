@@ -180,3 +180,11 @@ He sent pictures of a purple task app and a habit app and chose their style with
 5. **Colours come from the chosen palette only.** No colour is typed into a screen.
 6. **Movement shows a change, and is short:** the ring fills, bars grow, the picked day slides its colour, a screen fades into the next. The press flash stays off.
 7. **Adding starts at the round button in the middle of the bottom bar**, on every tab. A tab does not have a floating add button of its own.
+
+## One Colour Behind A Screen (rule from the developer, 2026-10-08)
+He saw the background change colour partway down the Tasks page and the Inbox, and asked for a rule: **no colour may break.**
+
+1. **The page behind a screen is one flat colour**, the theme's background. No gradient, wash or band behind the content.
+2. **Anything that paints its own backdrop** (a bar, the space behind a swiped row, a header) uses that same background colour, or is a field with its own outline. It never introduces a third colour by accident.
+3. **A line that joins rows (the timeline) is drawn through the gaps between the rows as well as inside them**, so it reads as one line.
+4. A small thing under a row (a pill such as "Carried 3 times") keeps a full row's gap before the next field.

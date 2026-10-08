@@ -144,7 +144,7 @@
     <string name="detail_carry">If not done on its day</string>
     <string name="detail_history">History of this task</string>
     <string name="detail_history_empty">Nothing has been changed since it was made.</string>
-    <string name="detail_more_hint">Description, priority, tags, notes, photos</string>
+    <string name="detail_more_hint">Priority, tags, notes, photos</string>
     <string name="detail_priority_is">%1$s priority</string>
     <string name="detail_steps">Steps</string>
     <string name="detail_add_step">Add a step</string>

@@ -2,6 +2,7 @@
 <resources>
     <string name="back">Back</string>
     <string name="done">Done</string>
+    <string name="side_menu_open">Open the side menu</string>
 
     <!-- Editing keys: what is printed on each, and what it is called -->
     <string name="key_line_start">|←</string>

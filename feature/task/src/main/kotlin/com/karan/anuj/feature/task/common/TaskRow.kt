@@ -59,6 +59,7 @@ import com.karan.anuj.core.domain.task.Tag
 import com.karan.anuj.core.domain.task.TagId
 import com.karan.anuj.core.domain.task.Task
 import com.karan.anuj.core.ui.components.ChipSpacing
+import com.karan.anuj.core.ui.components.FieldCardInset
 import com.karan.anuj.core.ui.components.LocalOneHand
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.RowGap
@@ -159,6 +160,18 @@ private fun HeldRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .drawBehind {
+                /**
+                 * The timeline's line is drawn here as well as inside the card. The card only
+                 * draws within itself, and cards stand a little apart, so without this the
+                 * line would stop at each card's edge and show as a row of pieces.
+                 */
+                if (timeline != null) {
+                    val x = (FieldCardInset + start + TickRoom / 2).toPx()
+                    if (!timeline.first) drawLine(line, Offset(x, 0f), Offset(x, size.height / 2), TimelineStroke.toPx())
+                    if (!timeline.last) drawLine(line, Offset(x, size.height / 2), Offset(x, size.height), TimelineStroke.toPx())
+                }
+            }
             .fieldCard()
             .heightIn(min = MinTouchTarget)
             .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
