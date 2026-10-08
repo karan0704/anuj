@@ -23,6 +23,15 @@
     <string name="dashboard_minutes">%1$s min</string>
     <string name="dashboard_then_icons">%1$s  |</string>
     <string name="track_goal">Goal for a day</string>
+    <string name="dock_start">Start</string>
+    <string name="dock_stop">Stop</string>
+    <string name="dock_times">Times</string>
+    <string name="dock_find">Find</string>
+    <string name="dock_hours">Hours</string>
+    <string name="dock_meditate">Meditate</string>
+    <string name="dock_minutes">Minutes</string>
+    <string name="dock_one_glass">1 glass</string>
+    <string name="dock_other">Other</string>
     <string name="theme_to_dark">Switch to dark</string>
     <string name="theme_to_light">Switch to light</string>
     <string name="dashboard_all_tracking">Everything you track</string>

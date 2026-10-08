@@ -182,6 +182,8 @@ private const val SCROLL_THUMB_ALPHA = 0.45f
 /** The bar's own side padding; the title adds the rest so it lines up with the rows at [ScreenPadding]. */
 private val BarEdge = 4.dp
 private val BarShape = RoundedCornerShape(24.dp)
+private val NavBarShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+private val NavBarShadow = 12.dp
 private val ChoiceRowShape = RoundedCornerShape(14.dp)
 private val BarShadow = 3.dp
 private const val SETTLE_BOUNCE = 0.62f
@@ -654,10 +656,13 @@ fun CompactNavigationBar(
     windowInsets: WindowInsets = WindowInsets.navigationBars,
     content: @Composable RowScope.() -> Unit,
 ) {
+    /** The bar's top corners are rounded and it throws a shadow up the page, so it reads as a thing resting on the page and not as the page's last strip. */
     Surface(
         color = containerColor,
         contentColor = contentColor,
         tonalElevation = 2.dp,
+        shadowElevation = NavBarShadow,
+        shape = NavBarShape,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(

@@ -4,14 +4,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Create
-import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.StickyNote2
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,7 +25,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.karan.anuj.R
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.AnujBottomSheet
@@ -117,7 +116,7 @@ fun AppMenuLines(close: () -> Unit, links: MenuLinks) {
     ChoiceRow(
         title = stringResource(R.string.agenda_title),
         detail = stringResource(R.string.agenda_detail),
-        leading = { Icon(Icons.Filled.DateRange, contentDescription = null) },
+        leading = { Icon(Icons.Filled.Event, contentDescription = null) },
         onClick = {
             close()
             links.agenda()
@@ -125,7 +124,7 @@ fun AppMenuLines(close: () -> Unit, links: MenuLinks) {
     )
     ChoiceRow(
         title = stringResource(R.string.menu_notes),
-        leading = { Icon(Icons.Filled.Edit, contentDescription = null) },
+        leading = { Icon(Icons.AutoMirrored.Filled.StickyNote2, contentDescription = null) },
         onClick = {
             close()
             links.notes()
@@ -134,7 +133,7 @@ fun AppMenuLines(close: () -> Unit, links: MenuLinks) {
     ChoiceRow(
         title = stringResource(R.string.track_title),
         detail = stringResource(R.string.track_detail),
-        leading = { Icon(Icons.Filled.Favorite, contentDescription = null) },
+        leading = { Icon(Icons.Filled.Insights, contentDescription = null) },
         onClick = {
             close()
             links.track()
@@ -159,7 +158,7 @@ fun AppMenuLines(close: () -> Unit, links: MenuLinks) {
     ChoiceRow(
         title = stringResource(R.string.menu_screen_text),
         detail = stringResource(R.string.menu_screen_text_detail),
-        leading = { Icon(Icons.Filled.Create, contentDescription = null) },
+        leading = { Icon(Icons.Filled.TextSnippet, contentDescription = null) },
         onClick = {
             close()
             links.screenText()
@@ -168,7 +167,7 @@ fun AppMenuLines(close: () -> Unit, links: MenuLinks) {
     ChoiceRow(
         title = stringResource(R.string.guide_title),
         detail = stringResource(R.string.guide_detail),
-        leading = { Icon(Icons.Filled.Info, contentDescription = null) },
+        leading = { Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null) },
         onClick = {
             close()
             links.guide()

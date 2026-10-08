@@ -28,7 +28,6 @@ import com.karan.anuj.core.ui.components.ClockDialog
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
-import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SwitchRow
 import com.karan.anuj.steps.sleepLabel
 import java.text.DecimalFormat
@@ -68,33 +67,24 @@ fun StepsGoal(figures: StepFigures, modifier: Modifier = Modifier) {
 }
 
 /**
- * What the automatic counting is doing, and the buttons that start and
- * stop it. Shown for today only: an earlier day cannot be counted now.
- *
- * @param onRefresh starts the counting afresh, for when the phone has stopped it
+ * What the automatic counting is doing, in a line. Shown for today only: an
+ * earlier day cannot be counted now. Starting and stopping are in the
+ * page's dock.
  */
 @Composable
-fun StepsCounting(state: CountingState, onStart: () -> Unit, onStop: () -> Unit, onRefresh: () -> Unit) {
-    Column {
-        Text(
-            stringResource(
-                when (state) {
-                    CountingState.OFF -> R.string.steps_state_off
-                    CountingState.COUNTING -> R.string.steps_state_counting
-                    CountingState.STOPPED_BY_PHONE -> R.string.steps_state_stopped
-                },
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (state == CountingState.STOPPED_BY_PHONE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = ScreenPadding),
-        )
-        if (state == CountingState.OFF) {
-            PrimaryButton(text = stringResource(R.string.steps_start), onClick = onStart, modifier = Modifier.padding(horizontal = ScreenPadding))
-        } else {
-            PrimaryButton(text = stringResource(R.string.steps_refresh), onClick = onRefresh, modifier = Modifier.padding(horizontal = ScreenPadding))
-            SecondaryButton(text = stringResource(R.string.steps_stop), onClick = onStop, modifier = Modifier.padding(horizontal = ScreenPadding))
-        }
-    }
+fun StepsCounting(state: CountingState) {
+    Text(
+        stringResource(
+            when (state) {
+                CountingState.OFF -> R.string.steps_state_off
+                CountingState.COUNTING -> R.string.steps_state_counting
+                CountingState.STOPPED_BY_PHONE -> R.string.steps_state_stopped
+            },
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (state == CountingState.STOPPED_BY_PHONE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = ScreenPadding),
+    )
 }
 
 /**

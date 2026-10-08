@@ -4,19 +4,30 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LocalDrink
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.karan.anuj.R
@@ -49,15 +61,17 @@ import com.karan.anuj.core.domain.track.TrackSummary
 import com.karan.anuj.core.domain.track.Tracker
 import com.karan.anuj.core.domain.track.goalOf
 import com.karan.anuj.core.domain.track.size
+import com.karan.anuj.core.ui.components.ActionDock
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChipSpacing
+import com.karan.anuj.core.ui.components.DockAction
 import com.karan.anuj.core.ui.components.GroupGap
+import com.karan.anuj.core.ui.components.LocalOneHand
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
-import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.SwitchRow
 import com.karan.anuj.core.ui.components.WeekBars
@@ -66,6 +80,9 @@ import com.karan.anuj.steps.StepCountWorker
 import com.karan.anuj.steps.WatchService
 import java.time.Instant
 import java.time.ZoneId
+
+/** Room left under the last entry, so the dock floating over the page never hides it. */
+private val DockClearance = 112.dp
 
 /** What is open on top of a tracker's page; one at a time, so two sheets never stack. */
 private enum class Over { NOTHING, ADDING, SLEEP_TIMES, SETTINGS }
@@ -163,7 +180,47 @@ fun TrackerScreen(trackerKey: String, onBack: () -> Unit, onOpenMeditation: () -
         null
     }
 
-    OneHandList(title = name, onBack = onBack, actions = gear) {
+    /**
+     * Everything the page can do, for its dock: one filled button for the
+     * way used most, then the others. What is offered follows the tracker
+     * and the day, since an earlier day cannot be counted or searched now.
+     */
+    val usual = tracker.quickAmounts.singleOrNull()
+    val type = { over = Over.ADDING }
+    val dock = buildList {
+        when {
+            tracker == Tracker.Steps -> {
+                if (onToday && viewModel.canCountSteps) {
+                    if (counting != true) {
+                        add(DockAction(Icons.Filled.PlayArrow, stringResource(R.string.dock_start), primary = true) {
+                            if (viewModel.mayCountSteps) startCounting() else askToCount.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                        })
+                    } else {
+                        add(DockAction(Icons.Filled.Refresh, stringResource(R.string.steps_refresh), primary = true, onClick = startCounting))
+                        add(DockAction(Icons.Filled.Stop, stringResource(R.string.dock_stop), onClick = stopCounting))
+                    }
+                }
+                add(DockAction(Icons.Filled.Edit, stringResource(R.string.track_add), onClick = type))
+            }
+            tracker == Tracker.Sleep -> {
+                add(DockAction(Icons.Filled.Bedtime, stringResource(R.string.dock_times), primary = true) { over = Over.SLEEP_TIMES })
+                if (onToday && viewModel.canFindSleep) add(DockAction(Icons.Filled.Search, stringResource(R.string.dock_find), onClick = viewModel::findSleep))
+                add(DockAction(Icons.Filled.Edit, stringResource(R.string.dock_hours), onClick = type))
+            }
+            tracker == Tracker.Meditation -> {
+                add(DockAction(Icons.Filled.SelfImprovement, stringResource(R.string.dock_meditate), primary = true, onClick = onOpenMeditation))
+                add(DockAction(Icons.Filled.Edit, stringResource(R.string.dock_minutes), onClick = type))
+            }
+            usual != null -> {
+                add(DockAction(Icons.Filled.LocalDrink, stringResource(R.string.dock_one_glass), primary = true) { viewModel.add(tracker, usual) })
+                add(DockAction(Icons.Filled.Edit, stringResource(R.string.dock_other), onClick = type))
+            }
+            else -> add(DockAction(Icons.Filled.Add, stringResource(R.string.track_add), primary = true, onClick = type))
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+    OneHandList(title = name, onBack = onBack, actions = gear, bottomSpace = DockClearance) {
         item(key = "week") { WeekStrip(viewModel.days, picked, viewModel::pick) }
         item(key = "figure") {
             val nothing = stringResource(if (onToday) R.string.track_nothing_yet else R.string.track_nothing_that_day)
@@ -196,79 +253,20 @@ fun TrackerScreen(trackerKey: String, onBack: () -> Unit, onOpenMeditation: () -
         if (tracker == Tracker.Steps && onToday && viewModel.canCountSteps) {
             item(key = "counting") {
                 StepsCounting(
-                    state = when {
+                    when {
                         counting != true -> CountingState.OFF
                         watcherRunning -> CountingState.COUNTING
                         else -> CountingState.STOPPED_BY_PHONE
                     },
-                    onStart = { if (viewModel.mayCountSteps) startCounting() else askToCount.launch(Manifest.permission.ACTIVITY_RECOGNITION) },
-                    onStop = stopCounting,
-                    onRefresh = startCounting,
                 )
             }
-        }
-        item(key = "add") {
-            AddButtons(
-                tracker = tracker,
-                words = words,
-                findSleep = onToday && viewModel.canFindSleep,
-                onAmount = { viewModel.add(tracker, it) },
-                onType = { over = Over.ADDING },
-                onSleepTimes = { over = Over.SLEEP_TIMES },
-                onFindSleep = viewModel::findSleep,
-                onOpenMeditation = onOpenMeditation,
-            )
         }
         item(key = "entries") {
             SectionTitle(if (onToday) stringResource(R.string.track_entries_today) else picked.format(DayFormat))
         }
         items(day?.entries.orEmpty(), key = { it.id }) { entry -> EntryLine(entry, words, onDelete = { viewModel.delete(entry) }) }
     }
-}
-
-/**
- * The ways of adding to the day, as buttons: at most one filled button for
- * the way used most, and outlined ones for the rest. A tracker with a
- * single usual amount (a glass of water) adds it in one tap; anything
- * typed or said opens a sheet.
- *
- * @param findSleep whether looking through the phone's record is offered; only for today, on a phone that keeps one
- */
-@Composable
-private fun AddButtons(
-    tracker: Tracker,
-    words: TrackerWords,
-    findSleep: Boolean,
-    onAmount: (Double) -> Unit,
-    onType: () -> Unit,
-    onSleepTimes: () -> Unit,
-    onFindSleep: () -> Unit,
-    onOpenMeditation: () -> Unit,
-) {
-    val edge = Modifier.padding(horizontal = ScreenPadding)
-    val usual = tracker.quickAmounts.singleOrNull()
-    Column {
-        when {
-            tracker == Tracker.Sleep -> {
-                PrimaryButton(text = stringResource(R.string.sleep_add), onClick = onSleepTimes, modifier = edge)
-                if (findSleep) SecondaryButton(text = stringResource(R.string.sleep_find), onClick = onFindSleep, modifier = edge)
-                SecondaryButton(text = stringResource(R.string.track_other_amount), onClick = onType, modifier = edge)
-            }
-            tracker == Tracker.Meditation -> {
-                PrimaryButton(text = stringResource(R.string.meditate_open), onClick = onOpenMeditation, modifier = edge)
-                SecondaryButton(text = stringResource(R.string.track_other_amount), onClick = onType, modifier = edge)
-            }
-            tracker == Tracker.Steps -> SecondaryButton(text = stringResource(R.string.track_add_by_hand), onClick = onType, modifier = edge)
-            usual != null -> {
-                PrimaryButton(
-                    text = stringResource(R.string.track_add_amount, pluralStringResource(words.unit, usual.toInt(), AmountFormat.format(usual))),
-                    onClick = { onAmount(usual) },
-                    modifier = edge,
-                )
-                SecondaryButton(text = stringResource(R.string.track_other_amount), onClick = onType, modifier = edge)
-            }
-            else -> PrimaryButton(text = stringResource(R.string.track_add), onClick = onType, modifier = edge)
-        }
+    ActionDock(dock, modifier = Modifier.align(LocalOneHand.current.hand.corner).padding(ScreenPadding))
     }
 }
 

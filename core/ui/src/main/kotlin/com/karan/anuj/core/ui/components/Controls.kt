@@ -1,14 +1,21 @@
 package com.karan.anuj.core.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -16,6 +23,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -98,5 +107,60 @@ fun SmallAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
                 .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = RowGap, vertical = TextGap * 2),
         )
+    }
+}
+
+/**
+ * One thing a page can do, as the dock draws it.
+ *
+ * @property label a word or two under the icon, and what a screen reader says
+ * @property primary true for the one used most, which is drawn filled
+ */
+class DockAction(val icon: ImageVector, val label: String, val primary: Boolean = false, val onClick: () -> Unit)
+
+private val DockShape = RoundedCornerShape(28.dp)
+private val DockButton: Dp = 44.dp
+private val DockShadow: Dp = 6.dp
+
+/**
+ * What a page can do, as a short row of round icon buttons that floats over
+ * the page. The page puts it in the bottom corner on the side of the hand
+ * in use, so every action is under the thumb wherever the page is scrolled
+ * to, and none of them takes a line of the page for itself.
+ */
+@Composable
+fun ActionDock(actions: List<DockAction>, modifier: Modifier = Modifier) {
+    if (actions.isEmpty()) return
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(TextGap * 2),
+        modifier = modifier
+            .shadow(DockShadow, DockShape)
+            .clip(DockShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, DockShape)
+            .padding(horizontal = ChipSpacing, vertical = TextGap * 3),
+    ) {
+        actions.forEach { action ->
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(TextGap),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(DockButton / 2))
+                    .clickable(role = Role.Button, onClick = action.onClick)
+                    .padding(horizontal = ChipSpacing, vertical = TextGap)
+                    .defaultMinSize(minWidth = DockButton),
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(DockButton)
+                        .clip(CircleShape)
+                        .background(if (action.primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer),
+                ) {
+                    Icon(action.icon, contentDescription = null, tint = if (action.primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+                Text(action.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
     }
 }

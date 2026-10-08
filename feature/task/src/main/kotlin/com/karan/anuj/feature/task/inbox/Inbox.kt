@@ -1,5 +1,6 @@
 package com.karan.anuj.feature.task.inbox
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -146,6 +148,8 @@ fun InboxScreen(
     }
 }
 
+private val ThoughtBoxShape = RoundedCornerShape(20.dp)
+
 @Composable
 private fun ThoughtBox(onCapture: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
@@ -156,7 +160,18 @@ private fun ThoughtBox(onCapture: (String) -> Unit) {
         }
     }
 
-    Surface(tonalElevation = 3.dp) {
+    /**
+     * The box is a white outlined field floating above the bottom bar, in the
+     * look of every other field. Drawn in the bar's own colour it ran into the
+     * bar and the two read as one block.
+     */
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shape = ThoughtBoxShape,
+        shadowElevation = 4.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.padding(horizontal = RowGap, vertical = RowGap / 2),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

@@ -69,6 +69,7 @@ import com.karan.anuj.core.ui.components.LocalBarExtras
 import com.karan.anuj.core.ui.components.LocalThumbCalls
 import com.karan.anuj.core.ui.components.LocalThumbRest
 import com.karan.anuj.core.ui.components.LocalVoiceInput
+import com.karan.anuj.core.ui.components.SwipeBack
 import com.karan.anuj.core.ui.components.ThumbRest
 import com.karan.anuj.feature.place.settings.PlacesScreen
 import com.karan.anuj.feature.place.task.TaskPlaceField
@@ -257,6 +258,8 @@ fun AnujApp(
             LocalThumbRest provides thumbRest,
             LocalBarExtras provides themeSwitch,
         ) {
+        /** A pushed screen can be left by a swipe from the left edge; a tab has nowhere to go back to. */
+        SwipeBack(enabled = !onTab, onBack = { navController.popBackStack() }) {
         NavHost(
             navController = navController,
             startDestination = TopLevelDestination.DASHBOARD.route,
@@ -413,6 +416,7 @@ fun AnujApp(
             composable(Routes.TRASH) {
                 TrashScreen(onBack = navController::popBackStack)
             }
+        }
         }
         }
         if (adding) {

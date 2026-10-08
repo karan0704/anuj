@@ -4,6 +4,15 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -42,15 +52,15 @@ import com.karan.anuj.feature.task.settings.TaskSettingsRows
  * each with a line saying what is inside, and every branch opens a screen of
  * its own, so no screen ever shows more than one subject.
  */
-enum class SettingsSection(val route: String, @StringRes val title: Int, @StringRes val summary: Int) {
-    DISPLAY("settings/display", R.string.settings_section_display, R.string.settings_summary_display),
-    TASKS("settings/tasks", R.string.settings_section_tasks, R.string.settings_summary_tasks),
-    REMINDERS("settings/reminders", R.string.settings_section_reminders, R.string.settings_summary_reminders),
-    PLACES("settings/places", R.string.settings_section_places, R.string.settings_summary_places),
-    VOICE("settings/voice", R.string.settings_section_voice, R.string.settings_summary_voice),
-    LOCK("settings/lock", R.string.settings_section_lock, R.string.settings_summary_lock),
-    BACKUP("settings/backup", R.string.settings_section_backup, R.string.settings_summary_backup),
-    STORAGE("settings/storage", R.string.settings_section_storage, R.string.settings_summary_storage),
+enum class SettingsSection(val route: String, @StringRes val title: Int, @StringRes val summary: Int, val icon: ImageVector) {
+    DISPLAY("settings/display", R.string.settings_section_display, R.string.settings_summary_display, Icons.Filled.Palette),
+    TASKS("settings/tasks", R.string.settings_section_tasks, R.string.settings_summary_tasks, Icons.Filled.Checklist),
+    REMINDERS("settings/reminders", R.string.settings_section_reminders, R.string.settings_summary_reminders, Icons.Filled.Notifications),
+    PLACES("settings/places", R.string.settings_section_places, R.string.settings_summary_places, Icons.Filled.Place),
+    VOICE("settings/voice", R.string.settings_section_voice, R.string.settings_summary_voice, Icons.Filled.Mic),
+    LOCK("settings/lock", R.string.settings_section_lock, R.string.settings_summary_lock, Icons.Filled.Lock),
+    BACKUP("settings/backup", R.string.settings_section_backup, R.string.settings_summary_backup, Icons.Filled.Backup),
+    STORAGE("settings/storage", R.string.settings_section_storage, R.string.settings_summary_storage, Icons.Filled.Storage),
 }
 
 /** The root of the settings tree: one row per branch and nothing else. */
@@ -66,6 +76,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpen: (SettingsSection) -> Unit) {
                 value = stringResource(section.title),
                 onClick = { onOpen(section) },
                 valueFirst = true,
+                icon = section.icon,
             )
         }
     }

@@ -166,6 +166,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
  *
  * @param valueFirst draws the large line on top and the small one under it,
  * for a row that names a place to go rather than a value to change
+ * @param icon drawn at the start of the row, so rows of words can be told apart at a glance
  */
 @Composable
 fun FieldRow(
@@ -174,19 +175,24 @@ fun FieldRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     valueFirst: Boolean = false,
+    icon: ImageVector? = null,
 ) {
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .fieldCard()
             .heightIn(min = MinTouchTarget)
             .clickable(onClick = onClick)
             .padding(horizontal = ScreenPadding - CardEdge, vertical = RowGap),
-        verticalArrangement = Arrangement.spacedBy(TextGap, Alignment.CenterVertically),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RowGap),
     ) {
-        if (valueFirst) Text(value, style = MaterialTheme.typography.bodyLarge)
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (!valueFirst) Text(value, style = MaterialTheme.typography.bodyLarge)
+        if (icon != null) IconBadge(icon)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TextGap, Alignment.CenterVertically)) {
+            if (valueFirst) Text(value, style = MaterialTheme.typography.bodyLarge)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!valueFirst) Text(value, style = MaterialTheme.typography.bodyLarge)
+        }
     }
 }
 
