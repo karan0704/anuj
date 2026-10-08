@@ -80,13 +80,13 @@
     <string name="steps_stop">Stop counting</string>
     <string name="steps_refresh">Refresh</string>
     <string name="watch_channel">Steps and sleep</string>
-    <string name="watch_title_starting">Anuj is starting to count</string>
-    <string name="watch_title_steps">%1$s steps today</string>
-    <string name="watch_title_sleep">Anuj will ask about your sleep</string>
-    <string name="watch_text">Tap to open Anuj. Switch this off on the Track screen.</string>
+    <string name="watch_title_starting">Starting to count</string>
+    <string name="watch_title_steps">%1$s / %2$s steps</string>
+    <string name="watch_text_steps">%1$s km</string>
+    <string name="watch_title_sleep">Watching for sleep</string>
     <string name="sleep_channel">Sleep question</string>
     <string name="sleep_question_title">Were you asleep?</string>
-    <string name="sleep_question_body">The phone was not touched from %1$s (%2$s hours).</string>
+    <string name="sleep_question_body">%1$s  ·  %2$s h</string>
     <string name="sleep_ask">Ask me when the phone has rested</string>
     <string name="sleep_ask_detail">After 3 hours or more untouched, night or day, Anuj asks if you were asleep.</string>
     <string name="sleep_add">Add sleep by its times</string>
@@ -143,7 +143,7 @@
     <string name="sleep_pick_next">Next: woke up</string>
     <string name="sleep_pick_save">Save</string>
     <string name="sleep_pick_cancel">Cancel</string>
-    <string name="sleep_question_yes">Yes, save it</string>
+    <string name="sleep_question_yes">Yes</string>
     <string name="sleep_question_no">No</string>
     <string name="track_nothing_yet">Nothing yet today</string>
     <string name="track_add_amount">+ %1$s</string>

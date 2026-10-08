@@ -20,6 +20,8 @@
     <!-- For the watcher that listens for steps and notices long stretches with the screen off. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <!-- Lets the step count stand where the phone shows live updates, on phones that have them. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
     <uses-feature
         android:name="android.hardware.sensor.stepcounter"

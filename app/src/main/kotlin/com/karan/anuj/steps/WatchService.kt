@@ -10,12 +10,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.graphics.drawable.Icon
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
+import android.os.Bundle
 import android.os.IBinder
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
@@ -28,10 +31,13 @@ import com.karan.anuj.core.domain.time.TimeSource
 import com.karan.anuj.core.domain.track.CountStepsUseCase
 import com.karan.anuj.core.domain.track.ObserveTrackedDayUseCase
 import com.karan.anuj.core.domain.track.RecordTrackEntryUseCase
+import com.karan.anuj.core.domain.track.StepFigures
 import com.karan.anuj.core.domain.track.StepReadingStore
 import com.karan.anuj.core.domain.track.StepSource
+import com.karan.anuj.core.domain.track.TrackGoalStore
 import com.karan.anuj.core.domain.track.TrackSummary
 import com.karan.anuj.core.domain.track.Tracker
+import com.karan.anuj.core.domain.track.goalOf
 import com.karan.anuj.core.domain.track.restedHours
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -72,6 +78,17 @@ const val SHORTEST_SLEEP_HOURS = 3.0
 private val ClockFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 private val HoursFormat = DecimalFormat("0.##")
 private val StepsFormat = DecimalFormat("#,##0")
+private val DistanceFormat = DecimalFormat("0.0")
+
+/** The first Android with live updates and the progress style they are drawn in. */
+private const val LIVE_UPDATES_FROM = 36
+private const val LEGS = 4
+
+/** The colour the notification's icon and bar take: the app's own teal, since a notification is drawn outside the app's theme. */
+private const val LIVE_COLOUR = 0xFF00696B.toInt()
+
+/** Asks the phone to keep the notification where it shows live things; written out because the name is new to the newest Android. */
+private const val REQUEST_PROMOTED = "android.requestPromotedOngoing"
 
 /** A stretch of time written the way the Sleep card lists it: "11:40 PM – 6:50 AM". */
 fun sleepLabel(fromMillis: Long, untilMillis: Long): String {
@@ -101,6 +118,7 @@ class WatchService : Service(), SensorEventListener {
     @Inject lateinit var observeDay: ObserveTrackedDayUseCase
     @Inject lateinit var store: StepReadingStore
     @Inject lateinit var time: TimeSource
+    @Inject lateinit var goals: TrackGoalStore
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val sensors get() = getSystemService(SensorManager::class.java)
@@ -178,15 +196,79 @@ class WatchService : Service(), SensorEventListener {
         val today = LocalDate.now(zone)
         val day = observeDay(today.atStartOfDay(zone).toInstant().toEpochMilli(), today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()).first()
         val steps = (day.firstOrNull { it.tracker == Tracker.Steps }?.summary as? TrackSummary.Total)?.amount ?: 0.0
-        notifications.notify(WATCH_NOTIFICATION, standing(getString(R.string.watch_title_steps, StepsFormat.format(steps))))
+        val goal = goals.goals.first().goalOf(Tracker.Steps)?.toInt() ?: StepFigures.DEFAULT_GOAL
+        notifications.notify(WATCH_NOTIFICATION, stepsSoFar(StepFigures(steps.toInt(), goal)))
     }
 
+    private val openApp: PendingIntent
+        get() = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+
+    /**
+     * The standing notification while steps are counted: the count against
+     * the goal, the distance, and a bar that fills towards the goal. It is
+     * kept to those few words so it can be read in a glance at the shade.
+     *
+     * On a phone that has live updates the bar is the system's own progress
+     * style, with a mark at the halfway point, and the notification asks to
+     * be kept where live things are shown. Older phones get the ordinary bar.
+     */
+    private fun stepsSoFar(figures: StepFigures): Notification {
+        val title = getString(R.string.watch_title_steps, StepsFormat.format(figures.steps), StepsFormat.format(figures.goal))
+        val text = getString(R.string.watch_text_steps, DistanceFormat.format(figures.kilometres))
+        val done = figures.steps.coerceIn(0, figures.goal)
+        if (Build.VERSION.SDK_INT >= LIVE_UPDATES_FROM) return liveSteps(title, text, done, figures.goal, chip = StepsFormat.format(figures.steps))
+        return NotificationCompat.Builder(this, WATCH_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_steps)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setProgress(figures.goal, done, false)
+            .setColor(LIVE_COLOUR)
+            .setContentIntent(openApp)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .build()
+    }
+
+    @RequiresApi(LIVE_UPDATES_FROM)
+    private fun liveSteps(title: String, text: String, done: Int, goal: Int, chip: String): Notification =
+        Notification.Builder(this, WATCH_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_steps)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(
+                /**
+                 * The way to the goal is drawn as four legs, a quarter of the goal each, with
+                 * the walking figure riding at the point reached: the shape of the system's
+                 * own live update for something that is under way.
+                 */
+                Notification.ProgressStyle()
+                    .setProgressSegments(quarters(goal).map { Notification.ProgressStyle.Segment(it) })
+                    .setProgressTrackerIcon(Icon.createWithResource(this, R.drawable.ic_stat_steps))
+                    .setStyledByProgress(true)
+                    .setProgress(done),
+            )
+            .setColor(LIVE_COLOUR)
+            /** What the status bar's chip says beside the walking figure when there is room: the count, and nothing more. */
+            .setShortCriticalText(chip)
+            .addExtras(Bundle().apply { putBoolean(REQUEST_PROMOTED, true) })
+            .setContentIntent(openApp)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+
+    /** A goal as four legs that add up to it exactly, the last taking what does not divide. */
+    private fun quarters(goal: Int): List<Int> {
+        val leg = (goal / LEGS).coerceAtLeast(1)
+        return List(LEGS - 1) { leg } + (goal - leg * (LEGS - 1)).coerceAtLeast(1)
+    }
+
+    /** The standing notification when there is no count to show: a few words and nothing else. */
     private fun standing(title: String): Notification =
         NotificationCompat.Builder(this, WATCH_CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_sleep)
             .setContentTitle(title)
-            .setContentText(getString(R.string.watch_text))
-            .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -206,11 +288,11 @@ class WatchService : Service(), SensorEventListener {
         )
         val hours = restedHours(from, until, minimumHours = 0.0) ?: return
         val question = NotificationCompat.Builder(this, SLEEP_CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_sleep)
             .setContentTitle(getString(R.string.sleep_question_title))
             .setContentText(getString(R.string.sleep_question_body, sleepLabel(from, until), HoursFormat.format(hours)))
-            .addAction(0, getString(R.string.sleep_question_yes), answer(0, asleep = true))
-            .addAction(0, getString(R.string.sleep_question_no), answer(1, asleep = false))
+            .addAction(R.drawable.ic_stat_yes, getString(R.string.sleep_question_yes), answer(0, asleep = true))
+            .addAction(R.drawable.ic_stat_no, getString(R.string.sleep_question_no), answer(1, asleep = false))
             .setAutoCancel(true)
             .build()
         notifications.notify(SLEEP_NOTIFICATION, question)
