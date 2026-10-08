@@ -3,6 +3,7 @@ package com.karan.anuj.navigation
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Icon
@@ -61,6 +62,8 @@ import com.karan.anuj.feature.voice.settings.VoiceSettingsScreen
 import com.karan.anuj.steps.KeepWatching
 import com.karan.anuj.ui.agenda.AgendaScreen
 import com.karan.anuj.ui.backup.BackupNudge
+import com.karan.anuj.ui.dashboard.DashboardLinks
+import com.karan.anuj.ui.dashboard.DashboardScreen
 import com.karan.anuj.ui.guide.GuideScreen
 import com.karan.anuj.ui.history.HistoryScreen
 import com.karan.anuj.ui.home.AppMenuButton
@@ -73,7 +76,7 @@ import com.karan.anuj.ui.settings.SettingsSectionScreen
 import com.karan.anuj.ui.track.TrackScreen
 
 /**
- * A tab in the bottom bar: the three places that are used all day. Settings
+ * A tab in the bottom bar: the day at a glance, and the three places that are used all day. Settings
  * is not one of them; it is opened from the menu of any tab and has a tree of its own.
  */
 private enum class TopLevelDestination(
@@ -81,6 +84,7 @@ private enum class TopLevelDestination(
     @StringRes val label: Int,
     val icon: ImageVector,
 ) {
+    DASHBOARD("dashboard", R.string.nav_home, Icons.Filled.Home),
     HOME("home", R.string.nav_tasks, Icons.AutoMirrored.Filled.List),
     INBOX("inbox", R.string.nav_inbox, Icons.Filled.MailOutline),
     REMINDERS("reminders", R.string.nav_reminders, Icons.Filled.Notifications),
@@ -197,8 +201,20 @@ fun AnujApp(
         ) {
         NavHost(
             navController = navController,
-            startDestination = TopLevelDestination.HOME.route,
+            startDestination = TopLevelDestination.DASHBOARD.route,
         ) {
+            composable(TopLevelDestination.DASHBOARD.route) {
+                DashboardScreen(
+                    links = DashboardLinks(
+                        tasks = { navController.switchTab(TopLevelDestination.HOME.route) },
+                        track = openTrack,
+                        inbox = { navController.switchTab(TopLevelDestination.INBOX.route) },
+                        notes = openNotes,
+                        agenda = openAgenda,
+                    ),
+                    actions = { AppMenuButton(menuLinks) },
+                )
+            }
             composable(TopLevelDestination.HOME.route) {
                 HomeScreen(
                     snackbar = snackbar,

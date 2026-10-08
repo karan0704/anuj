@@ -184,9 +184,9 @@ class TrackViewModel @Inject constructor(
  * @property unit the plural that puts a number with its unit ("3 glasses")
  * @property hint what the typing field asks for
  */
-private class TrackerWords(@StringRes val name: Int, val unit: Int, @StringRes val hint: Int)
+internal class TrackerWords(@StringRes val name: Int, val unit: Int, @StringRes val hint: Int)
 
-private val Words: Map<Tracker, TrackerWords> = mapOf(
+internal val Words: Map<Tracker, TrackerWords> = mapOf(
     Tracker.Water to TrackerWords(R.string.track_water, R.plurals.track_glasses, R.string.track_hint_number),
     Tracker.Sleep to TrackerWords(R.string.track_sleep, R.plurals.track_hours, R.string.track_hint_hours),
     Tracker.Meditation to TrackerWords(R.string.track_meditation, R.plurals.track_minutes, R.string.track_hint_minutes),
@@ -213,7 +213,7 @@ private fun TrackSummary.brief(): String = when (this) {
 private const val NOTHING_MARK = "–"
 
 @Composable
-private fun TrackSummary.worded(words: TrackerWords): String = when (this) {
+internal fun TrackSummary.worded(words: TrackerWords): String = when (this) {
     TrackSummary.Nothing -> stringResource(R.string.track_nothing_yet)
     is TrackSummary.Total -> pluralStringResource(words.unit, amount.toInt(), AmountFormat.format(amount))
     is TrackSummary.Latest -> pluralStringResource(words.unit, amount.toInt(), AmountFormat.format(amount))

@@ -3,7 +3,20 @@
     <string name="app_name">Anuj</string>
 
     <!-- Bottom bar -->
+    <string name="nav_home">Home</string>
     <string name="nav_tasks">Tasks</string>
+
+    <!-- The first screen -->
+    <string name="dashboard_morning">Good morning</string>
+    <string name="dashboard_afternoon">Good afternoon</string>
+    <string name="dashboard_evening">Good evening</string>
+    <string name="dashboard_night">Good night</string>
+    <string name="dashboard_tasks">Today\'s list</string>
+    <string name="dashboard_no_tasks">Nothing is due today</string>
+    <string name="dashboard_tasks_done">%1$d of %2$d done</string>
+    <string name="dashboard_percent">%1$d%%</string>
+    <string name="dashboard_next">Next: %1$s  %2$s</string>
+    <string name="dashboard_inbox">Inbox (%1$d)</string>
     <string name="nav_inbox">Inbox</string>
     <string name="nav_reminders">Reminders</string>
 

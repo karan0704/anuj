@@ -150,7 +150,9 @@ class AppJourneyTest {
         waitForText("Start with some routines?")
         tapText("Add selected")
 
-        // Home shows the routines, due today.
+        // The app opens on the day at a glance; the routines are on the Tasks tab, due today.
+        waitForText("Today's list")
+        tapExactText("Tasks")
         waitForText("Morning routine")
         waitForText("Leaving home")
         waitForText("Drink water")

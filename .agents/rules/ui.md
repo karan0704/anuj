@@ -106,6 +106,25 @@ The developer's feedback after using the builds of that day. Nothing in this sec
 **9. Learning to change things himself**
 * "I don't know anything about the Kotlin. Who will teach me and tell me how to look for this setting and how can we change step by step." Read as a short how-to in the vault, written for someone who has not programmed: where a label is (`strings.xml`), where a colour is (`AnujTheme.kt`), where a default is (`AppSettings.kt`, `ReminderSettings.kt`, `gradle.properties`), how to build and install. Not written yet.
 
+## The First Screen And Where Things Live (agreed with the developer on 2026-10-08)
+
+He asked for the layout to be decided before more is built. This is what was agreed; a new screen is placed by it.
+
+**Bottom bar, in order:** Home, Tasks, Inbox, Reminders.
+
+**Home (the app opens here) is the day at a glance, top to bottom:**
+* A greeting for the time of day as the title, the date under it.
+* One ring: how much of today's tasks is done, as a percentage, with "x of y done" and the next timed task beside it. Tapping it opens Tasks.
+* A grid of tiles, two to a row, one for each tracked thing, in this order: steps, sleep, water, meditation, food, weight, blood pressure, journal. A tile shows the name, what today comes to, a bar where there is a goal (steps), and a one-tap "+" where one amount is the usual one (a glass of water, minutes of meditation). Tapping a tile opens Track.
+* A row of ways on: Inbox with its count, Notes, Coming up.
+* Home shows and leads; nothing is edited on it except by a tile's "+".
+
+**The menu (three dots on every tab):** Coming up, Notes, Track, Trash, Settings, Screen text, Guide.
+
+**The pattern followed** is the one health and task apps share: one ring for the day's main progress at the top, then small tiles of one figure each that open their own screen. A thing every such app has (a step counter, a sleep log) is built in its well-known form the first time: figure, goal, progress, start and stop, a status line.
+
+**Not on Home yet:** today's reminders, a companion, charts.
+
 ## Layout That Stays Aligned (the Instagram / Discord feel)
 * **Every full screen sits in `AnujScaffold`** (`core/ui/components/AnujScaffold.kt`). It draws edge to edge, keeps content clear of the status and navigation bars, and lifts content above the keyboard. Do not use a bare `Scaffold` or hand-rolled inset padding in a feature.
 * **Keyboard never covers the focused field or its action button.** The bottom tab bar stays under the keyboard; it does not ride up with it. This is the Compose equivalent of React Native's `KeyboardAvoidingView`.

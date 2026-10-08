@@ -85,6 +85,11 @@ This file is the hand-over between sessions and between coding tools. It holds w
 * Never start the app with `adb shell monkey`: it switches the phone's auto-rotate off. Use `adb shell am start -n com.karan.anuj/.MainActivity`.
 * **He now wants the UI decided before more is built: a dashboard, and where each section lives.** Propose a layout and agree it with him first.
 
+## Home Tab (2026-10-08, night)
+* He chose: a Home tab first, showing everything (task completion as a percentage, steps, sleep and the other counters), menu as proposed. The agreed layout is in `ui.md`, "The First Screen And Where Things Live".
+* Built: `DashboardScreen` as the first tab and the start screen; the walk-through test now taps Tasks after first run.
+* Open: auto-rotate was found off twice after installs; `monkey` was blamed, then it was off again after an install that used `am start`. Cause not known. Read `settings get system accelerometer_rotation` before and after an install to find out.
+
 ## What Is Next, In Order
 The plan is the lettered table in `features.md`, "Work Agreed On 2026-10-06".
 1. **His feedback on phase A** on the phone.
