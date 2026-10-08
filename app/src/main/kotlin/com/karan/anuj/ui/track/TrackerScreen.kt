@@ -47,6 +47,7 @@ import com.karan.anuj.core.domain.track.StepFigures
 import com.karan.anuj.core.domain.track.TrackEntry
 import com.karan.anuj.core.domain.track.TrackSummary
 import com.karan.anuj.core.domain.track.Tracker
+import com.karan.anuj.core.domain.track.goalOf
 import com.karan.anuj.core.domain.track.size
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChipSpacing
@@ -88,6 +89,8 @@ fun TrackerScreen(trackerKey: String, onBack: () -> Unit, onOpenMeditation: () -
     val sleepAsking by viewModel.sleepAsking.collectAsStateWithLifecycle()
     val watcherRunning by viewModel.watcherRunning.collectAsStateWithLifecycle()
     val found by viewModel.found.collectAsStateWithLifecycle()
+    val goals by viewModel.goals.collectAsStateWithLifecycle()
+    val goal = goals.goalOf(tracker)
     val context = LocalContext.current
     var over by rememberSaveable { mutableStateOf(Over.NOTHING) }
 
@@ -129,17 +132,28 @@ fun TrackerScreen(trackerKey: String, onBack: () -> Unit, onOpenMeditation: () -
         )
         Over.SLEEP_TIMES -> SleepTimesDialogs(onAdd = viewModel::addSleep, onDone = { over = Over.NOTHING })
         Over.SETTINGS -> AnujBottomSheet(onDismiss = { over = Over.NOTHING }, title = stringResource(R.string.track_settings_of, name)) {
-            SwitchRow(
-                label = stringResource(R.string.sleep_ask),
-                detail = stringResource(R.string.sleep_ask_detail),
-                checked = sleepAsking == true,
-                onChange = { on -> viewModel.setSleepAsking(on) { watch(steps = counting == true, sleep = on) } },
-            )
+            if (goal != null) {
+                GoalField(
+                    goal = goal,
+                    onSave = {
+                        viewModel.setGoal(tracker, it)
+                        over = Over.NOTHING
+                    },
+                )
+            }
+            if (tracker == Tracker.Sleep) {
+                SwitchRow(
+                    label = stringResource(R.string.sleep_ask),
+                    detail = stringResource(R.string.sleep_ask_detail),
+                    checked = sleepAsking == true,
+                    onChange = { on -> viewModel.setSleepAsking(on) { watch(steps = counting == true, sleep = on) } },
+                )
+            }
         }
     }
 
-    /** Only Sleep has a setting of its own so far; a page with none shows no gear. */
-    val gear: (@Composable RowScope.() -> Unit)? = if (tracker == Tracker.Sleep) {
+    /** The gear holds the day's goal, and for Sleep its question; a tracker with neither shows no gear. */
+    val gear: (@Composable RowScope.() -> Unit)? = if (goal != null || tracker == Tracker.Sleep) {
         {
             IconButton(onClick = { over = Over.SETTINGS }) {
                 Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.track_settings_of, name))
@@ -165,7 +179,10 @@ fun TrackerScreen(trackerKey: String, onBack: () -> Unit, onOpenMeditation: () -
         }
         if (tracker == Tracker.Steps) {
             item(key = "goal") {
-                StepsGoal(StepFigures(((day?.summary as? TrackSummary.Total)?.amount ?: 0.0).toInt()), modifier = Modifier.padding(bottom = GroupGap))
+                StepsGoal(
+                    StepFigures(((day?.summary as? TrackSummary.Total)?.amount ?: 0.0).toInt(), goal = goal?.toInt() ?: StepFigures.DEFAULT_GOAL),
+                    modifier = Modifier.padding(bottom = GroupGap),
+                )
             }
         }
         item(key = "bars") {
@@ -294,6 +311,27 @@ private fun AddSheet(tracker: Tracker, words: TrackerWords, onAmount: (Double) -
             )
             PrimaryButton(text = stringResource(R.string.track_save), onClick = { onSaid(typed) }, enabled = typed.isNotBlank())
         }
+    }
+}
+
+/**
+ * Where the day's goal is read and changed: the number the bar on Home and
+ * on Track fills towards. It is in the tracker's own unit.
+ */
+@Composable
+private fun GoalField(goal: Double, onSave: (String) -> Unit) {
+    var typed by rememberSaveable { mutableStateOf(AmountFormat.format(goal).replace(",", "")) }
+    Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {
+        OutlinedTextField(
+            value = typed,
+            onValueChange = { typed = it },
+            label = { Text(stringResource(R.string.track_goal)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { onSave(typed) }),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        PrimaryButton(text = stringResource(R.string.track_save), onClick = { onSave(typed) }, enabled = typed.isNotBlank())
     }
 }
 

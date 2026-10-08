@@ -15,29 +15,35 @@ import kotlinx.coroutines.flow.map
  * @property key the name it is stored under; never changed once used
  * @property quickAmounts amounts offered as one-tap buttons; empty when it is typed or said instead
  * @property takesWords true when an entry is words (a meal, a journal line) and not a number
+ * @property usualGoal what a day is measured against until the user sets a goal of their own; null for a tracker with nothing to aim at
  */
-sealed class Tracker(val key: String, val quickAmounts: List<Double> = emptyList(), val takesWords: Boolean = false) {
+sealed class Tracker(
+    val key: String,
+    val quickAmounts: List<Double> = emptyList(),
+    val takesWords: Boolean = false,
+    val usualGoal: Double? = null,
+) {
 
     /** What a day of [entries] comes to, newest entry first in the list given. */
     abstract fun summary(entries: List<TrackEntry>): TrackSummary
 
     /** Glasses drunk; they add up over the day. */
-    data object Water : Tracker("WATER", quickAmounts = listOf(1.0)) {
+    data object Water : Tracker("WATER", quickAmounts = listOf(1.0), usualGoal = 8.0) {
         override fun summary(entries: List<TrackEntry>) = TrackSummary.Total(entries.sumOf { it.amount ?: 0.0 })
     }
 
     /** Hours slept. A night and a nap are separate entries, and they add up over the day. */
-    data object Sleep : Tracker("SLEEP", quickAmounts = listOf(5.0, 6.0, 7.0, 8.0)) {
+    data object Sleep : Tracker("SLEEP", quickAmounts = listOf(5.0, 6.0, 7.0, 8.0), usualGoal = 8.0) {
         override fun summary(entries: List<TrackEntry>) = TrackSummary.Total(entries.sumOf { it.amount ?: 0.0 })
     }
 
     /** Minutes spent meditating; several sittings add up. */
-    data object Meditation : Tracker("MEDITATION", quickAmounts = listOf(5.0, 10.0, 15.0, 20.0)) {
+    data object Meditation : Tracker("MEDITATION", quickAmounts = listOf(5.0, 10.0, 15.0, 20.0), usualGoal = 10.0) {
         override fun summary(entries: List<TrackEntry>) = TrackSummary.Total(entries.sumOf { it.amount ?: 0.0 })
     }
 
     /** Steps walked; several entries add up. */
-    data object Steps : Tracker("STEPS", quickAmounts = listOf(1_000.0, 5_000.0)) {
+    data object Steps : Tracker("STEPS", quickAmounts = listOf(1_000.0, 5_000.0), usualGoal = StepFigures.DEFAULT_GOAL.toDouble()) {
         override fun summary(entries: List<TrackEntry>) = TrackSummary.Total(entries.sumOf { it.amount ?: 0.0 })
     }
 
@@ -159,6 +165,19 @@ val TrackSummary.size: Double
         is TrackSummary.Words -> 1.0
         is TrackSummary.Count -> entries.toDouble()
     }
+
+/** Where the goals the user has set for their trackers are kept. A tracker with none set is measured against its usual goal. */
+interface TrackGoalStore {
+    val goals: Flow<Map<Tracker, Double>>
+
+    suspend fun set(tracker: Tracker, goal: Double)
+}
+
+/** The goal a tracker is measured against: the user's own if they set one, or its usual one. */
+fun Map<Tracker, Double>.goalOf(tracker: Tracker): Double? = this[tracker] ?: tracker.usualGoal
+
+/** How far a day has come towards [goal], from 0 to 1; null when there is no goal to measure against. */
+fun TrackSummary.shareOf(goal: Double?): Float? = goal?.takeIf { it > 0 }?.let { (size / it).coerceIn(0.0, 1.0).toFloat() }
 
 /** One tracker over a run of days, oldest first. */
 data class TrackedSpan(val tracker: Tracker, val days: List<TrackedDay>)

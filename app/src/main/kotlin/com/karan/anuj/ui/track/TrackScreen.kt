@@ -29,9 +29,12 @@ import com.karan.anuj.core.domain.track.RestStretch
 import com.karan.anuj.core.domain.track.StepReadingStore
 import com.karan.anuj.core.domain.track.StepSource
 import com.karan.anuj.core.domain.track.TrackEntry
+import com.karan.anuj.core.domain.track.TrackGoalStore
 import com.karan.anuj.core.domain.track.TrackSummary
 import com.karan.anuj.core.domain.track.TrackedSpan
 import com.karan.anuj.core.domain.track.Tracker
+import com.karan.anuj.core.domain.track.goalOf
+import com.karan.anuj.core.domain.track.shareOf
 import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.ValueRow
 import com.karan.anuj.core.ui.components.WeekStrip
@@ -116,6 +119,7 @@ class TrackViewModel @Inject constructor(
     private val stepSource: StepSource,
     private val stepStore: StepReadingStore,
     private val restHistory: PhoneRestHistory,
+    private val goalStore: TrackGoalStore,
 ) : ViewModel() {
 
     private val lastWeek = LastWeek()
@@ -131,6 +135,15 @@ class TrackViewModel @Inject constructor(
 
     val week: StateFlow<List<TrackedSpan>> =
         observeDays(lastWeek.edges).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The goals the user has set; a tracker not in it is measured against its usual goal. */
+    val goals: StateFlow<Map<Tracker, Double>> = goalStore.goals.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** Takes a goal as it was typed; anything that is not a number above zero is ignored. */
+    fun setGoal(tracker: Tracker, typed: String) {
+        val goal = typed.trim().replace(',', '.').toDoubleOrNull() ?: return
+        writes.launch { goalStore.set(tracker, goal) }
+    }
 
     val canCountSteps: Boolean get() = stepSource.available
     val mayCountSteps: Boolean get() = stepSource.permitted
@@ -295,13 +308,20 @@ internal fun TrackSummary.worded(words: TrackerWords, nothing: String = NOTHING_
 fun TrackScreen(onBack: () -> Unit, onOpen: (Tracker, LocalDate) -> Unit, viewModel: TrackViewModel = hiltViewModel()) {
     val week by viewModel.week.collectAsStateWithLifecycle()
     val picked by viewModel.picked.collectAsStateWithLifecycle()
+    val goals by viewModel.goals.collectAsStateWithLifecycle()
     val index = viewModel.days.indexOf(picked)
     OneHandList(title = stringResource(R.string.track_title), onBack = onBack) {
         item(key = "week") { WeekStrip(viewModel.days, picked, viewModel::pick) }
         items(week, key = { it.tracker.key }) { span ->
             val words = Words[span.tracker] ?: return@items
             val day = span.days.getOrNull(index) ?: return@items
-            ValueRow(label = stringResource(words.name), value = day.summary.worded(words), onClick = { onOpen(span.tracker, picked) }, icon = words.icon)
+            ValueRow(
+                label = stringResource(words.name),
+                value = day.summary.worded(words),
+                onClick = { onOpen(span.tracker, picked) },
+                icon = words.icon,
+                progress = day.summary.shareOf(goals.goalOf(span.tracker)),
+            )
         }
     }
 }

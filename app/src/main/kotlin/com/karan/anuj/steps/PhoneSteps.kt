@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -23,6 +24,8 @@ import androidx.work.WorkerParameters
 import com.karan.anuj.core.domain.track.CountStepsUseCase
 import com.karan.anuj.core.domain.track.StepReadingStore
 import com.karan.anuj.core.domain.track.StepSource
+import com.karan.anuj.core.domain.track.TrackGoalStore
+import com.karan.anuj.core.domain.track.Tracker
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.EntryPoint
@@ -34,7 +37,9 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -117,11 +122,27 @@ class DataStoreStepReadingStore @Inject constructor(@ApplicationContext private 
     }
 }
 
+/** The goals the user has set, one number per tracker, in the same small settings file as the counting switches. */
+@Singleton
+class DataStoreTrackGoalStore @Inject constructor(@ApplicationContext private val context: Context) : TrackGoalStore {
+
+    override val goals: Flow<Map<Tracker, Double>> = context.stepStore.data.map { stored ->
+        Tracker.all.mapNotNull { tracker -> stored[keyOf(tracker)]?.let { tracker to it } }.toMap()
+    }
+
+    override suspend fun set(tracker: Tracker, goal: Double) {
+        if (goal > 0) context.stepStore.edit { it[keyOf(tracker)] = goal }
+    }
+
+    private fun keyOf(tracker: Tracker) = doublePreferencesKey("goal_" + tracker.key)
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class StepsModule {
     @Binds abstract fun source(impl: PhoneStepSource): StepSource
     @Binds abstract fun store(impl: DataStoreStepReadingStore): StepReadingStore
+    @Binds abstract fun goals(impl: DataStoreTrackGoalStore): TrackGoalStore
 }
 
 /** The phone builds the worker itself, so the worker asks the app for what it needs through this. */

@@ -13,6 +13,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollScope
@@ -50,7 +51,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -76,6 +76,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -172,6 +173,15 @@ private const val SCROLL_THUMB_ALPHA = 0.45f
 
 /** The bar's own side padding; the title adds the rest so it lines up with the rows at [ScreenPadding]. */
 private val BarEdge = 4.dp
+private val BarShape = RoundedCornerShape(24.dp)
+private val BarShadow = 3.dp
+private const val SETTLE_BOUNCE = 0.62f
+
+/**
+ * What the app puts in the title bar of every tab beside the tab's own buttons, such as the
+ * switch between light and dark. A pushed screen, which has a back arrow, does not show it.
+ */
+val LocalBarExtras = staticCompositionLocalOf<(@Composable RowScope.() -> Unit)?> { null }
 
 /**
  * How far a screen has been pulled down toward the thumb.
@@ -234,8 +244,14 @@ class ThumbPull internal constructor(
     /** Eases the screen on to [target], starting from the speed the finger left it at. */
     private suspend fun easeTo(target: Float, speed: Float) {
         val mine = touches
-        animate(initialValue = offsetPx, targetValue = target, initialVelocity = speed, animationSpec = spring()) { value, _ ->
-            if (touches == mine) offsetPx = value.coerceIn(0f, farthestPx)
+        /**
+         * The screen arrives with a small bounce, as a list does when it
+         * meets its end, so it is seen to settle and not to stop dead.
+         * It may run a little past where it is going for that.
+         */
+        val settle = spring<Float>(dampingRatio = SETTLE_BOUNCE, stiffness = Spring.StiffnessMediumLow)
+        animate(initialValue = offsetPx, targetValue = target, initialVelocity = speed, animationSpec = settle) { value, _ ->
+            if (touches == mine) offsetPx = value
         }
     }
 
@@ -436,14 +452,26 @@ fun ThumbBar(
             }
         }
     }
-    val buttons: @Composable RowScope.() -> Unit = { actions?.invoke(this) }
+    val extras = LocalBarExtras.current
+    val buttons: @Composable RowScope.() -> Unit = {
+        if (onBack == null) extras?.invoke(this)
+        actions?.invoke(this)
+    }
     /** Whatever sits before the title brings its own inner space, so the title only keeps a small gap from it. */
     val somethingBeforeTitle = if (rightHand) onBack != null else actions != null
 
+    /**
+     * The bar is a rounded shape of its own that stops short of the screen's
+     * edges, with the page showing round it, and not a strip from side to side.
+     */
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background),
+            .padding(horizontal = RowGap, vertical = RowGap / 2)
+            .shadow(BarShadow, BarShape)
+            .clip(BarShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, BarShape),
     ) {
         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides MinTouchTarget) {
             Row(
@@ -457,7 +485,7 @@ fun ThumbBar(
                 Text(
                     text = title.orEmpty(),
                     style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
@@ -467,7 +495,6 @@ fun ThumbBar(
                 if (rightHand) buttons() else back()
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 

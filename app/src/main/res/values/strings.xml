@@ -18,6 +18,13 @@
     <string name="dashboard_percent">%1$d%%</string>
     <string name="dashboard_next">Next: %1$s  %2$s</string>
     <string name="dashboard_more">More</string>
+    <string name="dashboard_steps_value">%1$s  |  %2$s KM</string>
+    <string name="dashboard_hours">%1$s Hr</string>
+    <string name="dashboard_minutes">%1$s min</string>
+    <string name="dashboard_then_icons">%1$s  |</string>
+    <string name="track_goal">Goal for a day</string>
+    <string name="theme_to_dark">Switch to dark</string>
+    <string name="theme_to_light">Switch to light</string>
     <string name="dashboard_all_tracking">Everything you track</string>
     <string name="add_open">Add</string>
     <string name="add_note">A note</string>

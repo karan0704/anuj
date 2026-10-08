@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -14,11 +15,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.StickyNote2
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -36,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -52,6 +57,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.karan.anuj.R
+import com.karan.anuj.core.domain.settings.ThemeMode
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.track.Tracker
 import com.karan.anuj.core.ui.components.AnujScaffold
@@ -59,6 +65,7 @@ import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.CompactNavItem
 import com.karan.anuj.core.ui.components.CompactNavigationBar
+import com.karan.anuj.core.ui.components.LocalBarExtras
 import com.karan.anuj.core.ui.components.LocalThumbCalls
 import com.karan.anuj.core.ui.components.LocalThumbRest
 import com.karan.anuj.core.ui.components.LocalVoiceInput
@@ -98,6 +105,7 @@ import com.karan.anuj.ui.meditate.MeditationScreen
 import com.karan.anuj.ui.settings.SettingsScreen
 import com.karan.anuj.ui.settings.SettingsSection
 import com.karan.anuj.ui.settings.SettingsSectionScreen
+import com.karan.anuj.ui.settings.SettingsViewModel
 import com.karan.anuj.ui.track.TrackScreen
 import com.karan.anuj.ui.track.TrackViewModel
 import com.karan.anuj.ui.track.TrackerScreen
@@ -186,6 +194,17 @@ fun AnujApp(
     val openTracker: (Tracker, LocalDate) -> Unit = { tracker, day -> navController.navigate(Routes.tracker(tracker, day)) }
     /** Whether the add button of the bottom bar has its sheet open. */
     var adding by rememberSaveable { mutableStateOf(false) }
+    val display: SettingsViewModel = hiltViewModel()
+    /** Told from the colours in use and not from the setting, so it is right when the setting is to follow the phone. */
+    val dark = MaterialTheme.colorScheme.background.luminance() < HALF_BRIGHT
+    val themeSwitch: @Composable RowScope.() -> Unit = {
+        IconButton(onClick = { display.setThemeMode(if (dark) ThemeMode.LIGHT else ThemeMode.DARK) }) {
+            Icon(
+                if (dark) Icons.Filled.LightMode else Icons.Filled.DarkMode,
+                contentDescription = stringResource(if (dark) R.string.theme_to_light else R.string.theme_to_dark),
+            )
+        }
+    }
     val menuLinks = MenuLinks(trash = openTrash, settings = openSettings, guide = openGuide, screenText = openScreenText, notes = openNotes, track = openTrack, agenda = openAgenda)
 
     LifecycleStartEffect(Unit) {
@@ -238,6 +257,7 @@ fun AnujApp(
             LocalVoiceInput provides { onText -> DictationButton(onText = onText) },
             LocalThumbCalls provides thumbCalls,
             LocalThumbRest provides thumbRest,
+            LocalBarExtras provides themeSwitch,
         ) {
         NavHost(
             navController = navController,
@@ -435,6 +455,7 @@ fun AnujApp(
 }
 
 private const val SCREEN_CHANGE_MILLIS = 180
+private const val HALF_BRIGHT = 0.5f
 private val AddInBarSize = 44.dp
 
 /**

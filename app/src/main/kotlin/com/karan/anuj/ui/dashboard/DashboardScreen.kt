@@ -15,9 +15,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.StickyNote2
+import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.LocalDrink
+import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +32,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,8 +45,15 @@ import com.karan.anuj.core.domain.task.ObserveInboxUseCase
 import com.karan.anuj.core.domain.task.ObserveTodayUseCase
 import com.karan.anuj.core.domain.task.Task
 import com.karan.anuj.core.domain.track.ObserveTrackedDaysUseCase
+import com.karan.anuj.core.domain.track.StepFigures
+import com.karan.anuj.core.domain.track.TrackEntry
+import com.karan.anuj.core.domain.track.TrackGoalStore
+import com.karan.anuj.core.domain.track.TrackedDay
 import com.karan.anuj.core.domain.track.TrackedSpan
 import com.karan.anuj.core.domain.track.Tracker
+import com.karan.anuj.core.domain.track.goalOf
+import com.karan.anuj.core.domain.track.shareOf
+import com.karan.anuj.core.domain.track.size
 import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.SectionTitle
@@ -51,9 +63,12 @@ import com.karan.anuj.core.ui.components.WeekStrip
 import com.karan.anuj.core.ui.components.fieldCard
 import com.karan.anuj.ui.track.DayFormat
 import com.karan.anuj.ui.track.LastWeek
+import com.karan.anuj.ui.track.NOTHING_MARK
+import com.karan.anuj.ui.track.TrackerWords
 import com.karan.anuj.ui.track.Words
 import com.karan.anuj.ui.track.worded
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.text.DecimalFormat
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -76,6 +91,19 @@ private const val FULL_TURN = 360f
 private const val RING_STARTS_AT_TOP = -90f
 private const val PERCENT = 100
 private const val RING_FILLS_IN_MILLIS = 600
+private const val LONGEST_SHOWN_IN_MINUTES = 10.0
+private const val MINUTES_PER_HOUR = 60.0
+private val WholeFormat = DecimalFormat("#,##0")
+private val OnePlaceFormat = DecimalFormat("0.0")
+private val SittingNames = listOf(
+    R.string.meditate_kind_breath,
+    R.string.meditate_kind_body_scan,
+    R.string.meditate_kind_mantra,
+    R.string.meditate_kind_loving_kindness,
+    R.string.meditate_kind_vipassana,
+    R.string.meditate_kind_walking,
+)
+private val ExerciseNames = listOf(R.string.breath_anulom_vilom, R.string.breath_box, R.string.breath_four_seven_eight, R.string.breath_kapalbhati)
 
 /**
  * The trackers shown on the first screen: the ones looked at through the
@@ -92,6 +120,7 @@ private val OnHome = setOf(Tracker.Steps, Tracker.Sleep, Tracker.Water, Tracker.
  * @property left how many are still open
  * @property next the open task that comes up soonest, if any has a time; only given for today
  * @property week every tracker over the days of the strip
+ * @property goals the goals the user has set; a tracker not in it has its usual goal
  */
 data class DashboardState(
     val done: Int = 0,
@@ -99,6 +128,7 @@ data class DashboardState(
     val next: Task? = null,
     val week: List<TrackedSpan> = emptyList(),
     val inbox: Int = 0,
+    val goals: Map<Tracker, Double> = emptyMap(),
 ) {
     /** How much of the day's tasks is done, 0 to 1; a day with no task counts as nothing done, not as all done. */
     val share: Float get() = if (done + left == 0) 0f else done.toFloat() / (done + left)
@@ -113,6 +143,7 @@ class DashboardViewModel @Inject constructor(
     observeToday: ObserveTodayUseCase,
     observeDays: ObserveTrackedDaysUseCase,
     observeInbox: ObserveInboxUseCase,
+    goalStore: TrackGoalStore,
 ) : ViewModel() {
 
     private val lastWeek = LastWeek()
@@ -140,13 +171,14 @@ class DashboardViewModel @Inject constructor(
     }
 
     val state: StateFlow<DashboardState> =
-        combine(tasks, observeDays(lastWeek.edges), observeInbox()) { day, week, inbox ->
+        combine(tasks, observeDays(lastWeek.edges), observeInbox(), goalStore.goals) { day, week, inbox, goals ->
             DashboardState(
                 done = day.done,
                 left = day.open.size,
                 next = day.open.takeIf { day.onToday }?.filter { it.dueTime != null }?.minByOrNull { it.dueTime ?: LocalTime.MAX },
                 week = week,
                 inbox = inbox.size,
+                goals = goals,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardState())
 }
@@ -186,7 +218,15 @@ fun DashboardScreen(links: DashboardLinks, actions: @Composable RowScope.() -> U
         items(state.week.filter { it.tracker in OnHome }, key = { it.tracker.key }) { span ->
             val words = Words[span.tracker] ?: return@items
             val day = span.days.getOrNull(index) ?: return@items
-            ValueRow(label = stringResource(words.name), value = day.summary.worded(words), onClick = { links.tracker(span.tracker, picked) }, icon = words.icon)
+            val shown = homeValue(day, words)
+            ValueRow(
+                label = stringResource(words.name),
+                value = shown.text,
+                onClick = { links.tracker(span.tracker, picked) },
+                icon = words.icon,
+                valueIcons = shown.icons,
+                progress = day.summary.shareOf(state.goals.goalOf(span.tracker)),
+            )
         }
         item(key = "all-tracking") {
             ValueRow(label = stringResource(R.string.dashboard_all_tracking), value = "", onClick = links.track, icon = Icons.Filled.Insights)
@@ -201,6 +241,53 @@ fun DashboardScreen(links: DashboardLinks, actions: @Composable RowScope.() -> U
         item(key = "agenda") {
             ValueRow(label = stringResource(R.string.agenda_title), value = "", onClick = links.agenda, icon = Icons.Filled.Event)
         }
+    }
+}
+
+/** What a tracker's row says on the first screen: a short figure, and icons where an icon says it quicker than a word. */
+private class HomeValue(val text: String, val icons: List<ImageVector> = emptyList())
+
+/**
+ * The day's figure for one tracker, worded for a glance: steps with the
+ * distance they come to, sleep in hours, water as a number and a glass,
+ * meditation as its time and an icon for each kind sat.
+ */
+@Composable
+private fun homeValue(day: TrackedDay, words: TrackerWords): HomeValue {
+    val amount = day.summary.size
+    if (amount <= 0.0) return HomeValue(NOTHING_MARK)
+    return when (day.tracker) {
+        Tracker.Steps -> HomeValue(stringResource(R.string.dashboard_steps_value, WholeFormat.format(amount), OnePlaceFormat.format(StepFigures(amount.toInt()).kilometres)))
+        Tracker.Sleep -> HomeValue(stringResource(R.string.dashboard_hours, OnePlaceFormat.format(amount)))
+        Tracker.Water -> HomeValue(WholeFormat.format(amount), listOf(Icons.Filled.LocalDrink))
+        Tracker.Meditation -> {
+            /** A short sitting reads best in minutes; a longer one in hours, as sleep is. */
+            val time = if (amount <= LONGEST_SHOWN_IN_MINUTES) {
+                stringResource(R.string.dashboard_minutes, WholeFormat.format(amount))
+            } else {
+                stringResource(R.string.dashboard_hours, OnePlaceFormat.format(amount / MINUTES_PER_HOUR))
+            }
+            val kinds = meditationKinds(day.entries)
+            HomeValue(if (kinds.isEmpty()) time else stringResource(R.string.dashboard_then_icons, time), kinds)
+        }
+        else -> HomeValue(day.summary.worded(words))
+    }
+}
+
+/**
+ * An icon for each kind of meditation among the day's sessions: a sitting,
+ * a breathing exercise, japa. A session is told by the name it was kept
+ * under; minutes typed in by hand have no name and so no icon.
+ */
+@Composable
+private fun meditationKinds(entries: List<TrackEntry>): List<ImageVector> {
+    val sittings = SittingNames.map { stringResource(it) }
+    val exercises = ExerciseNames.map { stringResource(it) }
+    val japa = stringResource(R.string.japa_title)
+    return buildList {
+        if (entries.any { entry -> sittings.any { entry.text.startsWith(it) } }) add(Icons.Filled.SelfImprovement)
+        if (entries.any { entry -> exercises.any { entry.text.startsWith(it) } }) add(Icons.Filled.Air)
+        if (entries.any { it.text.startsWith(japa) }) add(Icons.Filled.Spa)
     }
 }
 

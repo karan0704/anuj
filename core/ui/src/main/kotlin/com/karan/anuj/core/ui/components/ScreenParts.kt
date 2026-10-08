@@ -1,6 +1,8 @@
 package com.karan.anuj.core.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,12 +24,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -101,6 +107,9 @@ private val CardGap: Dp = 4.dp
 private val CardShadow: Dp = 3.dp
 private val ShadowColour = Color(0x33000000)
 private val BadgeSize: Dp = 36.dp
+private val CardOutline: Dp = 1.dp
+private val ProgressStroke: Dp = 3.dp
+private const val PROGRESS_REST_TINT = 0.2f
 
 /**
  * The background that makes one row read as one field: a soft rounded
@@ -122,6 +131,8 @@ fun Modifier.fieldCard(): Modifier {
         .shadow(if (light) CardShadow else 0.dp, CardShape, ambientColor = ShadowColour, spotColor = ShadowColour)
         .clip(CardShape)
         .background(colour)
+        /** The outline keeps a card apart from a page that has a light colour of its own, where white alone would not. */
+        .border(CardOutline, MaterialTheme.colorScheme.outlineVariant, CardShape)
 }
 
 /** The round coloured patch an icon sits on at the start of a row, so rows can be told apart at a glance. */
@@ -185,13 +196,37 @@ fun FieldRow(
  * right, an arrow to say there is more behind it. A page that lists
  * several things is made of these and nothing else, so it stays a list to
  * read and not a page of controls.
+ *
+ * @param valueIcons small icons drawn after the figure, for what words would say at more length
+ * @param progress how far the thing has come towards its goal, from 0 to 1, drawn as a line along the bottom
+ * of the row: the part reached in the main colour, the rest in a light tint of it; null for a thing with no goal
  */
 @Composable
-fun ValueRow(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+fun ValueRow(
+    label: String,
+    value: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    valueIcons: List<ImageVector> = emptyList(),
+    progress: Float? = null,
+) {
+    val reached = MaterialTheme.colorScheme.primary
+    /** The line grows to its length, so a figure that has just gone up is seen to. */
+    val share by animateFloatAsState(progress ?: 0f, label = "row progress")
     Row(
         modifier = modifier
             .fillMaxWidth()
             .fieldCard()
+            .drawBehind {
+                if (progress != null) {
+                    val inset = RowGap.toPx()
+                    val y = size.height - ProgressStroke.toPx() * 2
+                    val end = size.width - inset
+                    drawLine(reached.copy(alpha = PROGRESS_REST_TINT), Offset(inset, y), Offset(end, y), ProgressStroke.toPx(), StrokeCap.Round)
+                    if (share > 0f) drawLine(reached, Offset(inset, y), Offset(inset + (end - inset) * share, y), ProgressStroke.toPx(), StrokeCap.Round)
+                }
+            }
             .heightIn(min = MinTouchTarget)
             .clickable(onClick = onClick)
             .padding(start = ScreenPadding - CardEdge, end = RowGap, top = RowGap, bottom = RowGap),
@@ -209,6 +244,7 @@ fun ValueRow(label: String, value: String, onClick: () -> Unit, modifier: Modifi
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
         )
+        valueIcons.forEach { Icon(it, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(BadgeSize / 2)) }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
