@@ -102,6 +102,8 @@ He looked at the new screens and said: scroll feel differs between screens, the 
 * `TrackerScreen` (new, route `track/{tracker}?day=`): one page shape for all eight trackers. Typing is in a sheet; the sleep question switch is behind the gear on Sleep; Steps keeps Start / Stop / Refresh on the page, for today only.
 * `LastWeek` (in `TrackScreen.kt`) gives the seven days to all three screens. `ObserveTrackedDaysUseCase` sums a run of days; `RecordTrackEntryUseCase` takes `at` for an entry put in on an earlier day.
 
+**A small build exists (2026-10-08 18:15):** `gradlew :app:assembleSlim` makes `app/build/outputs/apk/slim/app-slim.apk`: the release build (shrunk, not debuggable) signed with the debug key, so it installs over the debug copy and keeps his data. 31.9 MB against 46.4 MB. It is on his phone now and starts with no crash; only the start was checked, and shrinking can break a screen that works in debug. The first slim build takes over ten minutes. A store build needs his own signing key, which does not exist yet; ask him before making one.
+
 **Found in the code and NOT fixed yet (he knows):**
 * Scroll: 12 places use plain `verticalScroll(rememberScrollState())` and so do not glide like the main screens: all 9 bottom sheets, the saved-text sheet, first-run, Templates, the ringing reminder screen. The fix is to give them `rememberGlideFling()`.
 * Gaps: only Home, Track, the tracker page and Meditation use `TextGap` / `RowGap` / `GroupGap`. Tasks, Notes, Screen text, Settings, Reminders, Coming up still have hand-typed numbers.

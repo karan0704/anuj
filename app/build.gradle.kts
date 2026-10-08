@@ -40,6 +40,20 @@ android {
                 "proguard-rules.pro",
             )
         }
+
+        /**
+         * The small build for the developer to use day to day: shrunk and
+         * optimised exactly as the release build is, and not debuggable.
+         * It is signed with the debug key on purpose, so that it installs
+         * over the copy already on the phone and keeps its data. It is not
+         * the build for a store, which must be signed with a key only the
+         * developer holds.
+         */
+        create("slim") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
     }
 
     compileOptions {
