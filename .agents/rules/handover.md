@@ -127,6 +127,20 @@ He said Home looks good. What he wants next, in his order:
 
 **Not done in that round, so still to do:** most `PickOne` / `PickSeveral` calls have no `title` yet, so their line shows only the value under a separate label; chips drawn directly (`AssistChip`, `FilterChip`) remain in a number of screens; Meditation and Task details are not reorganised; the add sheet's "A note" line opens Notes and does not start a new note.
 
+**TWELVE CHANGES HE DICTATED ON 2026-10-08, LATE NIGHT, after being shown a lettered text map of the Tasks page. He ended with "Save this, I will tell you more", so nothing is built; wait for the rest, then sketch and build.** "RB sheet" in his dictation is taken to mean a bottom sheet. The letters are those of the map (H = task name, J = small grey line, K = the small button under a task such as "What now?", D = title bar).
+1. **The small button under a task (K):** make it smaller, put it on the right side, and reduce the gap between the task name (H) and it.
+2. **Every item (a task, a reminder, anything listed) gets a white rounded-corner field behind it with an outline** in a matching or darker colour. The outline is wanted because the page behind will have a light colour of its own, so white alone would not stand out.
+3. **The sheet the K button opens (the answers for a task not done on its day):** its buttons are not good and are not lined up. Replace them with something better (not chosen; offer options).
+4. **Settings pages:** fields are white on a light background, and there is a line between each two fields. Remove that line.
+5. **Settings, a choice inside a choice:** opening Theme asks him to open Theme again before he can pick light or dark. Opening the Theme sheet should show the choice directly. He wants a **wheel picker** inside the Theme sheet, and the same for Hand. (This is the pick-line-then-popup added the same evening, sitting inside a sheet; in sheets that hold one choice the popup step must go.)
+6. **A dark or light mode icon in the title bar (D), on every tab** that has a title bar.
+7. **The sheet the + button opens:** the gap between a row's main text and its sub text is too big, and so is the gap between two rows. Reduce both, and follow the same rule everywhere.
+8. **The same white field with an outline as on the Tasks page** in that + sheet, and in Inbox. He asked for it to be done with shared, loosely coupled code (one field style used everywhere).
+9. **Inbox:** an item should show its title and, under it, its description.
+10. **The menu sheet** (the three-dots menu): the same as point 7 and 8, through the same shared code. His words: "use same field, white background, outline theme everywhere".
+11. **Thumb height movement:** when the page has been pulled down to thumb height and is let go back to the top, it should move with the same physics as the ordinary scroll, which he likes (smooth, and it bounces when it meets the top). The same when the tab is tapped again and the page comes down to thumb height: it should arrive with a bounce, not stop hard. Both directions need this animation.
+12. **The title bar of each tab** reaches both edges like a strip. He wants it with rounded corners, a "bubbly" shape, not touching the sides.
+
 **Found in the code and NOT fixed yet (he knows):**
 * Scroll: 12 places use plain `verticalScroll(rememberScrollState())` and so do not glide like the main screens: all 9 bottom sheets, the saved-text sheet, first-run, Templates, the ringing reminder screen. The fix is to give them `rememberGlideFling()`.
 * Gaps: only Home, Track, the tracker page and Meditation use `TextGap` / `RowGap` / `GroupGap`. Tasks, Notes, Screen text, Settings, Reminders, Coming up still have hand-typed numbers.
