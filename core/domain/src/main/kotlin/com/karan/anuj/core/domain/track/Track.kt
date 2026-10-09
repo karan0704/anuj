@@ -170,6 +170,20 @@ val TrackSummary.size: Double
         is TrackSummary.Count -> entries.toDouble()
     }
 
+/**
+ * Where the moment the user said "I am going to sleep now" is kept until
+ * they say they are awake. It is kept on the phone and not in memory, since
+ * the app is closed and the phone may restart between the two.
+ */
+interface SleepNowStore {
+    /** When the sleep under way began; null while none is under way. */
+    val since: Flow<Long?>
+
+    suspend fun begin(atMillis: Long)
+
+    suspend fun end()
+}
+
 /** Where the goals the user has set for their trackers are kept. A tracker with none set is measured against its usual goal. */
 interface TrackGoalStore {
     val goals: Flow<Map<Tracker, Double>>

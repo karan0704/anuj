@@ -25,10 +25,12 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalDrink
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -112,6 +114,7 @@ fun TrackerScreen(
     val sleepAsking by viewModel.sleepAsking.collectAsStateWithLifecycle()
     val watcherRunning by viewModel.watcherRunning.collectAsStateWithLifecycle()
     val found by viewModel.found.collectAsStateWithLifecycle()
+    val sleepingSince by viewModel.sleepingSince.collectAsStateWithLifecycle()
     val goals by viewModel.goals.collectAsStateWithLifecycle()
     val goal = goals.goalOf(tracker)
     val context = LocalContext.current
@@ -219,7 +222,13 @@ fun TrackerScreen(
                 add(DockAction(Icons.Filled.Edit, stringResource(R.string.track_add), onClick = type))
             }
             tracker == Tracker.Sleep -> {
-                add(DockAction(Icons.Filled.Bedtime, stringResource(R.string.dock_times), primary = true) { over = Over.SLEEP_TIMES })
+                /** Going to sleep and waking are one button that changes its meaning; while a sleep is under way it is the only filled one. */
+                if (sleepingSince == null) {
+                    add(DockAction(Icons.Filled.Bedtime, stringResource(R.string.dock_sleep_now), primary = true, onClick = viewModel::sleepNow))
+                } else {
+                    add(DockAction(Icons.Filled.WbSunny, stringResource(R.string.dock_awake), primary = true, onClick = viewModel::awake))
+                }
+                add(DockAction(Icons.Filled.Schedule, stringResource(R.string.dock_times)) { over = Over.SLEEP_TIMES })
                 if (onToday && viewModel.canFindSleep) add(DockAction(Icons.Filled.Search, stringResource(R.string.dock_find), onClick = viewModel::findSleep))
                 add(DockAction(Icons.Filled.Edit, stringResource(R.string.dock_hours), onClick = type))
             }
@@ -267,6 +276,20 @@ fun TrackerScreen(
                     spoken = stringResource(R.string.track_week_spoken, days.map { it.summary.worded(words) }.joinToString()),
                     modifier = Modifier.padding(bottom = GroupGap),
                 )
+            }
+            val since = sleepingSince
+            if (tracker == Tracker.Sleep && since != null) {
+                item(key = "sleeping") {
+                    Text(
+                        stringResource(R.string.sleep_since, Instant.ofEpochMilli(since).atZone(ZoneId.systemDefault()).format(EntryTimeFormat)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = ScreenPadding, vertical = RowGap),
+                    )
+                }
             }
             if (tracker == Tracker.Steps && onToday && viewModel.canCountSteps) {
                 item(key = "counting") {

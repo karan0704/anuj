@@ -27,6 +27,9 @@
     <string name="dock_start">Start</string>
     <string name="dock_stop">Stop</string>
     <string name="dock_times">Times</string>
+    <string name="dock_sleep_now">Sleep now</string>
+    <string name="dock_awake">Awake</string>
+    <string name="sleep_since">Sleeping since %1$s</string>
     <string name="dock_find">Find</string>
     <string name="dock_hours">Hours</string>
     <string name="dock_meditate">Meditate</string>

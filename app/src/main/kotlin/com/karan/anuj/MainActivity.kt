@@ -19,7 +19,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.karan.anuj.core.domain.settings.ThemeMode
+import com.karan.anuj.core.domain.track.RecordTrackEntryUseCase
+import com.karan.anuj.core.domain.track.SleepNowStore
 import com.karan.anuj.core.domain.trial.TestCopy
 import com.karan.anuj.core.security.BiometricAuthenticator
 import com.karan.anuj.core.security.LockState
@@ -30,12 +33,14 @@ import com.karan.anuj.core.ui.theme.AnujPalette
 import com.karan.anuj.core.ui.theme.AnujTheme
 import com.karan.anuj.feature.reminder.platform.ReminderLinks
 import com.karan.anuj.navigation.AnujApp
+import com.karan.anuj.steps.sleepLabel
 import com.karan.anuj.ui.lock.LockScreen
 import com.karan.anuj.ui.onboarding.OnboardingScreen
 import com.karan.anuj.ui.trial.TestCopyEndedScreen
 import dagger.hilt.android.AndroidEntryPoint
 import java.time.LocalDate
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 /**
  * The app's only activity. It is a FragmentActivity because the system unlock
@@ -47,6 +52,12 @@ class MainActivity : FragmentActivity() {
     @Inject
     lateinit var authenticator: BiometricAuthenticator
 
+    @Inject
+    lateinit var sleepNow: SleepNowStore
+
+    @Inject
+    lateinit var record: RecordTrackEntryUseCase
+
     private val viewModel: MainViewModel by viewModels()
 
     /** The task a tapped reminder asked to open, until the app has opened it. */
@@ -57,6 +68,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         /** Only on a fresh start: after a rotation the same intent is delivered again and must not reopen the task. */
         if (savedInstanceState == null) taskToOpen = intent.getStringExtra(ReminderLinks.EXTRA_TASK_ID)
+        if (savedInstanceState == null) takeSleepingSince(intent)
 
         val asBuilt = isBuiltAs(BuildConfig.TEST_COPY_SIGNED_BY)
         val copy = TestCopy.endingOn(BuildConfig.TEST_COPY_LAST_DAY)
@@ -138,6 +150,26 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         taskToOpen = intent.getStringExtra(ReminderLinks.EXTRA_TASK_ID)
+        takeSleepingSince(intent)
+    }
+
+    /**
+     * In a debug build the moment a sleep began can be handed in over the
+     * cable, for when the developer went to sleep before the button for it
+     * was on the phone:
+     * `adb shell am start -n com.karan.anuj/.MainActivity --el sleeping_since <milliseconds>`.
+     * Given the moment of waking as well (`--el sleeping_until`), the whole
+     * stretch is recorded at once and no sleep is left under way.
+     * Other builds ignore both, so no other app can start or record a sleep.
+     */
+    private fun takeSleepingSince(intent: Intent) {
+        if (!BuildConfig.DEBUG) return
+        val since = intent.getLongExtra(EXTRA_SLEEPING_SINCE, 0L)
+        val until = intent.getLongExtra(EXTRA_SLEEPING_UNTIL, 0L)
+        if (since <= 0L) return
+        lifecycleScope.launch {
+            if (until > since) record.sleep(since, until, sleepLabel(since, until)) else sleepNow.begin(since)
+        }
     }
 
     private fun promptUnlock() {
@@ -169,5 +201,10 @@ class MainActivity : FragmentActivity() {
                 onDone()
             },
         )
+    }
+
+    private companion object {
+        const val EXTRA_SLEEPING_SINCE = "sleeping_since"
+        const val EXTRA_SLEEPING_UNTIL = "sleeping_until"
     }
 }

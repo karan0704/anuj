@@ -25,6 +25,7 @@ import androidx.work.WorkerParameters
 import com.karan.anuj.core.domain.meditate.Level
 import com.karan.anuj.core.domain.meditate.MeditationLevelStore
 import com.karan.anuj.core.domain.track.CountStepsUseCase
+import com.karan.anuj.core.domain.track.SleepNowStore
 import com.karan.anuj.core.domain.track.StepReadingStore
 import com.karan.anuj.core.domain.track.StepSource
 import com.karan.anuj.core.domain.track.TrackGoalStore
@@ -161,6 +162,25 @@ class DataStoreMeditationLevelStore @Inject constructor(
     }
 }
 
+/** The moment a sleep under way began, in the same small settings file as the other tracking choices. */
+@Singleton
+class DataStoreSleepNowStore @Inject constructor(@ApplicationContext private val context: Context) : SleepNowStore {
+
+    override val since: Flow<Long?> = context.stepStore.data.map { it[SLEEPING_SINCE] }
+
+    override suspend fun begin(atMillis: Long) {
+        context.stepStore.edit { it[SLEEPING_SINCE] = atMillis }
+    }
+
+    override suspend fun end() {
+        context.stepStore.edit { it.remove(SLEEPING_SINCE) }
+    }
+
+    private companion object {
+        val SLEEPING_SINCE = longPreferencesKey("sleeping_since")
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class StepsModule {
@@ -169,6 +189,7 @@ abstract class StepsModule {
     @Binds abstract fun store(impl: DataStoreStepReadingStore): StepReadingStore
 
     @Binds abstract fun goals(impl: DataStoreTrackGoalStore): TrackGoalStore
+    @Binds abstract fun sleepNow(impl: DataStoreSleepNowStore): SleepNowStore
 
     @Binds abstract fun level(impl: DataStoreMeditationLevelStore): MeditationLevelStore
 }

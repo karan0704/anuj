@@ -26,6 +26,7 @@ import com.karan.anuj.core.domain.track.DeleteTrackEntryUseCase
 import com.karan.anuj.core.domain.track.ObserveTrackedDaysUseCase
 import com.karan.anuj.core.domain.track.RecordTrackEntryUseCase
 import com.karan.anuj.core.domain.track.RestStretch
+import com.karan.anuj.core.domain.track.SleepNowStore
 import com.karan.anuj.core.domain.track.StepReadingStore
 import com.karan.anuj.core.domain.track.StepSource
 import com.karan.anuj.core.domain.track.TrackEntry
@@ -57,6 +58,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -120,6 +122,7 @@ class TrackViewModel @Inject constructor(
     private val stepStore: StepReadingStore,
     private val restHistory: PhoneRestHistory,
     private val goalStore: TrackGoalStore,
+    private val sleepNow: SleepNowStore,
 ) : ViewModel() {
 
     private val lastWeek = LastWeek()
@@ -135,6 +138,20 @@ class TrackViewModel @Inject constructor(
 
     val week: StateFlow<List<TrackedSpan>> =
         observeDays(lastWeek.edges).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** When the sleep under way began, if the user has said they are going to sleep and not yet that they are awake. */
+    val sleepingSince: StateFlow<Long?> = sleepNow.since.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** "I am going to sleep now": the moment is kept, and nothing is recorded until waking. */
+    fun sleepNow() = writes.launch { sleepNow.begin(System.currentTimeMillis()) }
+
+    /** "I am awake": the stretch from going to sleep until now becomes one entry of sleep, and the moment is let go. */
+    fun awake() = writes.launch {
+        val from = sleepNow.since.first() ?: return@launch
+        val until = System.currentTimeMillis()
+        record.sleep(from, until, sleepLabel(from, until))
+        sleepNow.end()
+    }
 
     /** The goals the user has set; a tracker not in it is measured against its usual goal. */
     val goals: StateFlow<Map<Tracker, Double>> = goalStore.goals.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
