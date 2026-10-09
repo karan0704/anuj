@@ -16,7 +16,12 @@ data class RestStretch(val fromMillis: Long, val untilMillis: Long)
  * [untilMillis]. With no change recorded at all, the screen was off throughout.
  * The newest stretch comes first.
  */
-fun restStretches(changes: List<ScreenChange>, fromMillis: Long, untilMillis: Long, minimumHours: Double): List<RestStretch> {
+fun restStretches(
+    changes: List<ScreenChange>,
+    fromMillis: Long,
+    untilMillis: Long,
+    minimumHours: Double
+): List<RestStretch> {
     val found = mutableListOf<RestStretch>()
     var offSince: Long? = null
     var first = true

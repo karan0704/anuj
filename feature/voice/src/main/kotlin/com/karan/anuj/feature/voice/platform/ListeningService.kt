@@ -112,6 +112,7 @@ class VoiceRunner @Inject constructor(
 class ListeningService : Service() {
 
     @Inject lateinit var talk: TalkUseCase
+
     @Inject lateinit var settings: VoiceSettingsUseCase
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

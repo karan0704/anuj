@@ -129,8 +129,11 @@ fun TagsSheet(
                         modifier = Modifier
                             .size(48.dp)
                             .then(
-                                if (index == newColor) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                                else Modifier,
+                                if (index == newColor) {
+                                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                                } else {
+                                    Modifier
+                                },
                             )
                             .clickable { newColor = index }
                             .semantics { contentDescription = label },

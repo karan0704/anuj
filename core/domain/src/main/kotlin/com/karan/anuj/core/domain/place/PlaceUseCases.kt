@@ -153,7 +153,9 @@ class TrackPlacesUseCase @Inject constructor(
             val task = tasks.get(tie.taskId)?.takeIf { it.isOpen && !it.stamps.isDeleted } ?: return@mapNotNull null
             when (moment) {
                 PlaceMoment.ARRIVE -> "At $name: ${task.name}"
-                PlaceMoment.LEAVE -> openStepsOf(task.id).takeIf { it.isNotEmpty() }?.let { "Left $name. Not ticked: ${it.joinToString(", ")}" }
+                PlaceMoment.LEAVE -> openStepsOf(task.id).takeIf {
+                    it.isNotEmpty()
+                }?.let { "Left $name. Not ticked: ${it.joinToString(", ")}" }
             }
         }
     }
@@ -208,7 +210,9 @@ class PlaceActions @Inject constructor(
     suspend fun saveHere(name: String, isHome: Boolean): Place? {
         val fix = source.current() ?: return null
         val now = time.nowMillis()
-        if (isHome) places.getPlaces().filter { it.isHome }.forEach { places.save(it.copy(isHome = false, stamps = it.stamps.touched(now))) }
+        if (isHome) places.getPlaces().filter {
+            it.isHome
+        }.forEach { places.save(it.copy(isHome = false, stamps = it.stamps.touched(now))) }
         val place = Place(
             id = PlaceId(ids.newId()),
             name = name.trim(),
@@ -229,7 +233,9 @@ class PlaceActions @Inject constructor(
         val now = time.nowMillis()
         val edited = change(current).copy(id = current.id)
         if (edited.isHome && !current.isHome) {
-            places.getPlaces().filter { it.isHome }.forEach { places.save(it.copy(isHome = false, stamps = it.stamps.touched(now))) }
+            places.getPlaces().filter {
+                it.isHome
+            }.forEach { places.save(it.copy(isHome = false, stamps = it.stamps.touched(now))) }
         }
         /** Only a saved place can be home or have tasks; anything else keeps neither. */
         val tidy = if (edited.kind == PlaceKind.SAVED) edited else edited.copy(isHome = false)

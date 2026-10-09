@@ -69,50 +69,115 @@ object SnapshotFormat {
 @Dao
 abstract class SnapshotDao {
 
-    @Query("SELECT * FROM task") abstract suspend fun tasks(): List<TaskEntity>
-    @Query("SELECT * FROM note") abstract suspend fun notes(): List<NoteEntity>
-    @Query("SELECT * FROM tag") abstract suspend fun tags(): List<TagEntity>
-    @Query("SELECT * FROM task_tag") abstract suspend fun taskTags(): List<TaskTagEntity>
-    @Query("SELECT * FROM attachment") abstract suspend fun attachments(): List<AttachmentEntity>
-    @Query("SELECT * FROM task_occurrence") abstract suspend fun occurrences(): List<TaskOccurrenceEntity>
-    @Query("SELECT * FROM change_history") abstract suspend fun changeHistory(): List<ChangeHistoryEntity>
-    @Query("SELECT * FROM reminder") abstract suspend fun reminders(): List<ReminderEntity>
-    @Query("SELECT * FROM reminder_event") abstract suspend fun reminderEvents(): List<ReminderEventEntity>
-    @Query("SELECT * FROM place") abstract suspend fun places(): List<PlaceEntity>
-    @Query("SELECT * FROM place_visit") abstract suspend fun placeVisits(): List<PlaceVisitEntity>
-    @Query("SELECT * FROM task_place") abstract suspend fun taskPlaces(): List<TaskPlaceEntity>
-    @Query("SELECT * FROM screen_clip") abstract suspend fun screenClips(): List<ScreenClipEntity>
-    @Query("SELECT * FROM clip_action") abstract suspend fun clipActions(): List<ClipActionEntity>
-    @Query("SELECT * FROM kept_note") abstract suspend fun keptNotes(): List<KeptNoteEntity>
-    @Query("SELECT * FROM track_entry") abstract suspend fun trackEntries(): List<TrackEntryEntity>
+    @Query("SELECT * FROM task")
+    abstract suspend fun tasks(): List<TaskEntity>
+
+    @Query("SELECT * FROM note")
+    abstract suspend fun notes(): List<NoteEntity>
+
+    @Query("SELECT * FROM tag")
+    abstract suspend fun tags(): List<TagEntity>
+
+    @Query("SELECT * FROM task_tag")
+    abstract suspend fun taskTags(): List<TaskTagEntity>
+
+    @Query("SELECT * FROM attachment")
+    abstract suspend fun attachments(): List<AttachmentEntity>
+
+    @Query("SELECT * FROM task_occurrence")
+    abstract suspend fun occurrences(): List<TaskOccurrenceEntity>
+
+    @Query("SELECT * FROM change_history")
+    abstract suspend fun changeHistory(): List<ChangeHistoryEntity>
+
+    @Query("SELECT * FROM reminder")
+    abstract suspend fun reminders(): List<ReminderEntity>
+
+    @Query("SELECT * FROM reminder_event")
+    abstract suspend fun reminderEvents(): List<ReminderEventEntity>
+
+    @Query("SELECT * FROM place")
+    abstract suspend fun places(): List<PlaceEntity>
+
+    @Query("SELECT * FROM place_visit")
+    abstract suspend fun placeVisits(): List<PlaceVisitEntity>
+
+    @Query("SELECT * FROM task_place")
+    abstract suspend fun taskPlaces(): List<TaskPlaceEntity>
+
+    @Query("SELECT * FROM screen_clip")
+    abstract suspend fun screenClips(): List<ScreenClipEntity>
+
+    @Query("SELECT * FROM clip_action")
+    abstract suspend fun clipActions(): List<ClipActionEntity>
+
+    @Query("SELECT * FROM kept_note")
+    abstract suspend fun keptNotes(): List<KeptNoteEntity>
+
+    @Query("SELECT * FROM track_entry")
+    abstract suspend fun trackEntries(): List<TrackEntryEntity>
 
     @Insert abstract suspend fun insertTasks(rows: List<TaskEntity>)
+
     @Insert abstract suspend fun insertNotes(rows: List<NoteEntity>)
+
     @Insert abstract suspend fun insertTags(rows: List<TagEntity>)
+
     @Insert abstract suspend fun insertTaskTags(rows: List<TaskTagEntity>)
+
     @Insert abstract suspend fun insertAttachments(rows: List<AttachmentEntity>)
+
     @Insert abstract suspend fun insertOccurrences(rows: List<TaskOccurrenceEntity>)
+
     @Insert abstract suspend fun insertChangeHistory(rows: List<ChangeHistoryEntity>)
+
     @Insert abstract suspend fun insertReminders(rows: List<ReminderEntity>)
+
     @Insert abstract suspend fun insertReminderEvents(rows: List<ReminderEventEntity>)
+
     @Insert abstract suspend fun insertPlaces(rows: List<PlaceEntity>)
+
     @Insert abstract suspend fun insertPlaceVisits(rows: List<PlaceVisitEntity>)
+
     @Insert abstract suspend fun insertTaskPlaces(rows: List<TaskPlaceEntity>)
+
     @Insert abstract suspend fun insertScreenClips(rows: List<ScreenClipEntity>)
+
     @Insert abstract suspend fun insertClipActions(rows: List<ClipActionEntity>)
+
     @Insert abstract suspend fun insertKeptNotes(rows: List<KeptNoteEntity>)
+
     @Insert abstract suspend fun insertTrackEntries(rows: List<TrackEntryEntity>)
 
-    @Query("DELETE FROM task") abstract suspend fun clearTasks()
-    @Query("DELETE FROM tag") abstract suspend fun clearTags()
-    @Query("DELETE FROM change_history") abstract suspend fun clearChangeHistory()
-    @Query("DELETE FROM reminder") abstract suspend fun clearReminders()
-    @Query("DELETE FROM reminder_event") abstract suspend fun clearReminderEvents()
-    @Query("DELETE FROM place") abstract suspend fun clearPlaces()
-    @Query("DELETE FROM screen_clip") abstract suspend fun clearScreenClips()
-    @Query("DELETE FROM clip_action") abstract suspend fun clearClipActions()
-    @Query("DELETE FROM kept_note") abstract suspend fun clearKeptNotes()
-    @Query("DELETE FROM track_entry") abstract suspend fun clearTrackEntries()
+    @Query("DELETE FROM task")
+    abstract suspend fun clearTasks()
+
+    @Query("DELETE FROM tag")
+    abstract suspend fun clearTags()
+
+    @Query("DELETE FROM change_history")
+    abstract suspend fun clearChangeHistory()
+
+    @Query("DELETE FROM reminder")
+    abstract suspend fun clearReminders()
+
+    @Query("DELETE FROM reminder_event")
+    abstract suspend fun clearReminderEvents()
+
+    @Query("DELETE FROM place")
+    abstract suspend fun clearPlaces()
+
+    @Query("DELETE FROM screen_clip")
+    abstract suspend fun clearScreenClips()
+
+    @Query("DELETE FROM clip_action")
+    abstract suspend fun clearClipActions()
+
+    @Query("DELETE FROM kept_note")
+    abstract suspend fun clearKeptNotes()
+
+    @Query("DELETE FROM track_entry")
+    abstract suspend fun clearTrackEntries()
 
     /** All tables are read inside one transaction so the copy is of a single moment. */
     @Transaction

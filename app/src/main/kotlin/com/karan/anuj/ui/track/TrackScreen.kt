@@ -181,7 +181,9 @@ class TrackViewModel @Inject constructor(
         }
         viewModelScope.launch {
             val now = System.currentTimeMillis()
-            _found.value = withContext(Dispatchers.IO) { restHistory.stretches(now - LOOK_BACK_MILLIS, now, SHORTEST_STRETCH_HOURS) }
+            _found.value = withContext(Dispatchers.IO) {
+                restHistory.stretches(now - LOOK_BACK_MILLIS, now, SHORTEST_STRETCH_HOURS)
+            }
         }
     }
 

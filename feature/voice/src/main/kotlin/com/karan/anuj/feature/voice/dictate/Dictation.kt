@@ -116,7 +116,9 @@ fun DictationButton(
     IconButton(
         modifier = if (listening) Modifier.listeningStrips(MaterialTheme.colorScheme.primary) else Modifier,
         onClick = {
-            if (viewModel.canUseMicrophone) viewModel.toggle { deliver(it) } else askForMicrophone.launch(Manifest.permission.RECORD_AUDIO)
+            if (viewModel.canUseMicrophone) viewModel.toggle {
+                deliver(it)
+            } else askForMicrophone.launch(Manifest.permission.RECORD_AUDIO)
         },
     ) {
         Icon(

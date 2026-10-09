@@ -194,5 +194,7 @@ class ObserveMeditationUseCase @Inject constructor(private val entries: TrackRep
      * @param untilMillis the instant tomorrow begins
      */
     operator fun invoke(fromMillis: Long, untilMillis: Long, today: LocalDate, zone: ZoneId): Flow<MeditationStats> =
-        entries.observeBetween(fromMillis, untilMillis).map { all -> meditationStats(all.filter { it.tracker == Tracker.Meditation }, today, zone) }
+        entries.observeBetween(fromMillis, untilMillis).map { all -> meditationStats(all.filter {
+            it.tracker == Tracker.Meditation
+        }, today, zone) }
 }

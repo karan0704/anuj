@@ -87,15 +87,19 @@ fun ScreenTextScreen(onBack: () -> Unit, viewModel: KeptViewModel = hiltViewMode
     var open by remember { mutableStateOf<ScreenClip?>(null) }
     val photo by viewModel.photo.collectAsStateWithLifecycle()
     val fromPhoto = stringResource(R.string.kept_from_photo)
+
     /** The phone's own photo picker: it needs no permission, and hands over only the one photo chosen. */
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picked ->
         if (picked != null) viewModel.readPhoto(picked, fromPhoto)
     }
     var query by rememberSaveable { mutableStateOf("") }
+
     /** Looked for in the title, the text and the name of the app it came from. */
     val shown = remember(clips, query) {
         val wanted = query.trim()
-        if (wanted.isEmpty()) clips else clips.filter { clip -> listOf(clip.title, clip.text, clip.source.appName).any { it.contains(wanted, ignoreCase = true) } }
+        if (wanted.isEmpty()) clips else clips.filter { clip -> listOf(clip.title, clip.text, clip.source.appName).any {
+            it.contains(wanted, ignoreCase = true)
+        } }
     }
 
     /** Read again on every return to the screen, because the choice is made in the phone's settings, not here. */
@@ -185,14 +189,23 @@ private fun keptAt(clip: ScreenClip): String =
 
 /** One saved piece: its title to change, its text to read or select, and what can be done with it. */
 @Composable
-private fun ClipSheet(clip: ScreenClip, onRename: (String) -> Unit, onCopy: () -> Unit, onDelete: () -> Unit, onClose: () -> Unit) {
+private fun ClipSheet(
+    clip: ScreenClip,
+    onRename: (String) -> Unit,
+    onCopy: () -> Unit,
+    onDelete: () -> Unit,
+    onClose: () -> Unit
+) {
     var title by rememberSaveable(clip.id.value) { mutableStateOf(clip.title) }
+
     /** The title is kept whichever way the sheet is left, so there is no separate button to remember. */
     val closeKeepingTitle = {
         onRename(title)
         onClose()
     }
-    AnujBottomSheet(onDismiss = closeKeepingTitle, title = clip.source.appName.ifEmpty { stringResource(R.string.kept_from_unknown) }) {
+    AnujBottomSheet(onDismiss = closeKeepingTitle, title = clip.source.appName.ifEmpty {
+        stringResource(R.string.kept_from_unknown)
+    }) {
         Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {
             OutlinedTextField(
                 value = title,

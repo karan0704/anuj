@@ -103,7 +103,8 @@ private val SittingNames = listOf(
     R.string.meditate_kind_vipassana,
     R.string.meditate_kind_walking,
 )
-private val ExerciseNames = listOf(R.string.breath_anulom_vilom, R.string.breath_box, R.string.breath_four_seven_eight, R.string.breath_kapalbhati)
+private val ExerciseNames =
+    listOf(R.string.breath_anulom_vilom, R.string.breath_box, R.string.breath_four_seven_eight, R.string.breath_kapalbhati)
 
 /**
  * The trackers shown on the first screen: the ones looked at through the
@@ -200,7 +201,11 @@ class DashboardLinks(
  * every line is a way in to the page it came from, opened on the same day.
  */
 @Composable
-fun DashboardScreen(links: DashboardLinks, actions: @Composable RowScope.() -> Unit, viewModel: DashboardViewModel = hiltViewModel()) {
+fun DashboardScreen(
+    links: DashboardLinks,
+    actions: @Composable RowScope.() -> Unit,
+    viewModel: DashboardViewModel = hiltViewModel()
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val picked by viewModel.picked.collectAsStateWithLifecycle()
     val index = viewModel.days.indexOf(picked)
@@ -306,6 +311,7 @@ private fun greeting(): String = stringResource(
 private fun TasksOfDay(state: DashboardState, title: String, nothing: String, onOpen: () -> Unit) {
     val ring = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.surfaceVariant
+
     /** The ring fills to its share when the screen opens and when a task is ticked, so progress is seen to happen. */
     val share by animateFloatAsState(state.share, animationSpec = tween(RING_FILLS_IN_MILLIS), label = "tasks ring")
     Row(

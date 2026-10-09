@@ -23,7 +23,9 @@ internal fun Context.isBuiltAs(fingerprint: String): Boolean {
         packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNATURES).signatures
     }
     val digest = MessageDigest.getInstance("SHA-256")
-    return signers.orEmpty().any { signer -> digest.digest(signer.toByteArray()).joinToString("") { "%02x".format(it) } == fingerprint.lowercase() }
+    return signers.orEmpty().any { signer -> digest.digest(signer.toByteArray()).joinToString("") {
+        "%02x".format(it)
+    } == fingerprint.lowercase() }
 }
 
 private const val TEST_COPY_NOTES = "test_copy"

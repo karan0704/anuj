@@ -56,9 +56,8 @@ interface ClipActionRunner {
 
     /**
      * @param action the stored row for this button, for what the user has set on it
-     * @return a message to show once it is done, or null when what happened is already plain to see
+     * @return the string resource of a message to show once it is done, or null when what happened is already plain to see
      */
-    @StringRes
     suspend fun run(taken: TakenText, action: ClipAction): Int?
 }
 
@@ -171,9 +170,18 @@ class ShareText @Inject constructor(@ApplicationContext private val context: Con
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class ScreenTextModule {
-    @Binds @IntoSet abstract fun copy(runner: CopyText): ClipActionRunner
-    @Binds @IntoSet abstract fun search(runner: SearchText): ClipActionRunner
-    @Binds @IntoSet abstract fun save(runner: SaveText): ClipActionRunner
-    @Binds @IntoSet abstract fun inbox(runner: TextToInbox): ClipActionRunner
-    @Binds @IntoSet abstract fun share(runner: ShareText): ClipActionRunner
+    @Binds @IntoSet
+    abstract fun copy(runner: CopyText): ClipActionRunner
+
+    @Binds @IntoSet
+    abstract fun search(runner: SearchText): ClipActionRunner
+
+    @Binds @IntoSet
+    abstract fun save(runner: SaveText): ClipActionRunner
+
+    @Binds @IntoSet
+    abstract fun inbox(runner: TextToInbox): ClipActionRunner
+
+    @Binds @IntoSet
+    abstract fun share(runner: ShareText): ClipActionRunner
 }

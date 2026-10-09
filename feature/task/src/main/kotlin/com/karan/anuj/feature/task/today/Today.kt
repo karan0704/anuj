@@ -65,7 +65,6 @@ import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.SmallAction
-import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.DatePickDialog
 import com.karan.anuj.feature.task.common.Day
@@ -75,8 +74,8 @@ import com.karan.anuj.feature.task.common.SwipeActions
 import com.karan.anuj.feature.task.common.TaskActions
 import com.karan.anuj.feature.task.common.TaskActionsViewModel
 import com.karan.anuj.feature.task.common.TaskRow
-import com.karan.anuj.feature.task.common.TimelineSpot
 import com.karan.anuj.feature.task.common.TaskSelection
+import com.karan.anuj.feature.task.common.TimelineSpot
 import com.karan.anuj.feature.task.common.UndoSnackbars
 import com.karan.anuj.feature.task.quickadd.QuickAddSheet
 import com.karan.anuj.feature.task.search.SearchViewModel
@@ -219,7 +218,9 @@ fun TasksScreen(
                 }
                 if (asked.isNotBlank()) {
                     items(found, key = { "found-${it.id.value}" }) { task ->
-                        TaskRow(task = task, today = today, onToggleDone = { searchViewModel.toggleDone(task) }, onClick = { onOpenTask(task.id) })
+                        TaskRow(task = task, today = today, onToggleDone = {
+                            searchViewModel.toggleDone(task)
+                        }, onClick = { onOpenTask(task.id) })
                     }
                 }
                 return@OneHandList
@@ -260,6 +261,7 @@ fun TasksScreen(
                 /** Tasks with a time run down a timeline in the order of the day; the rest follow under their own heading. */
                 val asTimeline = state.look == TodayLook.TIMELINE
                 val timed = if (asTimeline) tasks.due.filter { it.task.dueTime != null }.sortedBy { it.task.dueTime } else emptyList()
+
                 /** As a plain list every task is here, in the order it has always had. */
                 val anyTime = if (asTimeline) tasks.due.filter { it.task.dueTime == null } else tasks.due
                 val dueRow: LazyListScope.(TodayItem, TimelineSpot?) -> Unit = { item, spot ->
@@ -472,10 +474,18 @@ private fun DecideSheet(
         )
         Spacer(Modifier.height(RowGap))
         /** Four answers of equal standing, so four rows alike, each with its icon, one under the other. */
-        ChoiceRow(title = stringResource(R.string.task_today), onClick = onToday, leading = { Icon(Icons.Filled.PlayArrow, contentDescription = null) })
-        ChoiceRow(title = stringResource(R.string.task_tomorrow), onClick = onTomorrow, leading = { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null) })
-        ChoiceRow(title = stringResource(R.string.task_next_week), onClick = onNextWeek, leading = { Icon(Icons.Filled.DateRange, contentDescription = null) })
-        ChoiceRow(title = stringResource(R.string.today_decide_drop), onClick = onDrop, leading = { Icon(Icons.Filled.Delete, contentDescription = null) })
+        ChoiceRow(title = stringResource(R.string.task_today), onClick = onToday, leading = {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null)
+        })
+        ChoiceRow(title = stringResource(R.string.task_tomorrow), onClick = onTomorrow, leading = {
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+        })
+        ChoiceRow(title = stringResource(R.string.task_next_week), onClick = onNextWeek, leading = {
+            Icon(Icons.Filled.DateRange, contentDescription = null)
+        })
+        ChoiceRow(title = stringResource(R.string.today_decide_drop), onClick = onDrop, leading = {
+            Icon(Icons.Filled.Delete, contentDescription = null)
+        })
     }
 }
 

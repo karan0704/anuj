@@ -19,13 +19,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import com.karan.anuj.core.domain.reminder.Nagging
 import com.karan.anuj.core.domain.reminder.ReminderSettings
 import com.karan.anuj.core.domain.reminder.ReminderStyle
-import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.FieldRow
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.Stepper
 import com.karan.anuj.core.ui.components.TextGap

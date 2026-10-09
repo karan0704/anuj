@@ -56,11 +56,9 @@
     <string name="quick_add_button">Add task</string>
     <string name="quick_add_routine_title">New routine</string>
     <string name="quick_add_routine_button">Add routine</string>
-    <string name="quick_add_open">Add</string>
 
     <!-- Today -->
     <string name="today_decide_title">Not done on their day</string>
-    <string name="today_due_title">Today</string>
     <string name="today_due_title_left">Today · %1$d left</string>
     <string name="today_any_time">Any time</string>
     <string name="today_look_title">Show today as</string>

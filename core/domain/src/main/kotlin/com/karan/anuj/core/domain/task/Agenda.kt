@@ -22,8 +22,12 @@ fun agendaOf(tasks: List<Task>, today: LocalDate): List<AgendaDay> {
     val inDayOrder = compareBy<Task>({ it.dueTime ?: LocalTime.MAX }, { it.name.lowercase() })
     val dated = tasks.filter { it.dueDate != null }
     val (passed, coming) = dated.partition { it.dueDate!! < today }
-    val earlier = passed.takeIf { it.isNotEmpty() }?.let { AgendaDay(null, it.sortedWith(compareBy<Task> { it.dueDate }.then(inDayOrder))) }
-    val byDay = coming.groupBy { it.dueDate!! }.toSortedMap().map { (date, onDay) -> AgendaDay(date, onDay.sortedWith(inDayOrder)) }
+    val earlier = passed.takeIf {
+        it.isNotEmpty()
+    }?.let { AgendaDay(null, it.sortedWith(compareBy<Task> { it.dueDate }.then(inDayOrder))) }
+    val byDay = coming.groupBy {
+        it.dueDate!!
+    }.toSortedMap().map { (date, onDay) -> AgendaDay(date, onDay.sortedWith(inDayOrder)) }
     return listOfNotNull(earlier) + byDay
 }
 

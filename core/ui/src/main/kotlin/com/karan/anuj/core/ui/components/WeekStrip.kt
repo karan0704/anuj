@@ -115,6 +115,7 @@ fun WeekBars(sizes: List<Double>, pickedIndex: Int, spoken: String, modifier: Mo
     ) {
         sizes.forEachIndexed { index, size ->
             val colour by animateColorAsState(MaterialTheme.colorScheme.primary.copy(alpha = if (index == pickedIndex) 1f else OTHER_DAY_TINT), label = "bar colour")
+
             /** A bar grows to its height when the page opens and when its figure changes, so a change is seen to happen. */
             val share by animateFloatAsState(if (size > 0) (size / largest).toFloat().coerceAtLeast(SHORTEST_BAR) else 0f, animationSpec = tween(BAR_GROWS_IN_MILLIS), label = "bar height")
             Box(contentAlignment = Alignment.BottomCenter, modifier = Modifier.weight(1f).fillMaxHeight()) {

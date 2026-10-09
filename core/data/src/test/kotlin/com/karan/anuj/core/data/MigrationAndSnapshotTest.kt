@@ -252,7 +252,9 @@ class MigrationAndSnapshotTest {
         assertEquals("pack charger", upgraded.keptNoteDao().get("n")!!.text)
         upgraded.trackDao().upsert(TrackEntryEntity("w", "WATER", amount = 1.0, at = 50, stamps = stamps))
         upgraded.trackDao().upsert(TrackEntryEntity("old", "WATER", amount = 1.0, at = 5, stamps = stamps))
-        assertEquals("only what was recorded in the asked-for stretch comes back", listOf("w"), upgraded.trackDao().observeBetween(10, 100).first().map { it.id })
+        assertEquals("only what was recorded in the asked-for stretch comes back", listOf("w"), upgraded.trackDao().observeBetween(10, 100).first().map {
+            it.id
+        })
         assertEquals("Maps", upgraded.screenTextDao().clip("c")!!.sourceApp)
         assertEquals(AnujDatabase.VERSION, upgraded.openHelper.readableDatabase.version)
     }
@@ -388,7 +390,9 @@ class MigrationAndSnapshotTest {
 
         val after = database.snapshotDao().read(AnujDatabase.VERSION)
         assertEquals(setOf("child", "parent"), after.tasks.map { it.id }.toSet())
-        assertEquals("a standing reminder from before the restore must not survive it", setOf("r", "water"), after.reminders.map { it.id }.toSet())
+        assertEquals("a standing reminder from before the restore must not survive it", setOf("r", "water"), after.reminders.map {
+            it.id
+        }.toSet())
         assertTrue("replaced text is gone from search", database.taskDao().search("old*", 10).isEmpty())
     }
 

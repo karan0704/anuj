@@ -71,13 +71,18 @@ class TaskDetailViewModel @Inject constructor(
     observeHistory: ObserveHistoryUseCase,
 ) : TaskActionsViewModel(actions) {
 
-    private val taskId = TaskId(checkNotNull(savedState.get<String>(TASK_ID_ARG)) { "Task screen opened without a task id" })
+    private val taskId = TaskId(checkNotNull(savedState.get<String>(TASK_ID_ARG)) {
+        "Task screen opened without a task id"
+    })
     private val clock = DayClock(viewModelScope)
 
     val state: StateFlow<TaskDetailUiState> =
         combine(observeDetail(taskId), clock.day, preferences.observe()) { detail, day, prefs ->
-            if (detail == null || detail.task.stamps.isDeleted) TaskDetailUiState.Gone
-            else TaskDetailUiState.Loaded(detail, day, prefs)
+            if (detail == null || detail.task.stamps.isDeleted) {
+                TaskDetailUiState.Gone
+            } else {
+                TaskDetailUiState.Loaded(detail, day, prefs)
+            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TaskDetailUiState.Loading)
 
     /** Every recorded edit of this task, newest first. Only read while its sheet is open. */

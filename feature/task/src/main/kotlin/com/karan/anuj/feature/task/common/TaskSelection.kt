@@ -68,7 +68,12 @@ class TaskSelection {
  * also ends the selection instead of leaving the screen.
  */
 @Composable
-fun SelectionBar(selection: TaskSelection, onSelectAll: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+fun SelectionBar(
+    selection: TaskSelection,
+    onSelectAll: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     BackHandler(enabled = selection.isActive, onBack = selection::clear)
     Surface(shape = RoundedCornerShape(50), tonalElevation = 6.dp, shadowElevation = 6.dp, modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = ScreenPadding, end = TextGap)) {

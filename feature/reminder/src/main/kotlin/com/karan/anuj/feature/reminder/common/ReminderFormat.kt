@@ -50,8 +50,11 @@ fun leadLabel(minutes: Int): String =
 /** "Off", or "Every 10 min, 3 times". */
 @Composable
 fun naggingLabel(nagging: Nagging?): String =
-    if (nagging == null) stringResource(R.string.nag_off)
-    else stringResource(R.string.nag_value, lengthLabel(nagging.everyMinutes), nagging.times)
+    if (nagging == null) {
+        stringResource(R.string.nag_off)
+    } else {
+        stringResource(R.string.nag_value, lengthLabel(nagging.everyMinutes), nagging.times)
+    }
 
 @StringRes
 fun ReminderStyle.labelRes(): Int = when (this) {
@@ -85,5 +88,7 @@ fun scheduleLabel(schedule: ReminderSchedule): String {
         is ReminderSchedule.BeforeTask -> leadLabel(schedule.leadMinutes) to emptySet()
         is ReminderSchedule.Once -> stringResource(R.string.schedule_once) to emptySet()
     }
-    return if (days.isEmpty()) rhythm else stringResource(R.string.schedule_on_days, rhythm, days.sorted().joinToString(", ") { it.shortLabel() })
+    return if (days.isEmpty()) rhythm else stringResource(R.string.schedule_on_days, rhythm, days.sorted().joinToString(", ") {
+        it.shortLabel()
+    })
 }

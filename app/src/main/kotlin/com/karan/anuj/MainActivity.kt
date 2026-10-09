@@ -60,6 +60,7 @@ class MainActivity : FragmentActivity() {
 
         val asBuilt = isBuiltAs(BuildConfig.TEST_COPY_SIGNED_BY)
         val copy = TestCopy.endingOn(BuildConfig.TEST_COPY_LAST_DAY)
+
         /** Only a test copy keeps its own date; the developer's build goes by the phone's. */
         val copyDay = if (copy.lastDay != null) testCopyToday() else LocalDate.now()
 

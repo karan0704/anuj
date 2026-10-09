@@ -41,7 +41,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,12 +56,12 @@ import com.karan.anuj.core.domain.note.SaveNoteUseCase
 import com.karan.anuj.core.domain.note.TextCursor
 import com.karan.anuj.core.domain.note.arranged
 import com.karan.anuj.core.ui.components.AddButtonClearance
-import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.EditKeys
 import com.karan.anuj.core.ui.components.LocalOneHand
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.core.ui.components.OneHandList
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.ThumbBar
@@ -197,7 +196,9 @@ fun NotesScreen(snackbar: SnackbarHostState, onBack: () -> Unit, viewModel: Note
                     title = note.heading.ifEmpty { stringResource(R.string.notes_untitled) },
                     detail = note.text.lineSequence().firstOrNull { it.isNotBlank() && it.trim() != note.heading },
                     leading = if (note.pinned) {
-                        { Icon(Icons.Filled.Star, contentDescription = stringResource(R.string.notes_pinned), tint = MaterialTheme.colorScheme.primary) }
+                        {
+                            Icon(Icons.Filled.Star, contentDescription = stringResource(R.string.notes_pinned), tint = MaterialTheme.colorScheme.primary)
+                        }
                     } else {
                         null
                     },
@@ -245,11 +246,16 @@ private fun NoteEditor(
     onClose: () -> Unit,
 ) {
     val noteKey = note?.id?.value
-    var title by rememberSaveable(noteKey, stateSaver = TextFieldValue.Saver) { mutableStateOf(fieldValue(note?.title.orEmpty())) }
-    var body by rememberSaveable(noteKey, stateSaver = TextFieldValue.Saver) { mutableStateOf(fieldValue(note?.text.orEmpty())) }
+    var title by rememberSaveable(noteKey, stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(fieldValue(note?.title.orEmpty()))
+    }
+    var body by rememberSaveable(noteKey, stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(fieldValue(note?.text.orEmpty()))
+    }
     var pinned by rememberSaveable(noteKey) { mutableStateOf(note?.pinned ?: false) }
     var part by rememberSaveable(noteKey) { mutableStateOf(NotePart.TEXT) }
     val titleFocus = remember { FocusRequester() }
+
     /** Asked for when the folded title is tapped: the field does not exist until it has been unfolded, so the focus waits for it. */
     var titleWanted by remember { mutableStateOf(false) }
 

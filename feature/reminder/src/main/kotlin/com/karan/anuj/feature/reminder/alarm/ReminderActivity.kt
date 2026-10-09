@@ -45,8 +45,8 @@ import com.karan.anuj.core.domain.reminder.ReminderSettingsUseCase
 import com.karan.anuj.core.domain.settings.AppSettings
 import com.karan.anuj.core.domain.settings.ObserveSettingsUseCase
 import com.karan.anuj.core.domain.settings.ThemeMode
-import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.GroupGap
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding

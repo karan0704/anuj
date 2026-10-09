@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,16 +35,16 @@ import com.karan.anuj.core.domain.reminder.ReminderCategory
 import com.karan.anuj.core.domain.reminder.ReminderSettings
 import com.karan.anuj.core.domain.reminder.ReminderSettingsUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
-import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.ClockDialog
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.OneHandColumn
+import com.karan.anuj.core.ui.components.PickOne
+import com.karan.anuj.core.ui.components.PickSeveral
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.SwitchRow
-import com.karan.anuj.core.ui.components.PickSeveral
 import com.karan.anuj.core.ui.components.clockLabel
 import com.karan.anuj.core.ui.components.glideScroll
 import com.karan.anuj.core.ui.components.withinThumbReach
@@ -144,13 +143,21 @@ fun NotificationSettingsScreen(
             onChange = { on -> viewModel.update { it.copy(quietHours = it.quietHours.copy(enabled = on)) } },
         )
         if (settings.quietHours.enabled) {
-            FieldRow(stringResource(R.string.quiet_from), clockLabel(settings.quietHours.from), onClick = { clock = ClockFor.QUIET_FROM })
-            FieldRow(stringResource(R.string.quiet_until), clockLabel(settings.quietHours.until), onClick = { clock = ClockFor.QUIET_UNTIL })
+            FieldRow(stringResource(R.string.quiet_from), clockLabel(settings.quietHours.from), onClick = {
+                clock = ClockFor.QUIET_FROM
+            })
+            FieldRow(stringResource(R.string.quiet_until), clockLabel(settings.quietHours.until), onClick = {
+                clock = ClockFor.QUIET_UNTIL
+            })
         }
-        FieldRow(stringResource(R.string.limit_title), limitLabel(settings.dailyLimit), onClick = { sheet = OpenSheet.DAILY_LIMIT })
+        FieldRow(stringResource(R.string.limit_title), limitLabel(settings.dailyLimit), onClick = {
+            sheet = OpenSheet.DAILY_LIMIT
+        })
         FieldRow(
             label = stringResource(R.string.summary_times_title),
-            value = settings.summaryTimes.joinToString(", ") { clockLabel(it) }.ifEmpty { stringResource(R.string.summary_times_none) },
+            value = settings.summaryTimes.joinToString(", ") {
+                clockLabel(it)
+            }.ifEmpty { stringResource(R.string.summary_times_none) },
             onClick = { sheet = OpenSheet.SUMMARY_TIMES },
         )
 
@@ -168,8 +175,12 @@ fun NotificationSettingsScreen(
             checked = settings.autoRemindTimedTasks,
             onChange = { on -> viewModel.update { it.copy(autoRemindTimedTasks = on) } },
         )
-        FieldRow(stringResource(R.string.auto_repeat_title), naggingLabel(settings.defaultNagging), onClick = { sheet = OpenSheet.AUTO_REPEAT })
-        FieldRow(stringResource(R.string.all_day_title), clockLabel(settings.allDayTime), onClick = { clock = ClockFor.ALL_DAY })
+        FieldRow(stringResource(R.string.auto_repeat_title), naggingLabel(settings.defaultNagging), onClick = {
+            sheet = OpenSheet.AUTO_REPEAT
+        })
+        FieldRow(stringResource(R.string.all_day_title), clockLabel(settings.allDayTime), onClick = {
+            clock = ClockFor.ALL_DAY
+        })
 
         HorizontalDivider()
         SectionTitle(stringResource(R.string.section_choices))

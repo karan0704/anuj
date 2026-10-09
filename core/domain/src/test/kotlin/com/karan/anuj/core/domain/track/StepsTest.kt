@@ -12,7 +12,10 @@ class StepsTest {
 
     private val saved = mutableMapOf<String, TrackEntry>()
     private val entries = object : TrackRepository {
-        override fun observeBetween(fromMillis: Long, untilMillis: Long): Flow<List<TrackEntry>> = flowOf(saved.values.toList())
+        override fun observeBetween(
+            fromMillis: Long,
+            untilMillis: Long
+        ): Flow<List<TrackEntry>> = flowOf(saved.values.toList())
         override suspend fun get(id: String): TrackEntry? = saved[id]
         override suspend fun save(entry: TrackEntry) {
             saved[entry.id] = entry

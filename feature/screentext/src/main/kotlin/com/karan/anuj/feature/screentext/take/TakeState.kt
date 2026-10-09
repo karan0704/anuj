@@ -39,7 +39,9 @@ private sealed interface Hold {
     fun TakeState.move(dx: Float, dy: Float, smallest: Float)
 
     data class OfCorner(val corner: Corner) : Hold {
-        override fun TakeState.move(dx: Float, dy: Float, smallest: Float) = reshape { it.dragged(corner, dx, dy, screen, smallest) }
+        override fun TakeState.move(dx: Float, dy: Float, smallest: Float) = reshape {
+            it.dragged(corner, dx, dy, screen, smallest)
+        }
     }
 
     data object OfWhole : Hold {
@@ -218,7 +220,9 @@ internal class TakeState {
             .minByOrNull { (_, footX, footY) -> hypot(x - footX, y - (footY + handleDrop)) }
             ?.takeIf { (_, footX, footY) -> hypot(x - footX, y - (footY + handleDrop)) <= reach }
         val box = (picked as? Picked.Framed)?.box
-        val corner = box?.let { framed -> Corner.entries.minBy { framed.distanceTo(it, x, y) }.takeIf { framed.distanceTo(it, x, y) <= reach } }
+        val corner = box?.let { framed -> Corner.entries.minBy {
+            framed.distanceTo(it, x, y)
+        }.takeIf { framed.distanceTo(it, x, y) <= reach } }
         hold = when {
             handle != null -> Hold.OfHandle(handle.first, handle.second, handle.third - heightAt(handle.first) / 2)
             corner != null -> Hold.OfCorner(corner)

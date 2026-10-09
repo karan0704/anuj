@@ -60,5 +60,7 @@ class RoomClipActionRepository @Inject constructor(
 
     override suspend fun getAll(): List<ClipAction> = withContext(io) { dao.get().actions().mapNotNull { it.toDomain() } }
 
-    override suspend fun save(actions: List<ClipAction>) = withContext(io) { dao.get().upsertActions(actions.map { it.toEntity() }) }
+    override suspend fun save(actions: List<ClipAction>) = withContext(io) {
+        dao.get().upsertActions(actions.map { it.toEntity() })
+    }
 }

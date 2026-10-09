@@ -115,9 +115,13 @@ fun sleepLabel(fromMillis: Long, untilMillis: Long): String {
 class WatchService : Service(), SensorEventListener {
 
     @Inject lateinit var countSteps: CountStepsUseCase
+
     @Inject lateinit var observeDay: ObserveTrackedDayUseCase
+
     @Inject lateinit var store: StepReadingStore
+
     @Inject lateinit var time: TimeSource
+
     @Inject lateinit var goals: TrackGoalStore
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -213,7 +217,8 @@ class WatchService : Service(), SensorEventListener {
      * be kept where live things are shown. Older phones get the ordinary bar.
      */
     private fun stepsSoFar(figures: StepFigures): Notification {
-        val title = getString(R.string.watch_title_steps, StepsFormat.format(figures.steps), StepsFormat.format(figures.goal))
+        val title =
+            getString(R.string.watch_title_steps, StepsFormat.format(figures.steps), StepsFormat.format(figures.goal))
         val text = getString(R.string.watch_text_steps, DistanceFormat.format(figures.kilometres))
         val done = figures.steps.coerceIn(0, figures.goal)
         if (Build.VERSION.SDK_INT >= LIVE_UPDATES_FROM) return liveSteps(title, text, done, figures.goal, chip = StepsFormat.format(figures.steps))

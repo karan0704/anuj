@@ -29,9 +29,18 @@ object SpokenText {
             val word = raw[index]
             val next = raw.getOrNull(index + 1)
             when {
-                (word == "p" || word == "a") && next == "m" -> { joined += word + "m"; index += 2 }
-                word == "o" && next == "clock" -> { joined += "oclock"; index += 2 }
-                else -> { joined += word; index += 1 }
+                (word == "p" || word == "a") && next == "m" -> {
+                    joined += word + "m";
+                    index += 2
+                }
+                word == "o" && next == "clock" -> {
+                    joined += "oclock";
+                    index += 2
+                }
+                else -> {
+                    joined += word;
+                    index += 1
+                }
             }
         }
         return joined
@@ -43,7 +52,8 @@ object SpokenText {
         "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
         "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
     )
-    private val TENS = mapOf("twenty" to 20, "thirty" to 30, "forty" to 40, "fifty" to 50, "sixty" to 60, "ninety" to 90)
+    private val TENS =
+        mapOf("twenty" to 20, "thirty" to 30, "forty" to 40, "fifty" to 50, "sixty" to 60, "ninety" to 90)
 
     /**
      * A number at [index], written as digits or as words up to ninety-nine.

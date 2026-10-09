@@ -80,7 +80,8 @@ class RoutinePlayerViewModel @Inject constructor(
     private val runner: ReminderRunner,
 ) : ViewModel() {
 
-    private val routineId = TaskId(checkNotNull(savedState.get<String>(TASK_ID_ARG)) { "Routine opened without a task id" })
+    private val routineId =
+        TaskId(checkNotNull(savedState.get<String>(TASK_ID_ARG)) { "Routine opened without a task id" })
 
     /** Steps put off for now. They are not changed in any way: they are simply passed over until the screen is opened again. */
     private val skipped = MutableStateFlow<Set<TaskId>>(emptySet())

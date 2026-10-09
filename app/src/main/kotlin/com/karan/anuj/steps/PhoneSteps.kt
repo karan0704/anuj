@@ -98,7 +98,9 @@ private val Context.stepStore: DataStore<Preferences> by preferencesDataStore(na
 
 /** One number that is rewritten with every reading, so it is kept in a small settings file and not in the database. */
 @Singleton
-class DataStoreStepReadingStore @Inject constructor(@ApplicationContext private val context: Context) : StepReadingStore {
+class DataStoreStepReadingStore @Inject constructor(
+    @ApplicationContext private val context: Context
+) : StepReadingStore {
 
     override suspend fun last(): Long? = context.stepStore.data.first()[LAST_TOTAL]
 
@@ -142,9 +144,13 @@ class DataStoreTrackGoalStore @Inject constructor(@ApplicationContext private va
 
 /** The level the user meditates at, in the same small settings file as the other tracking choices. */
 @Singleton
-class DataStoreMeditationLevelStore @Inject constructor(@ApplicationContext private val context: Context) : MeditationLevelStore {
+class DataStoreMeditationLevelStore @Inject constructor(
+    @ApplicationContext private val context: Context
+) : MeditationLevelStore {
 
-    override val level: Flow<Level> = context.stepStore.data.map { stored -> Level.entries.firstOrNull { it.name == stored[LEVEL] } ?: Level.BEGINNER }
+    override val level: Flow<Level> = context.stepStore.data.map { stored -> Level.entries.firstOrNull {
+        it.name == stored[LEVEL]
+    } ?: Level.BEGINNER }
 
     override suspend fun set(level: Level) {
         context.stepStore.edit { it[LEVEL] = level.name }
@@ -159,8 +165,11 @@ class DataStoreMeditationLevelStore @Inject constructor(@ApplicationContext priv
 @InstallIn(SingletonComponent::class)
 abstract class StepsModule {
     @Binds abstract fun source(impl: PhoneStepSource): StepSource
+
     @Binds abstract fun store(impl: DataStoreStepReadingStore): StepReadingStore
+
     @Binds abstract fun goals(impl: DataStoreTrackGoalStore): TrackGoalStore
+
     @Binds abstract fun level(impl: DataStoreMeditationLevelStore): MeditationLevelStore
 }
 

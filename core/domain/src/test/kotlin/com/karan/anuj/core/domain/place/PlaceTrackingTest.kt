@@ -24,7 +24,9 @@ class FakePlaceRepository : PlaceRepository {
 
     val all: Collection<Place> get() = rows.value.values
 
-    override fun observePlaces(): Flow<List<Place>> = rows.map { it.values.filter { place -> place.kind != PlaceKind.SEEN } }
+    override fun observePlaces(): Flow<List<Place>> = rows.map {
+        it.values.filter { place -> place.kind != PlaceKind.SEEN }
+    }
     override suspend fun getPlaces(): List<Place> = all.toList()
     override suspend fun get(id: PlaceId): Place? = rows.value[id]
     override suspend fun save(place: Place) = rows.update { it + (place.id to place) }
@@ -40,7 +42,9 @@ class FakePlaceRepository : PlaceRepository {
         visits += visit
     }
 
-    override suspend fun openVisit(placeId: PlaceId): PlaceVisit? = visits.lastOrNull { it.placeId == placeId && it.leftAt == null }
+    override suspend fun openVisit(placeId: PlaceId): PlaceVisit? = visits.lastOrNull {
+        it.placeId == placeId && it.leftAt == null
+    }
     override suspend fun countVisits(placeId: PlaceId): Int = visits.count { it.placeId == placeId }
 
     override suspend fun deleteVisitsBefore(millis: Long) {
@@ -48,7 +52,9 @@ class FakePlaceRepository : PlaceRepository {
     }
 
     override fun observeTaskPlace(taskId: TaskId): Flow<TaskPlace?> = ties.map { it[taskId] }
-    override suspend fun setTaskPlace(taskId: TaskId, tie: TaskPlace?) = ties.update { if (tie == null) it - taskId else it + (taskId to tie) }
+    override suspend fun setTaskPlace(taskId: TaskId, tie: TaskPlace?) = ties.update {
+        if (tie == null) it - taskId else it + (taskId to tie)
+    }
     override suspend fun tiesOf(placeId: PlaceId): List<TaskPlace> = ties.value.values.filter { it.placeId == placeId }
 }
 

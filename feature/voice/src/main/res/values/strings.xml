@@ -2,7 +2,6 @@
 <resources>
     <!-- Shared -->
     <string name="voice_ok">OK</string>
-    <string name="voice_cancel">Cancel</string>
     <string name="voice_undo">Undo</string>
 
     <!-- The notice shown while the phone listens for the name -->
@@ -12,7 +11,6 @@
     <string name="voice_listening_text">Say my name, then what you need. Change this in Settings, Voice.</string>
 
     <!-- The assistant sheet -->
-    <string name="assistant_open">Ask</string>
     <string name="assistant_title">Ask %1$s</string>
     <string name="assistant_tap_to_talk">Tap to talk</string>
     <string name="assistant_stop">Stop listening</string>

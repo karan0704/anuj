@@ -120,7 +120,9 @@ class TrackTest {
         record.sleep(0, hour + hour / 2, "2:00 PM – 3:30 PM")
 
         assertEquals(TrackSummary.Total(8.5), summaryOf(Tracker.Sleep))
-        assertEquals(listOf("2:00 PM – 3:30 PM", "11:00 PM – 6:00 AM"), day(0, 1_000).first().first { it.tracker == Tracker.Sleep }.entries.map { it.text })
+        assertEquals(listOf("2:00 PM – 3:30 PM", "11:00 PM – 6:00 AM"), day(0, 1_000).first().first {
+            it.tracker == Tracker.Sleep
+        }.entries.map { it.text })
     }
 
     @Test

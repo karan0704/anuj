@@ -199,7 +199,9 @@ class MarkDoneCommand @Inject constructor(
 
     override suspend fun answer(words: List<String>, context: VoiceContext): VoiceReply? {
         val said = when {
-            words.firstOrNull() in setOf("mark", "tick", "complete", "finish") -> words.drop(1).filterNot { it == "done" || it == "off" }
+            words.firstOrNull() in setOf("mark", "tick", "complete", "finish") -> words.drop(1).filterNot {
+                it == "done" || it == "off"
+            }
             else -> words.after(listOf("done", "with"), listOf("i", "finished"), listOf("i", "did"), listOf("finished"), listOf("i", "have", "done"))
         } ?: return null
         val matches = TaskMatcher.find(tasks.getOpen(), said)
@@ -261,13 +263,16 @@ class WhatNowCommand @Inject constructor(private val tasks: TaskRepository) : Vo
         fun pick(open: List<Task>, context: VoiceContext): Task? {
             val due = open.filter { task -> task.parentId == null && task.dueDate?.let { it <= context.today } == true }
             val soon = context.now.plusMinutes(SOON_MINUTES)
+
             /** Near midnight "half an hour from now" is tomorrow; then everything timed today is already due. */
             val pastMidnight = soon < context.now
             val dueByClock = due
                 .filter { task -> task.dueDate == context.today && task.dueTime?.let { pastMidnight || it <= soon } == true }
                 .minByOrNull { it.dueTime ?: LocalTime.MAX }
             return dueByClock
-                ?: due.filter { it.priority != Priority.NONE }.maxWithOrNull(compareBy<Task> { it.priority.ordinal }.thenByDescending { it.stamps.createdAt })
+                ?: due.filter {
+                    it.priority != Priority.NONE
+                }.maxWithOrNull(compareBy<Task> { it.priority.ordinal }.thenByDescending { it.stamps.createdAt })
                 ?: due.filter { it.dueTime != null }.minByOrNull { it.dueTime ?: LocalTime.MAX }
                 ?: due.minByOrNull { it.stamps.createdAt }
         }

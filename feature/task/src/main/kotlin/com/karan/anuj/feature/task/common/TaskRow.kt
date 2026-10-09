@@ -75,9 +75,6 @@ private val IndentStep: Dp = 20.dp
 /** The repeat mark in front of a routine's details, sized to sit in a line of small text. */
 private val KindMarkSize: Dp = 14.dp
 
-/** A checkbox has 12dp of its own space around the box, so rows start that much left of the screen padding. */
-private val CheckboxInset: Dp = 12.dp
-
 /**
  * Where a row stands on the day's timeline, which decides how much of the
  * line is drawn through it: none above the first, none below the last.
@@ -152,6 +149,7 @@ private fun HeldRow(
 ) {
     val checkLabel = stringResource(R.string.task_mark_done, task.name)
     val overdue = task.isOpen && task.dueDate != null && task.dueDate!! < today
+
     /** The card is set in from the screen's edge by as much as a tick box keeps round itself, so the box still lines up with the page. */
     val start = IndentStep * depth
     val line = MaterialTheme.colorScheme.outlineVariant
@@ -335,6 +333,7 @@ fun SwipeActions(
     val currentLeft by rememberUpdatedState(onSwipeLeft)
 
     val farEnough = LocalOneHand.current.swipeFraction
+
     /** The state is asked how far the row has come from inside its own callback, so it is reached through this. */
     val swipe = remember { arrayOfNulls<SwipeToDismissBoxState>(1) }
     val state = rememberSwipeToDismissBoxState(
@@ -359,8 +358,16 @@ fun SwipeActions(
      * labels painted behind the row are kept out of what is read aloud.
      */
     val rowActions = buildList {
-        add(CustomAccessibilityAction(rightLabel) { currentRight(); true })
-        if (leftLabel != null && onSwipeLeft != null) add(CustomAccessibilityAction(leftLabel) { currentLeft?.invoke(); true })
+        add(CustomAccessibilityAction(rightLabel) {
+            currentRight();
+            true
+        })
+        if (leftLabel != null && onSwipeLeft != null) {
+            add(CustomAccessibilityAction(leftLabel) {
+                currentLeft?.invoke();
+                true
+            })
+        }
     }
 
     SwipeToDismissBox(

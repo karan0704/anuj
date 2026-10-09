@@ -78,7 +78,9 @@ class SyncRemindersUseCase @Inject constructor(
                 reminder = fire(reminder, due, context.task)
             }
             val next = ReminderPlanner.next(reminder, context)
-            return Settled(reminder, changed = reminder != original, next?.let { NextFire(it.at, reminder.style == ReminderStyle.ALARM) })
+            return Settled(reminder, changed = reminder != original, next?.let {
+                NextFire(it.at, reminder.style == ReminderStyle.ALARM)
+            })
         }
 
         /**
@@ -178,7 +180,9 @@ class SyncRemindersUseCase @Inject constructor(
 
     private suspend fun countShownToday(now: Long, zone: ZoneId): Int {
         val dayStart = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
-        return reminders.eventsSince(dayStart).count { it.kind == ReminderEventKind.SHOWN || it.kind == ReminderEventKind.NAGGED }
+        return reminders.eventsSince(dayStart).count {
+            it.kind == ReminderEventKind.SHOWN || it.kind == ReminderEventKind.NAGGED
+        }
     }
 
     /**

@@ -332,7 +332,9 @@ class ReminderTestUseCase @Inject constructor(
     /** How late the test arrived, in seconds; null until it has. */
     fun observeDelay(reminder: Reminder): Flow<Long?> = reminders.observeEventsFor(reminder.id).map { events ->
         val plannedAt = (reminder.schedule as? ReminderSchedule.Once)?.at ?: return@map null
-        events.firstOrNull { it.kind != ReminderEventKind.DONE }?.let { (it.at - plannedAt).coerceAtLeast(0) / MILLIS_PER_SECOND }
+        events.firstOrNull {
+            it.kind != ReminderEventKind.DONE
+        }?.let { (it.at - plannedAt).coerceAtLeast(0) / MILLIS_PER_SECOND }
     }
 
     private companion object {

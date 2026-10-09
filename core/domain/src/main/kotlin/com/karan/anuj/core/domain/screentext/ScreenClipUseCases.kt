@@ -25,7 +25,8 @@ class SaveClipUseCase @Inject constructor(
     suspend operator fun invoke(taken: TakenText): ScreenClip? {
         val text = taken.text.trim()
         if (text.isEmpty()) return null
-        val clip = ScreenClip(ClipId(ids.newId()), titleOf(text), text, taken.source, RecordStamps.created(time.nowMillis()))
+        val clip =
+            ScreenClip(ClipId(ids.newId()), titleOf(text), text, taken.source, RecordStamps.created(time.nowMillis()))
         clips.save(clip)
         return clip
     }

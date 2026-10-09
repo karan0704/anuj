@@ -94,7 +94,9 @@ class AppJourneyTest {
      * Matches part of a node's text, because a task row is read out as one
      * line ("Buy milk, Today · High") rather than as separate pieces.
      */
-    private fun textShown(text: String) = app.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+    private fun textShown(
+        text: String
+    ) = app.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
 
     private fun labelShown(label: String) = app.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()
 

@@ -42,7 +42,13 @@ enum class NoteOrder { NEWEST, NAME }
  */
 fun List<KeptNote>.arranged(query: String, order: NoteOrder): List<KeptNote> {
     val wanted = query.trim()
-    val found = if (wanted.isEmpty()) this else filter { it.title.contains(wanted, ignoreCase = true) || it.text.contains(wanted, ignoreCase = true) }
+    val found = if (wanted.isEmpty()) {
+        this
+    } else {
+        filter {
+            it.title.contains(wanted, ignoreCase = true) || it.text.contains(wanted, ignoreCase = true)
+        }
+    }
     val byOrder: Comparator<KeptNote> = when (order) {
         NoteOrder.NEWEST -> compareByDescending { it.stamps.updatedAt }
         NoteOrder.NAME -> compareBy { it.heading.lowercase() }

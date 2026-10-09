@@ -53,6 +53,7 @@ object ReminderPlanner {
         val nagging = reminder.nagging ?: return null
         val state = reminder.state
         val firedAt = state.lastFiredAt ?: return null
+
         /** An important reminder keeps repeating until it is answered; any other stops at its count. */
         val mayRepeat = reminder.important || state.nagsSent < nagging.times
         if (!state.isWaitingForAnswer || !mayRepeat) return null

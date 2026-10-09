@@ -30,7 +30,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,9 +41,9 @@ import com.karan.anuj.core.domain.task.TaskDraft
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChipSpacing
-import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.LocalVoiceInput
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.feature.task.R
@@ -173,6 +172,7 @@ fun QuickAddSheet(
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val today = remember { Day.now().date }
     var name by rememberSaveable { mutableStateOf("") }
+
     /** Stored as a day number because a LocalDate cannot be saved across rotation as it is. */
     var dateDay by rememberSaveable { mutableStateOf(defaultDate?.toEpochDay()) }
     val date = dateDay?.let(LocalDate::ofEpochDay)

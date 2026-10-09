@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,17 +47,17 @@ import com.karan.anuj.core.domain.reminder.StandingReminderDraft
 import com.karan.anuj.core.domain.reminder.StandingRemindersUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChipSpacing
-import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.ClockDialog
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.OneHandList
+import com.karan.anuj.core.ui.components.PickOne
+import com.karan.anuj.core.ui.components.PickSeveral
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SectionTitle
-import com.karan.anuj.core.ui.components.PickSeveral
 import com.karan.anuj.core.ui.components.clockLabel
 import com.karan.anuj.core.ui.components.glideScroll
 import com.karan.anuj.core.ui.components.withinThumbReach
@@ -166,6 +165,7 @@ fun StandingRemindersScreen(
     viewModel: StandingRemindersViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
     /** The id of the reminder open in the sheet; kept as text so it survives rotation. */
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
@@ -210,7 +210,9 @@ fun StandingRemindersScreen(
             )
         }
         items(state.reminders.filter { it.groupName.isEmpty() }, key = { it.id.value }) { row(it) }
-        state.reminders.filter { it.groupName.isNotEmpty() }.groupBy { it.groupName }.toSortedMap().forEach { (heading, members) ->
+        state.reminders.filter {
+            it.groupName.isNotEmpty()
+        }.groupBy { it.groupName }.toSortedMap().forEach { (heading, members) ->
             item(key = "heading-$heading") { SectionTitle(heading) }
             items(members, key = { it.id.value }) { row(it) }
             item(key = "add-under-$heading") {
@@ -313,10 +315,12 @@ private fun StandingEditorSheet(
     onDismiss: () -> Unit,
 ) {
     var clock by rememberSaveable { mutableStateOf<ClockFor?>(null) }
+
     /** The name is typed into a local copy and saved when the box is left, so each keystroke is not a database write. */
     var name by rememberSaveable(reminder.id.value) { mutableStateOf(reminder.title) }
     val schedule = reminder.schedule
     val setSchedule = { next: ReminderSchedule -> onChange { it.copy(schedule = next) } }
+
     /** A heading that does not exist yet is typed the same way, and saved with the name. */
     var newHeading by rememberSaveable(reminder.id.value) { mutableStateOf("") }
     var gapsOpen by rememberSaveable(reminder.id.value) { mutableStateOf(reminder.nagMinutesByTime.isNotEmpty()) }

@@ -221,6 +221,7 @@ fun ValueRow(
     progress: Float? = null,
 ) {
     val reached = MaterialTheme.colorScheme.primary
+
     /** The line grows to its length, so a figure that has just gone up is seen to. */
     val share by animateFloatAsState(progress ?: 0f, label = "row progress")
     Row(
@@ -258,7 +259,9 @@ fun ValueRow(
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
         )
-        valueIcons.forEach { Icon(it, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(BadgeSize / 2)) }
+        valueIcons.forEach {
+            Icon(it, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(BadgeSize / 2))
+        }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

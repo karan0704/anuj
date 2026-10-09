@@ -157,7 +157,13 @@ private fun PopupLine(text: String, chosen: Boolean, modifier: Modifier = Modifi
  * has one, what is being chosen, what is chosen now, and an arrow.
  */
 @Composable
-private fun PickLine(title: String?, icon: ImageVector?, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun PickLine(
+    title: String?,
+    icon: ImageVector?,
+    value: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(RowGap),
@@ -264,7 +270,9 @@ fun <T> PickSeveral(
     }
     var open by rememberSaveable { mutableStateOf(false) }
     val chosen = options.filter { it in selected }.map { label(it) }
-    PickLine(title, icon, if (chosen.isEmpty()) NOTHING_CHOSEN else chosen.joinToString(), onClick = { open = true }, modifier = modifier)
+    PickLine(title, icon, if (chosen.isEmpty()) NOTHING_CHOSEN else chosen.joinToString(), onClick = {
+        open = true
+    }, modifier = modifier)
     if (open) {
         AnujPopup(onDismiss = { open = false }, title = title) {
             options.forEach { option ->
@@ -289,7 +297,13 @@ fun <T> PickSeveral(
  * tapping a choice turns the wheel to it.
  */
 @Composable
-fun <T> WheelPicker(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+fun <T> WheelPicker(
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
     if (options.isEmpty()) return
     val rowPx = with(LocalDensity.current) { WheelRowHeight.toPx() }
     val chosen = options.indexOf(selected).coerceAtLeast(0)
@@ -318,7 +332,9 @@ fun <T> WheelPicker(options: List<T>, selected: T, label: @Composable (T) -> Str
         modifier = modifier
             .fillMaxWidth()
             .height(WheelRowHeight * WHEEL_ROWS)
-            .drawBehind { drawRoundRect(band, topLeft = Offset(0f, rowPx), size = Size(size.width, rowPx), cornerRadius = CornerRadius(rowPx / 3)) },
+            .drawBehind {
+                drawRoundRect(band, topLeft = Offset(0f, rowPx), size = Size(size.width, rowPx), cornerRadius = CornerRadius(rowPx / 3))
+            },
     ) {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(scroll, flingBehavior = rememberGlideFling())) {
             Spacer(Modifier.height(WheelRowHeight))

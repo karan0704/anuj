@@ -30,10 +30,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.karan.anuj.core.domain.reminder.Reminder
 import com.karan.anuj.core.domain.reminder.ReminderTestUseCase
-import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.OneHandColumn
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
@@ -181,8 +181,11 @@ fun ReminderCheckScreen(
                     TestState.NotStarted -> ""
                     TestState.Waiting -> stringResource(R.string.test_waiting)
                     is TestState.Arrived ->
-                        if (test.secondsLate <= ON_TIME_SECONDS) stringResource(R.string.test_on_time)
-                        else stringResource(R.string.test_late, test.secondsLate)
+                        if (test.secondsLate <= ON_TIME_SECONDS) {
+                            stringResource(R.string.test_on_time)
+                        } else {
+                            stringResource(R.string.test_late, test.secondsLate)
+                        }
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.primary,
@@ -196,8 +199,11 @@ fun ReminderCheckScreen(
 
 @Composable
 private fun delayLabel(seconds: Int): String =
-    if (seconds < SECONDS_PER_MINUTE) pluralStringResource(R.plurals.test_in_seconds, seconds, seconds)
-    else pluralStringResource(R.plurals.test_in_minutes, seconds / SECONDS_PER_MINUTE, seconds / SECONDS_PER_MINUTE)
+    if (seconds < SECONDS_PER_MINUTE) {
+        pluralStringResource(R.plurals.test_in_seconds, seconds, seconds)
+    } else {
+        pluralStringResource(R.plurals.test_in_minutes, seconds / SECONDS_PER_MINUTE, seconds / SECONDS_PER_MINUTE)
+    }
 
 @Composable
 private fun CheckRow(item: HealthItem, onFix: () -> Unit) {

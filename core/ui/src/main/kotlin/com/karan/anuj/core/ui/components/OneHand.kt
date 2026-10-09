@@ -183,6 +183,7 @@ private const val SCROLL_THUMB_ALPHA = 0.45f
 /** The bar's own side padding; the title adds the rest so it lines up with the rows at [ScreenPadding]. */
 private val BarEdge = 4.dp
 private val BarShape = RoundedCornerShape(24.dp)
+
 /** The same corner as a field's card, so the bar and the fields on the page are of one family. */
 private val NavBarShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
 private val NavBarShadow = 12.dp
@@ -263,6 +264,7 @@ class ThumbPull internal constructor(
     /** Eases the screen on to [target], starting from the speed the finger left it at. */
     private suspend fun easeTo(target: Float, speed: Float) {
         val mine = touches
+
         /**
          * The screen arrives with a small bounce, as a list does when it
          * meets its end, so it is seen to settle and not to stop dead.
@@ -373,7 +375,8 @@ fun rememberThumbPull(): ThumbPull {
     val farthestPx = if (oneHand.lowerLists) with(density) { reach.toPx() } else 0f
     val coasting = rememberGlide()
     val rest = LocalThumbRest.current
-    val pull = remember(farthestPx, coasting) { ThumbPull(farthestPx, coasting, startLowered = rest.lowered && farthestPx > 0f) }
+    val pull =
+        remember(farthestPx, coasting) { ThumbPull(farthestPx, coasting, startLowered = rest.lowered && farthestPx > 0f) }
     /** Each time this screen comes to rest, that becomes where the next screen opens. */
     LaunchedEffect(pull) {
         snapshotFlow { pull.restingLowered }.collect { lowered -> if (lowered != null) rest.lowered = lowered }
@@ -461,7 +464,13 @@ fun Modifier.drawThumbScrollbar(state: ScrollState, color: Color, atStart: Boole
  * @property onChange receives each change, and null when the search is closed
  * @property hint shown in the bar until something is typed
  */
-class BarSearch(val query: String?, val onChange: (String?) -> Unit, val hint: String, val openLabel: String, val closeLabel: String)
+class BarSearch(
+    val query: String?,
+    val onChange: (String?) -> Unit,
+    val hint: String,
+    val openLabel: String,
+    val closeLabel: String
+)
 
 /**
  * The bar at the head of every screen: the title, the back arrow on a pushed
@@ -498,6 +507,7 @@ fun ThumbBar(
             actions?.invoke(this)
         }
     }
+
     /** Whatever sits before the title brings its own inner space, so the title only keeps a small gap from it. */
     val openMenu = LocalBarMenu.current.takeIf { onBack == null }
     val somethingBeforeTitle = openMenu != null || if (rightHand) onBack != null else actions != null

@@ -39,7 +39,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.dp
 import com.karan.anuj.core.domain.task.CarryOverRule
 import com.karan.anuj.core.domain.task.DayParts
 import com.karan.anuj.core.domain.task.Repetition
@@ -139,7 +138,9 @@ fun DateChips(
             FilterChip(selected = true, onClick = { showCalendar = true }, label = { Text(dateLabel(date, today)) })
         }
         if (allowNoDate) {
-            FilterChip(selected = date == null, onClick = { onChange(null) }, label = { Text(stringResource(R.string.task_no_date)) })
+            FilterChip(selected = date == null, onClick = {
+                onChange(null)
+            }, label = { Text(stringResource(R.string.task_no_date)) })
         }
         AssistChip(onClick = { showCalendar = true }, label = { Text(stringResource(R.string.task_pick_date)) })
     }
@@ -172,7 +173,9 @@ fun TimeChips(
         if (time != null && named.none { it.first == time }) {
             FilterChip(selected = true, onClick = { showClock = true }, label = { Text(timeLabel(time)) })
         }
-        FilterChip(selected = time == null, onClick = { onChange(null) }, label = { Text(stringResource(R.string.task_no_time)) })
+        FilterChip(selected = time == null, onClick = {
+            onChange(null)
+        }, label = { Text(stringResource(R.string.task_no_time)) })
         AssistChip(onClick = { showClock = true }, label = { Text(stringResource(R.string.task_pick_time)) })
     }
 
@@ -385,8 +388,12 @@ fun CarryOverSheet(
                 selected = rule is CarryOverRule.OnDate,
                 onClick = { showCalendar = true },
             )
-            ChoiceLine(carryOverLabel(CarryOverRule.AskMe, today), selected = rule == CarryOverRule.AskMe, onClick = { onChange(CarryOverRule.AskMe) })
-            ChoiceLine(carryOverLabel(CarryOverRule.DontCarry, today), selected = rule == CarryOverRule.DontCarry, onClick = { onChange(CarryOverRule.DontCarry) })
+            ChoiceLine(carryOverLabel(CarryOverRule.AskMe, today), selected = rule == CarryOverRule.AskMe, onClick = {
+                onChange(CarryOverRule.AskMe)
+            })
+            ChoiceLine(carryOverLabel(CarryOverRule.DontCarry, today), selected = rule == CarryOverRule.DontCarry, onClick = {
+                onChange(CarryOverRule.DontCarry)
+            })
 
             Spacer(Modifier.height(RowGap))
             PrimaryButton(text = stringResource(R.string.task_ok), onClick = onDismiss)

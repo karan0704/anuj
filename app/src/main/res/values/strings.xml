@@ -61,8 +61,6 @@
     <string name="track_detail">Steps, sleep, water, meditation, food, weight, blood pressure, journal</string>
     <string name="track_nothing_that_day">Nothing recorded</string>
     <string name="track_week_spoken">The last seven days: %1$s</string>
-    <string name="track_other_amount">Other amount</string>
-    <string name="track_add_by_hand">Add steps yourself</string>
     <string name="track_add">Add</string>
     <string name="track_save">Save</string>
     <string name="track_entries_today">Today</string>
@@ -77,8 +75,6 @@
     <string name="steps_state_off">Not counting. Steps you type in are still added.</string>
     <string name="steps_state_counting">Counting now</string>
     <string name="steps_state_stopped">The phone stopped the counting. Tap Refresh to start it again.</string>
-    <string name="steps_start">Start counting</string>
-    <string name="steps_stop">Stop counting</string>
     <string name="steps_refresh">Refresh</string>
     <string name="watch_channel">Steps and sleep</string>
     <string name="watch_title_starting">Starting to count</string>
@@ -90,8 +86,6 @@
     <string name="sleep_question_body">%1$s  ·  %2$s h</string>
     <string name="sleep_ask">Ask me when the phone has rested</string>
     <string name="sleep_ask_detail">After 3 hours or more untouched, night or day, Anuj asks if you were asleep.</string>
-    <string name="sleep_add">Add sleep by its times</string>
-    <string name="sleep_find">Find sleep in the last 24 hours</string>
     <string name="sleep_found_title">When the phone was resting</string>
     <string name="sleep_found_none">The phone was not left untouched for an hour or more in the last 24 hours.</string>
     <string name="sleep_found_hours">%1$s hours</string>

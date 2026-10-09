@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,8 +39,8 @@ import com.karan.anuj.core.domain.backup.BackupSchedule
 import com.karan.anuj.core.domain.backup.BackupSettings
 import com.karan.anuj.core.domain.backup.BackupUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
-import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.FieldRow
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.SecondaryButton
@@ -173,6 +172,7 @@ fun BackupSettingsRows(viewModel: BackupViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val settings = state.settings
     var sheet by rememberSaveable { mutableStateOf(BackupSheet.NONE) }
+
     /** The file picked for a restore, waiting for "Replace everything?" to be answered. */
     var confirmRestoreOf by rememberSaveable { mutableStateOf<String?>(null) }
 

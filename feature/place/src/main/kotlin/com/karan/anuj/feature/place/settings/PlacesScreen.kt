@@ -36,11 +36,11 @@ import com.karan.anuj.core.domain.place.PlaceMoment
 import com.karan.anuj.core.domain.place.PlaceSettings
 import com.karan.anuj.core.domain.place.TrackPlacesUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
-import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.core.ui.components.OneHandColumn
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
@@ -178,11 +178,14 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
         viewModel.refreshPermissions()
         onPauseOrDispose {}
     }
-    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+    val askLocation =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+            viewModel.refreshPermissions()
+            if (granted.values.any { it }) viewModel.update { it.copy(enabled = true) }
+        }
+    val askClosed = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         viewModel.refreshPermissions()
-        if (granted.values.any { it }) viewModel.update { it.copy(enabled = true) }
     }
-    val askClosed = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.refreshPermissions() }
 
     OneHandColumn(
         title = stringResource(R.string.places_title),
@@ -251,7 +254,9 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
         }
 
         SectionTitle(stringResource(R.string.places_rules))
-        FieldRow(stringResource(R.string.places_radius), stringResource(R.string.places_metres, settings.radiusMeters), { sheet = PlacesSheet.RADIUS })
+        FieldRow(stringResource(R.string.places_radius), stringResource(R.string.places_metres, settings.radiusMeters), {
+            sheet = PlacesSheet.RADIUS
+        })
         SwitchRow(
             label = stringResource(R.string.places_ask),
             detail = stringResource(R.string.places_ask_detail),
@@ -268,7 +273,9 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
             stringResource(R.string.places_visits, settings.noticeAfterVisits),
             { sheet = PlacesSheet.NOTICE_VISITS },
         )
-        FieldRow(stringResource(R.string.places_settle), stringResource(R.string.places_minutes, settings.settleMinutes), { sheet = PlacesSheet.SETTLE })
+        FieldRow(stringResource(R.string.places_settle), stringResource(R.string.places_minutes, settings.settleMinutes), {
+            sheet = PlacesSheet.SETTLE
+        })
         FieldRow(
             label = stringResource(R.string.places_try_detail),
             value = stringResource(R.string.places_try),

@@ -2,13 +2,13 @@ package com.karan.anuj.feature.voice.di
 
 import com.karan.anuj.core.domain.voice.AddTaskCommand
 import com.karan.anuj.core.domain.voice.ListTasksCommand
-import com.karan.anuj.core.domain.voice.NameListener
 import com.karan.anuj.core.domain.voice.MarkDoneCommand
+import com.karan.anuj.core.domain.voice.NameListener
 import com.karan.anuj.core.domain.voice.PriorityTasksCommand
 import com.karan.anuj.core.domain.voice.SearchCommand
-import com.karan.anuj.core.domain.voice.StepsCommand
 import com.karan.anuj.core.domain.voice.Speaker
 import com.karan.anuj.core.domain.voice.SpeechEngine
+import com.karan.anuj.core.domain.voice.StepsCommand
 import com.karan.anuj.core.domain.voice.TimerCommand
 import com.karan.anuj.core.domain.voice.TopicTasksCommand
 import com.karan.anuj.core.domain.voice.Torch
@@ -18,8 +18,8 @@ import com.karan.anuj.core.domain.voice.VoiceCommand
 import com.karan.anuj.core.domain.voice.WhatNowCommand
 import com.karan.anuj.feature.voice.platform.AndroidSpeaker
 import com.karan.anuj.feature.voice.platform.AndroidTorch
-import com.karan.anuj.feature.voice.platform.PhoneSpeechEngine
 import com.karan.anuj.feature.voice.platform.BundledSpeechEngine
+import com.karan.anuj.feature.voice.platform.PhoneSpeechEngine
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn

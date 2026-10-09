@@ -134,6 +134,7 @@ fun TrashScreen(
     viewModel: TrashViewModel = hiltViewModel(),
 ) {
     val trashed by viewModel.trashed.collectAsStateWithLifecycle()
+
     /** The id of the task waiting for "Delete forever?" to be answered; kept as text so it survives rotation. */
     var confirmingId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmingAll by rememberSaveable { mutableStateOf(false) }

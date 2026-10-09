@@ -18,7 +18,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -96,6 +95,7 @@ class AssistantViewModel @Inject constructor(
                     .onEach { speech -> if (speech is Speech.Partial) _state.update { it.copy(heard = speech.text) } }
                     .first { it !is Speech.Partial }
             }
+
             /** A sentence the engine had not finished when the wait ran out is still what the user said. */
             val unfinished = _state.value.heard
             _state.update { it.copy(listening = false) }

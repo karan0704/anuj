@@ -1,6 +1,5 @@
 package com.karan.anuj.core.data.reminder
 
-import com.karan.anuj.core.domain.reminder.ReminderExtrasCodec
 import com.karan.anuj.core.data.db.ReminderDao
 import com.karan.anuj.core.data.db.ReminderEntity
 import com.karan.anuj.core.data.db.ReminderEventEntity
@@ -11,6 +10,7 @@ import com.karan.anuj.core.domain.reminder.Reminder
 import com.karan.anuj.core.domain.reminder.ReminderCategory
 import com.karan.anuj.core.domain.reminder.ReminderEvent
 import com.karan.anuj.core.domain.reminder.ReminderEventKind
+import com.karan.anuj.core.domain.reminder.ReminderExtrasCodec
 import com.karan.anuj.core.domain.reminder.ReminderId
 import com.karan.anuj.core.domain.reminder.ReminderRepository
 import com.karan.anuj.core.domain.reminder.ReminderScheduleCodec

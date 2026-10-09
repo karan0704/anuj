@@ -46,11 +46,11 @@ import com.karan.anuj.core.domain.settings.TextScale
 import com.karan.anuj.core.domain.settings.ThemeMode
 import com.karan.anuj.core.domain.settings.ThumbReach
 import com.karan.anuj.core.ui.components.AnujBottomSheet
-import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.ColourDots
 import com.karan.anuj.core.ui.components.DotStrip
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.OneHandColumn
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.SwitchRow
 import com.karan.anuj.core.ui.theme.AnujPalette
@@ -62,7 +62,12 @@ import com.karan.anuj.feature.task.settings.TaskSettingsRows
  * each with a line saying what is inside, and every branch opens a screen of
  * its own, so no screen ever shows more than one subject.
  */
-enum class SettingsSection(val route: String, @StringRes val title: Int, @StringRes val summary: Int, val icon: ImageVector) {
+enum class SettingsSection(
+    val route: String,
+    @StringRes val title: Int,
+    @StringRes val summary: Int,
+    val icon: ImageVector
+) {
     DISPLAY("settings/display", R.string.settings_section_display, R.string.settings_summary_display, Icons.Filled.Palette),
     TASKS("settings/tasks", R.string.settings_section_tasks, R.string.settings_summary_tasks, Icons.Filled.Checklist),
     REMINDERS("settings/reminders", R.string.settings_section_reminders, R.string.settings_summary_reminders, Icons.Filled.Notifications),
@@ -204,18 +209,30 @@ private fun DisplaySettingsRows(viewModel: SettingsViewModel = hiltViewModel()) 
     var sheet by rememberSaveable { mutableStateOf(DisplaySheet.NONE) }
     val close = { sheet = DisplaySheet.NONE }
 
-    FieldRow(stringResource(R.string.settings_theme), stringResource(settings.themeMode.labelRes()), { sheet = DisplaySheet.THEME }, icon = Icons.Filled.Brightness6)
-    FieldRow(stringResource(R.string.settings_colours), stringResource(settings.colourStyle.labelRes()), { sheet = DisplaySheet.COLOURS }, icon = Icons.Filled.Palette)
-    FieldRow(stringResource(R.string.settings_text_size), stringResource(settings.textScale.labelRes()), { sheet = DisplaySheet.TEXT_SIZE }, icon = Icons.Filled.FormatSize)
-    FieldRow(stringResource(R.string.settings_hand), stringResource(settings.handSide.labelRes()), { sheet = DisplaySheet.HAND }, icon = Icons.Filled.BackHand)
-    FieldRow(stringResource(R.string.settings_thumb_reach), stringResource(settings.thumbReach.labelRes()), { sheet = DisplaySheet.THUMB_REACH }, icon = Icons.Filled.Height)
+    FieldRow(stringResource(R.string.settings_theme), stringResource(settings.themeMode.labelRes()), {
+        sheet = DisplaySheet.THEME
+    }, icon = Icons.Filled.Brightness6)
+    FieldRow(stringResource(R.string.settings_colours), stringResource(settings.colourStyle.labelRes()), {
+        sheet = DisplaySheet.COLOURS
+    }, icon = Icons.Filled.Palette)
+    FieldRow(stringResource(R.string.settings_text_size), stringResource(settings.textScale.labelRes()), {
+        sheet = DisplaySheet.TEXT_SIZE
+    }, icon = Icons.Filled.FormatSize)
+    FieldRow(stringResource(R.string.settings_hand), stringResource(settings.handSide.labelRes()), {
+        sheet = DisplaySheet.HAND
+    }, icon = Icons.Filled.BackHand)
+    FieldRow(stringResource(R.string.settings_thumb_reach), stringResource(settings.thumbReach.labelRes()), {
+        sheet = DisplaySheet.THUMB_REACH
+    }, icon = Icons.Filled.Height)
     FieldRow(
         label = stringResource(R.string.settings_swipe_distance),
         icon = Icons.Filled.Swipe,
         value = stringResource(settings.swipeDistance.labelRes()),
         onClick = { sheet = DisplaySheet.SWIPE_DISTANCE },
     )
-    FieldRow(stringResource(R.string.settings_list_glide), stringResource(settings.listGlide.labelRes()), { sheet = DisplaySheet.LIST_GLIDE }, icon = Icons.Filled.Speed)
+    FieldRow(stringResource(R.string.settings_list_glide), stringResource(settings.listGlide.labelRes()), {
+        sheet = DisplaySheet.LIST_GLIDE
+    }, icon = Icons.Filled.Speed)
     SwitchRow(
         label = stringResource(R.string.settings_lower_lists),
         icon = Icons.Filled.VerticalAlignBottom,
@@ -351,9 +368,12 @@ private fun LockSettingsRows(
             onChange = onAppLockToggled,
         )
     } else {
-        FieldRow(stringResource(R.string.settings_app_lock), stringResource(R.string.settings_app_lock_unavailable), onClick = {}, icon = Icons.Filled.Fingerprint)
+        FieldRow(stringResource(R.string.settings_app_lock), stringResource(R.string.settings_app_lock_unavailable), onClick = {
+        }, icon = Icons.Filled.Fingerprint)
     }
-    FieldRow(stringResource(R.string.settings_lock_after), lockAfterLabel(settings.lockAfterSeconds), { choosingDelay = true }, icon = Icons.Filled.Timer)
+    FieldRow(stringResource(R.string.settings_lock_after), lockAfterLabel(settings.lockAfterSeconds), {
+        choosingDelay = true
+    }, icon = Icons.Filled.Timer)
 
     if (choosingDelay) {
         AnujBottomSheet(onDismiss = { choosingDelay = false }, title = stringResource(R.string.settings_lock_after)) {

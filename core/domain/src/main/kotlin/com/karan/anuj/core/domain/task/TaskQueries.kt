@@ -143,9 +143,10 @@ class ObserveTaskDetailUseCase @Inject constructor(
         val parent = task.flatMapLatest { current ->
             current?.parentId?.let(tasks::observeTask) ?: flowOf(null)
         }
-        val family = combine(task, parent, tasks.observeChildren(id), tasks.observeChildProgress()) { t, p, children, progress ->
-            Family(t, p, children.sortedWith(TaskTree.treeOrder), progress)
-        }
+        val family =
+            combine(task, parent, tasks.observeChildren(id), tasks.observeChildProgress()) { t, p, children, progress ->
+                Family(t, p, children.sortedWith(TaskTree.treeOrder), progress)
+            }
         return combine(
             family,
             notes.observeFor(id),

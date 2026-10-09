@@ -45,8 +45,11 @@ object CarryOverCalculator {
         CarryOverRule.DontCarry -> CarryOutcome.Missed
         /** A fixed date can only be used once; if that date has passed too, there is nothing left to apply. */
         is CarryOverRule.OnDate ->
-            if (rule.date >= today) CarryOutcome.Moved(rule.date.skippingDaysOff(daysOff), 1)
-            else CarryOutcome.NeedsDecision
+            if (rule.date >= today) {
+                CarryOutcome.Moved(rule.date.skippingDaysOff(daysOff), 1)
+            } else {
+                CarryOutcome.NeedsDecision
+            }
         CarryOverRule.NextDay -> stepUntilCurrent(due, today, daysOff) { it.plusDays(1) }
         CarryOverRule.NextWeek -> stepUntilCurrent(due, today, daysOff) { it.plusWeeks(1) }
         CarryOverRule.NextMonth -> stepUntilCurrent(due, today, daysOff) { it.plusMonths(1) }

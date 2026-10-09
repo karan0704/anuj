@@ -49,7 +49,11 @@ class BackupNudgeViewModel @Inject constructor(backup: BackupUseCase, time: Time
  * is only seen by someone already looking at the app.
  */
 @Composable
-fun BackupNudge(snackbar: SnackbarHostState, onOpenBackup: () -> Unit, viewModel: BackupNudgeViewModel = hiltViewModel()) {
+fun BackupNudge(
+    snackbar: SnackbarHostState,
+    onOpenBackup: () -> Unit,
+    viewModel: BackupNudgeViewModel = hiltViewModel()
+) {
     val days by viewModel.daysSinceBackup.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(days) {

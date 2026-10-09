@@ -25,7 +25,6 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,10 +35,10 @@ import com.karan.anuj.core.domain.voice.TalkUseCase
 import com.karan.anuj.core.domain.voice.VoiceSettings
 import com.karan.anuj.core.domain.voice.VoiceSettingsUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
-import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.OneHandColumn
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
@@ -115,6 +114,7 @@ fun VoiceSettingsScreen(
     val settings by viewModel.state.collectAsStateWithLifecycle()
     var sheet by rememberSaveable { mutableStateOf(VoiceSheet.NONE) }
     val close = { sheet = VoiceSheet.NONE }
+
     /** Listening for the name needs the microphone, so choosing it asks for the permission on the spot. */
     var wanted by rememberSaveable { mutableStateOf<ListenWhen?>(null) }
     val askForMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -136,7 +136,9 @@ fun VoiceSettingsScreen(
             },
             onClick = { sheet = VoiceSheet.TEACH },
         )
-        FieldRow(stringResource(R.string.voice_listen_when), listenLabel(settings.listenWhen), onClick = { sheet = VoiceSheet.LISTEN_WHEN })
+        FieldRow(stringResource(R.string.voice_listen_when), listenLabel(settings.listenWhen), onClick = {
+            sheet = VoiceSheet.LISTEN_WHEN
+        })
         SwitchRow(stringResource(R.string.voice_speak), settings.speakReplies, viewModel::setSpeakReplies)
         FieldRow(
             label = stringResource(R.string.voice_items),
@@ -161,7 +163,10 @@ fun VoiceSettingsScreen(
 
     when (sheet) {
         VoiceSheet.NONE -> Unit
-        VoiceSheet.NAME -> NameSheet(settings.wakeName, onSave = { viewModel.setName(it); close() }, onDismiss = close)
+        VoiceSheet.NAME -> NameSheet(settings.wakeName, onSave = {
+            viewModel.setName(it);
+            close()
+        }, onDismiss = close)
         VoiceSheet.TEACH -> TeachSheet(settings, viewModel, onDismiss = close)
         VoiceSheet.LISTEN_WHEN -> AnujBottomSheet(onDismiss = close, title = stringResource(R.string.voice_listen_when)) {
             PickOne(
@@ -268,7 +273,9 @@ private fun TeachSheet(settings: VoiceSettings, viewModel: VoiceSettingsViewMode
         Spacer(Modifier.height(RowGap))
         PrimaryButton(
             text = stringResource(if (hearing) R.string.assistant_listening else R.string.voice_teach_say),
-            onClick = { if (viewModel.canUseMicrophone) viewModel.hearName() else askForMicrophone.launch(Manifest.permission.RECORD_AUDIO) },
+            onClick = {
+                if (viewModel.canUseMicrophone) viewModel.hearName() else askForMicrophone.launch(Manifest.permission.RECORD_AUDIO)
+            },
             enabled = !hearing,
         )
         if (settings.soundsLike.isNotEmpty()) {

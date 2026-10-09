@@ -112,6 +112,7 @@ internal fun TakeOverlay(state: TakeState, desk: TakeDesk, onRun: (ClipAction) -
         ThemeMode.DARK -> true
         ThemeMode.SYSTEM, null -> isSystemInDarkTheme()
     }
+
     /** Where this window's top left corner is on the screen; the window may start below the status bar. */
     var origin by remember { mutableStateOf(Offset.Zero) }
 
@@ -262,6 +263,7 @@ private fun SelectionMenu(state: TakeState, origin: Offset, buttons: List<MenuIt
     val gap = with(density) { MenuGap.toPx() }
     val underHandles = with(density) { (HandleKnob * 2 + MenuGap).toPx() }
     var size by remember { mutableStateOf(IntSize.Zero) }
+
     /** The last place the menu had, kept so it fades out where it was and not at the corner of the screen. */
     var place by remember { mutableStateOf(IntOffset.Zero) }
 
@@ -335,7 +337,9 @@ private fun Foot(state: TakeState, onClose: () -> Unit, modifier: Modifier = Mod
             /** Kept while fading out, so the pill does not go blank before it has gone. */
             var lastNote by remember { mutableStateOf("") }
             if (note != null) lastNote = note
-            FootPill { Text(lastNote, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) }
+            FootPill {
+                Text(lastNote, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+            }
         }
         FootPill(onClick = state::pickEverything) {
             Text(stringResource(R.string.take_all_screen), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))

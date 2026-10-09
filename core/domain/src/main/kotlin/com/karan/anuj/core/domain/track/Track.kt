@@ -139,7 +139,11 @@ class ObserveTrackedDayUseCase @Inject constructor(private val entries: TrackRep
      * each runs up to the start of the next, and the last up to [dayStartMillis]. The days are
      * given as instants and not counted in hours, because a day the clocks change on is not 24 hours long
      */
-    operator fun invoke(dayStartMillis: Long, dayEndMillis: Long, earlierDayStarts: List<Long> = emptyList()): Flow<List<TrackedDay>> {
+    operator fun invoke(
+        dayStartMillis: Long,
+        dayEndMillis: Long,
+        earlierDayStarts: List<Long> = emptyList()
+    ): Flow<List<TrackedDay>> {
         val edges = earlierDayStarts + dayStartMillis
         return entries.observeBetween(edges.first(), dayEndMillis).map { recorded ->
             val byTracker = recorded.groupBy { it.tracker }
@@ -177,7 +181,9 @@ interface TrackGoalStore {
 fun Map<Tracker, Double>.goalOf(tracker: Tracker): Double? = this[tracker] ?: tracker.usualGoal
 
 /** How far a day has come towards [goal], from 0 to 1; null when there is no goal to measure against. */
-fun TrackSummary.shareOf(goal: Double?): Float? = goal?.takeIf { it > 0 }?.let { (size / it).coerceIn(0.0, 1.0).toFloat() }
+fun TrackSummary.shareOf(
+    goal: Double?
+): Float? = goal?.takeIf { it > 0 }?.let { (size / it).coerceIn(0.0, 1.0).toFloat() }
 
 /** One tracker over a run of days, oldest first. */
 data class TrackedSpan(val tracker: Tracker, val days: List<TrackedDay>)
@@ -229,7 +235,13 @@ class RecordTrackEntryUseCase @Inject constructor(
     suspend fun words(tracker: Tracker, said: String, at: Long? = null) {
         val text = said.trim()
         if (text.isEmpty()) return
-        if (tracker.takesWords) save(tracker, null, text, at) else text.replace(',', '.').toDoubleOrNull()?.let { amount(tracker, it, at) }
+        if (tracker.takesWords) {
+            save(tracker, null, text, at)
+        } else {
+            text.replace(',', '.').toDoubleOrNull()?.let {
+                amount(tracker, it, at)
+            }
+        }
     }
 
     /**

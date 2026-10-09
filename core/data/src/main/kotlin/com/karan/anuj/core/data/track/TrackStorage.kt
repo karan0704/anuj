@@ -60,7 +60,11 @@ class RoomTrackRepository @Inject constructor(
 ) : TrackRepository {
 
     override fun observeBetween(fromMillis: Long, untilMillis: Long): Flow<List<TrackEntry>> =
-        flow { emitAll(dao.get().observeBetween(fromMillis, untilMillis).map { rows -> rows.mapNotNull { it.toDomain() } }) }.flowOn(io)
+        flow {
+            emitAll(dao.get().observeBetween(fromMillis, untilMillis).map { rows -> rows.mapNotNull {
+                it.toDomain()
+            } })
+        }.flowOn(io)
 
     override suspend fun get(id: String): TrackEntry? = withContext(io) { dao.get().get(id)?.toDomain() }
 

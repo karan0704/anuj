@@ -80,10 +80,10 @@ import com.karan.anuj.core.ui.components.ActionDock
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.DockAction
 import com.karan.anuj.core.ui.components.FieldRow
-import com.karan.anuj.core.ui.components.LocalOneHand
-import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.GroupGap
+import com.karan.anuj.core.ui.components.LocalOneHand
 import com.karan.anuj.core.ui.components.OneHandList
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
@@ -105,8 +105,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.DecimalFormat
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import javax.inject.Inject
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.SharingStarted
@@ -117,12 +115,8 @@ private const val NANOS_PER_SECOND = 1_000_000_000.0
 private const val SECONDS_PER_MINUTE = 60
 private const val STREAK_LOOKS_BACK_DAYS = 400L
 private val MinutesFormat = DecimalFormat("0.#")
-private val SessionTimeFormat = DateTimeFormatter.ofPattern("d MMM, h:mm a", Locale.ENGLISH)
 private val RingSize = 240.dp
 private val RingStroke = 12.dp
-
-/** The lengths a sitting can be set to, in minutes, whatever the level first offers. */
-private val SittingLengths = listOf(3, 5, 10, 15, 20, 30, 45, 60)
 
 private val LevelNames = mapOf(
     Level.BEGINNER to R.string.meditate_level_beginner,
@@ -283,7 +277,11 @@ private enum class Asking { NOTHING, SIT, BREATHE, MINUTES, SETTINGS }
  * behind the gear.
  */
 @Composable
-fun MeditationScreen(onBack: () -> Unit, viewModel: MeditationViewModel = hiltViewModel(), track: TrackViewModel = hiltViewModel()) {
+fun MeditationScreen(
+    onBack: () -> Unit,
+    viewModel: MeditationViewModel = hiltViewModel(),
+    track: TrackViewModel = hiltViewModel()
+) {
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val level by viewModel.level.collectAsStateWithLifecycle()
     val week by track.week.collectAsStateWithLifecycle()
@@ -291,6 +289,7 @@ fun MeditationScreen(onBack: () -> Unit, viewModel: MeditationViewModel = hiltVi
     val goals by track.goals.collectAsStateWithLifecycle()
     var kind by rememberSaveable { mutableStateOf(SittingKind.BREATH) }
     var minutes by rememberSaveable(level) { mutableIntStateOf(level.sittingMinutes()) }
+
     /** Kept by its stored name, since an exercise is an object and cannot be saved across rotation as it is. */
     var exerciseKey by rememberSaveable { mutableStateOf(BreathExercise.all.first().key) }
     val exercise = BreathExercise.all.firstOrNull { it.key == exerciseKey } ?: BreathExercise.all.first()
@@ -308,7 +307,8 @@ fun MeditationScreen(onBack: () -> Unit, viewModel: MeditationViewModel = hiltVi
             return
         }
         is Session.Breathing -> {
-            val what = stringResource(R.string.meditate_session_with_level, stringResource(ExerciseNames.getValue(now.exercise)), levelName)
+            val what =
+                stringResource(R.string.meditate_session_with_level, stringResource(ExerciseNames.getValue(now.exercise)), levelName)
             BreathingRun(now.exercise.plan(now.level), stringResource(ExerciseNames.getValue(now.exercise)), onDone = { seconds ->
                 viewModel.keep(seconds, what)
                 session = null
@@ -379,7 +379,9 @@ fun MeditationScreen(onBack: () -> Unit, viewModel: MeditationViewModel = hiltVi
                 /** What the chosen exercise asks at the level set: its counts, its rounds and how long it takes. */
                 val plan = exercise.plan(level)
                 Text(
-                    stringResource(R.string.breath_plan, plan.steps.joinToString(" · ") { it.seconds.toString() }, plan.rounds, clock(plan.totalSeconds.toDouble())),
+                    stringResource(R.string.breath_plan, plan.steps.joinToString(" · ") {
+                        it.seconds.toString()
+                    }, plan.rounds, clock(plan.totalSeconds.toDouble())),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -440,7 +442,8 @@ fun MeditationScreen(onBack: () -> Unit, viewModel: MeditationViewModel = hiltVi
         ) {
             item(key = "week") { WeekStrip(track.days, picked, track::pick) }
             item(key = "figure") {
-                val nothing = stringResource(if (onToday) R.string.track_nothing_yet else R.string.track_nothing_that_day)
+                val nothing =
+                    stringResource(if (onToday) R.string.track_nothing_yet else R.string.track_nothing_that_day)
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(TextGap),
@@ -514,7 +517,13 @@ fun MeditationScreen(onBack: () -> Unit, viewModel: MeditationViewModel = hiltVi
  * the back button counts as finishing, so time already sat is never lost.
  */
 @Composable
-private fun RunFrame(title: String, running: Boolean, onPause: () -> Unit, onFinish: () -> Unit, middle: @Composable () -> Unit) {
+private fun RunFrame(
+    title: String,
+    running: Boolean,
+    onPause: () -> Unit,
+    onFinish: () -> Unit,
+    middle: @Composable () -> Unit
+) {
     KeepScreenOn()
     BackHandler(onBack = onFinish)
     Column(
@@ -527,7 +536,9 @@ private fun RunFrame(title: String, running: Boolean, onPause: () -> Unit, onFin
         ThumbBar(title = title, onBack = onFinish)
         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) { middle() }
         Row(horizontalArrangement = Arrangement.spacedBy(RowGap), modifier = Modifier.padding(ScreenPadding)) {
-            OutlinedButton(onClick = onPause) { Text(stringResource(if (running) R.string.meditate_pause else R.string.meditate_resume)) }
+            OutlinedButton(onClick = onPause) {
+                Text(stringResource(if (running) R.string.meditate_pause else R.string.meditate_resume))
+            }
             Button(onClick = onFinish) { Text(stringResource(R.string.meditate_finish)) }
         }
     }
@@ -564,7 +575,9 @@ private fun SittingRun(sitting: Session.Sitting, onDone: (seconds: Double) -> Un
             onDone(total.toDouble())
         }
     }
-    RunFrame(stringResource(KindNames.getValue(sitting.kind)), running, onPause = { running = !running }, onFinish = { onDone(elapsed) }) {
+    RunFrame(stringResource(KindNames.getValue(sitting.kind)), running, onPause = {
+        running = !running
+    }, onFinish = { onDone(elapsed) }) {
         Ring(share = (elapsed / total).toFloat()) {
             Text(clock(total - elapsed), style = MaterialTheme.typography.displayLarge)
         }
@@ -597,6 +610,7 @@ private fun BreathingRun(plan: BreathPlan, title: String, onDone: (seconds: Doub
     RunFrame(title, running, onPause = { running = !running }, onFinish = { onDone(elapsed) }) {
         if (moment == null) return@RunFrame
         val phase = moment.step.phase
+
         /** How full the circle is: growing while breathing in, shrinking while breathing out, and holding where it was otherwise. */
         val fullness = when (phase) {
             BreathPhase.INHALE, BreathPhase.INHALE_LEFT, BreathPhase.INHALE_RIGHT -> moment.shareOfStep
@@ -644,7 +658,9 @@ private fun JapaRun(onDone: (seconds: Double, counts: Int) -> Unit) {
     var running by remember { mutableStateOf(true) }
     val elapsed = elapsedSeconds(running)
     var counts by rememberSaveable { mutableIntStateOf(0) }
-    RunFrame(stringResource(R.string.japa_title), running, onPause = { running = !running }, onFinish = { onDone(elapsed, counts) }) {
+    RunFrame(stringResource(R.string.japa_title), running, onPause = {
+        running = !running
+    }, onFinish = { onDone(elapsed, counts) }) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(GroupGap)) {
             Box(
                 contentAlignment = Alignment.Center,

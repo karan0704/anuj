@@ -98,7 +98,9 @@ class DataStoreReminderSettingsRepository @Inject constructor(
         val key = category.name.lowercase()
         return CategorySettings(
             enabled = prefs[booleanPreferencesKey("${key}_enabled")] ?: defaults.enabled,
-            delivery = Delivery.entries.firstOrNull { it.name == prefs[stringPreferencesKey("${key}_delivery")] } ?: defaults.delivery,
+            delivery = Delivery.entries.firstOrNull {
+                it.name == prefs[stringPreferencesKey("${key}_delivery")]
+            } ?: defaults.delivery,
             toneUri = prefs[stringPreferencesKey("${key}_tone")]?.takeIf { it.isNotEmpty() },
             vibrate = prefs[booleanPreferencesKey("${key}_vibrate")] ?: defaults.vibrate,
             breaksQuiet = prefs[booleanPreferencesKey("${key}_breaks_quiet")] ?: defaults.breaksQuiet,

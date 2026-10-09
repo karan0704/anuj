@@ -30,6 +30,7 @@ class BackupEngine @Inject constructor(
 ) {
     suspend fun writeTo(output: OutputStream, password: CharArray?) = withContext(io) {
         val snapshot = snapshots.get().read(AnujDatabase.VERSION)
+
         /** Only photos the database still knows about are copied, so stray files do not grow the backup. */
         val known = snapshot.attachments.mapTo(HashSet()) { it.fileName }
         val files = attachments.folder.listFiles().orEmpty().filter { it.isFile && it.name in known }

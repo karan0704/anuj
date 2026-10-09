@@ -70,12 +70,12 @@ import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.task.TaskPreferences
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChipSpacing
-import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.MoreRow
 import com.karan.anuj.core.ui.components.OneHandColumn
 import com.karan.anuj.core.ui.components.OneHandList
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SectionTitle
@@ -200,6 +200,7 @@ private fun LoadedTask(
     val today = day.date
     var sheet by rememberSaveable { mutableStateOf(DetailSheet.NONE) }
     var more by rememberSaveable { mutableStateOf(false) }
+
     /** The id of the photo shown large; kept as text so it survives rotation. */
     var openPhotoId by rememberSaveable { mutableStateOf<String?>(null) }
     val closeSheet = { sheet = DetailSheet.NONE }

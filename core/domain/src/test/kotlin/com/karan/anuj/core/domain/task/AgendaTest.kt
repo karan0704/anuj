@@ -41,7 +41,8 @@ class AgendaTest {
 
     @Test
     fun `everything whose day has passed is gathered in one group at the top, oldest first`() {
-        val agenda = agendaOf(listOf(task("today", today), task("yesterday", today.minusDays(1)), task("last week", today.minusDays(7))), today)
+        val agenda =
+            agendaOf(listOf(task("today", today), task("yesterday", today.minusDays(1)), task("last week", today.minusDays(7))), today)
 
         assertEquals(listOf(null, today), agenda.map { it.date })
         assertEquals(listOf("last week", "yesterday"), agenda.first().tasks.map { it.name })

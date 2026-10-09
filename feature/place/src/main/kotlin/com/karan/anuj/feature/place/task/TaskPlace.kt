@@ -12,7 +12,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,8 +22,8 @@ import com.karan.anuj.core.domain.place.PlaceMoment
 import com.karan.anuj.core.domain.place.TaskPlace
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.AnujBottomSheet
-import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.FieldRow
+import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.feature.place.R
 import com.karan.anuj.feature.place.platform.PlaceRunner
@@ -93,7 +92,9 @@ fun TaskPlaceField(taskId: TaskId, viewModel: TaskPlaceViewModel = hiltViewModel
                 PickOne(
                     options = PlaceMoment.entries,
                     selected = current.moment,
-                    label = { stringResource(if (it == PlaceMoment.ARRIVE) R.string.task_place_when_arrive else R.string.task_place_when_leave) },
+                    label = {
+                        stringResource(if (it == PlaceMoment.ARRIVE) R.string.task_place_when_arrive else R.string.task_place_when_leave)
+                    },
                     onSelect = { moment -> viewModel.tie(taskId, current.copy(moment = moment)) },
                 )
                 Spacer(Modifier.height(RowGap))

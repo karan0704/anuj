@@ -12,7 +12,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,10 +24,10 @@ import com.karan.anuj.core.domain.task.TodayLook
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.PickOne
+import com.karan.anuj.core.ui.components.PickSeveral
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.Stepper
-import com.karan.anuj.core.ui.components.PickSeveral
 import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.CarryOverSheet
@@ -98,6 +97,7 @@ fun TaskSettingsRows(viewModel: TaskSettingsViewModel = hiltViewModel()) {
     val prefs by viewModel.state.collectAsStateWithLifecycle()
     val today = Day.now().date
     var sheet by rememberSaveable { mutableStateOf(TaskSettingSheet.NONE) }
+
     /** Which part of the day's clock is open, as its position in [rows]; saved so it survives rotation. */
     var editingPart by rememberSaveable { mutableStateOf<Int?>(null) }
 

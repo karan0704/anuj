@@ -60,19 +60,31 @@ fun repetitionLabel(rule: Repetition?, daysOff: Set<DayOfWeek>): String {
 
     val rhythm = when (rule) {
         is Repetition.Daily ->
-            if (rule.every <= 1) stringResource(R.string.repeat_daily)
-            else stringResource(R.string.repeat_every_days, rule.every)
+            if (rule.every <= 1) {
+                stringResource(R.string.repeat_daily)
+            } else {
+                stringResource(R.string.repeat_every_days, rule.every)
+            }
         is Repetition.Weekly -> {
-            val base = if (rule.every <= 1) stringResource(R.string.repeat_weekly)
-            else stringResource(R.string.repeat_every_weeks, rule.every)
+            val base = if (rule.every <= 1) {
+                stringResource(R.string.repeat_weekly)
+            } else {
+                stringResource(R.string.repeat_every_weeks, rule.every)
+            }
             if (rule.days.isEmpty()) base else stringResource(R.string.repeat_on_days, base, rule.days.names())
         }
         is Repetition.Monthly ->
-            if (rule.every <= 1) stringResource(R.string.repeat_monthly)
-            else stringResource(R.string.repeat_every_months, rule.every)
+            if (rule.every <= 1) {
+                stringResource(R.string.repeat_monthly)
+            } else {
+                stringResource(R.string.repeat_every_months, rule.every)
+            }
         is Repetition.Yearly ->
-            if (rule.every <= 1) stringResource(R.string.repeat_yearly)
-            else stringResource(R.string.repeat_every_years, rule.every)
+            if (rule.every <= 1) {
+                stringResource(R.string.repeat_yearly)
+            } else {
+                stringResource(R.string.repeat_every_years, rule.every)
+            }
     }
     return if (daysOff.isEmpty()) rhythm else stringResource(R.string.repeat_except, rhythm, daysOff.names())
 }

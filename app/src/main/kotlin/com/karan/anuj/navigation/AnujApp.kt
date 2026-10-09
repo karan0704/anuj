@@ -199,11 +199,14 @@ fun AnujApp(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
+
     /** One host for the whole app, so an "Undo" message looks and sits the same on every screen. */
     val snackbar = remember { SnackbarHostState() }
     val openTask: (TaskId) -> Unit = { navController.navigate(Routes.task(it)) }
+
     /** Raised by a tap on the tab that is already open; the screen in front comes down to the thumb, or goes back up. */
     var thumbCalls by rememberSaveable { mutableIntStateOf(0) }
+
     /** Whether screens are resting at the top or at the thumb; shared, so each new screen opens where the last was left. */
     val thumbRest = remember { ThumbRest() }
     val openTrash = { navController.navigate(Routes.TRASH) }
@@ -214,13 +217,16 @@ fun AnujApp(
     val openTrack = { navController.navigate(Routes.TRACK) }
     val openAgenda = { navController.navigate(Routes.AGENDA) }
     val openMeditation = { navController.navigate(Routes.MEDITATION) }
+
     /** Meditation has a page of its own, with its three ways to meditate on it; every other tracker shares one page. */
     val openTracker: (Tracker, LocalDate) -> Unit = { tracker, day ->
         if (tracker == Tracker.Meditation) openMeditation() else navController.navigate(Routes.tracker(tracker, day))
     }
+
     /** Whether the add button of the bottom bar has its sheet open. */
     var adding by rememberSaveable { mutableStateOf(false) }
     val display: SettingsViewModel = hiltViewModel()
+
     /** Told from the colours in use and not from the setting, so it is right when the setting is to follow the phone. */
     val dark = MaterialTheme.colorScheme.background.luminance() < HALF_BRIGHT
     val themeSwitch: @Composable RowScope.() -> Unit = {
@@ -231,7 +237,8 @@ fun AnujApp(
             )
         }
     }
-    val menuLinks = MenuLinks(trash = openTrash, settings = openSettings, guide = openGuide, screenText = openScreenText, notes = openNotes, track = openTrack, agenda = openAgenda)
+    val menuLinks =
+        MenuLinks(trash = openTrash, settings = openSettings, guide = openGuide, screenText = openScreenText, notes = openNotes, track = openTrack, agenda = openAgenda)
 
     LifecycleStartEffect(Unit) {
         onForeground()
@@ -266,6 +273,7 @@ fun AnujApp(
 
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+
     /** Closes the side menu and then goes where the tapped line leads. */
     val leave: (() -> Unit) -> Unit = { go ->
         scope.launch { drawer.close() }
@@ -290,236 +298,238 @@ fun AnujApp(
                     SideLine(Icons.Filled.TextSnippet, R.string.menu_screen_text, openScreenText),
                     SideLine(Icons.Filled.Delete, R.string.home_menu_trash, openTrash),
                 ),
-                settings = SettingsSection.entries.map { section -> SideLine(section.icon, section.title) { navController.navigate(section.route) } } +
+                settings = SettingsSection.entries.map { section -> SideLine(section.icon, section.title) {
+                    navController.navigate(section.route)
+                } } +
                     SideLine(Icons.AutoMirrored.Filled.HelpOutline, R.string.guide_title, openGuide),
                 onPick = { line -> leave(line.go) },
             )
         },
     ) {
-    AnujScaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            if (onTab) {
-                CompactNavigationBar {
-                    TopLevelDestination.entries.forEachIndexed { index, destination ->
-                        /** The add button sits in the middle of the bar, between the two pairs of tabs, where either thumb reaches it. */
-                        if (index == TopLevelDestination.entries.size / 2) AddInBar(onClick = { adding = true })
-                        val open = currentDestination?.hierarchy?.any { it.route == destination.route } == true
-                        CompactNavItem(
-                            selected = open,
-                            onClick = { if (open) thumbCalls++ else navController.switchTab(destination.route) },
-                            icon = { Icon(destination.icon, contentDescription = null) },
-                            label = { Text(stringResource(destination.label)) },
-                        )
+        AnujScaffold(
+            snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = {
+                if (onTab) {
+                    CompactNavigationBar {
+                        TopLevelDestination.entries.forEachIndexed { index, destination ->
+                            /** The add button sits in the middle of the bar, between the two pairs of tabs, where either thumb reaches it. */
+                            if (index == TopLevelDestination.entries.size / 2) AddInBar(onClick = { adding = true })
+                            val open = currentDestination?.hierarchy?.any { it.route == destination.route } == true
+                            CompactNavItem(
+                                selected = open,
+                                onClick = { if (open) thumbCalls++ else navController.switchTab(destination.route) },
+                                icon = { Icon(destination.icon, contentDescription = null) },
+                                label = { Text(stringResource(destination.label)) },
+                            )
+                        }
+                    }
+                }
+            },
+        ) {
+            /**
+             * Every text field in the app gets its microphone from here. The
+             * fields live in other features, which must not depend on the
+             * voice feature, so the button is handed down instead.
+             */
+            CompositionLocalProvider(
+                LocalVoiceInput provides { onText -> DictationButton(onText = onText) },
+                LocalThumbCalls provides thumbCalls,
+                LocalThumbRest provides thumbRest,
+                LocalBarExtras provides themeSwitch,
+                LocalBarMenu provides { scope.launch { drawer.open() } },
+            ) {
+                /** A pushed screen can be left by a swipe from the left edge; a tab has nowhere to go back to. */
+                SwipeBack(enabled = !onTab, onBack = { navController.popBackStack() }) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = TopLevelDestination.DASHBOARD.route,
+                        /** One screen fades into the next. The stock change slides the whole screen, which is a lot of movement for every tap. */
+                        enterTransition = { fadeIn(tween(SCREEN_CHANGE_MILLIS)) },
+                        exitTransition = { fadeOut(tween(SCREEN_CHANGE_MILLIS)) },
+                        popEnterTransition = { fadeIn(tween(SCREEN_CHANGE_MILLIS)) },
+                        popExitTransition = { fadeOut(tween(SCREEN_CHANGE_MILLIS)) },
+                    ) {
+                        composable(TopLevelDestination.DASHBOARD.route) {
+                            DashboardScreen(
+                                links = DashboardLinks(
+                                    tasks = { navController.switchTab(TopLevelDestination.HOME.route) },
+                                    tracker = openTracker,
+                                    track = openTrack,
+                                    inbox = { navController.switchTab(TopLevelDestination.INBOX.route) },
+                                    notes = openNotes,
+                                    agenda = openAgenda,
+                                ),
+                                actions = { AppMenuButton(menuLinks) },
+                            )
+                        }
+                        composable(TopLevelDestination.HOME.route) {
+                            HomeScreen(
+                                snackbar = snackbar,
+                                onOpenTask = openTask,
+                                links = HomeLinks(
+                                    trash = openTrash,
+                                    settings = openSettings,
+                                    guide = openGuide,
+                                    screenText = openScreenText,
+                                    notes = openNotes,
+                                    track = openTrack,
+                                    agenda = openAgenda,
+                                ),
+                            )
+                        }
+                        composable(TopLevelDestination.INBOX.route) {
+                            val reminderMaker: MakeReminderViewModel = hiltViewModel()
+                            InboxScreen(
+                                snackbar = snackbar,
+                                onOpenTask = openTask,
+                                onRemind = { title ->
+                                    reminderMaker.make(title)
+                                    navController.switchTab(TopLevelDestination.REMINDERS.route)
+                                },
+                                actions = { AppMenuButton(menuLinks) },
+                            )
+                        }
+                        composable(TopLevelDestination.REMINDERS.route) {
+                            StandingRemindersScreen(
+                                snackbar = snackbar,
+                                actions = { AppMenuButton(menuLinks) },
+                            )
+                        }
+
+                        composable(Routes.GUIDE) {
+                            GuideScreen(onBack = navController::popBackStack)
+                        }
+                        composable(Routes.MEDITATION) {
+                            MeditationScreen(onBack = navController::popBackStack)
+                        }
+                        composable(Routes.AGENDA) {
+                            AgendaScreen(onBack = navController::popBackStack, onOpenTask = openTask)
+                        }
+                        composable(Routes.TRACK) {
+                            TrackScreen(onBack = navController::popBackStack, onOpen = openTracker)
+                        }
+                        composable(
+                            route = Routes.TRACKER_PATTERN,
+                            arguments = listOf(
+                                navArgument(Routes.TRACKER_ARG) { type = NavType.StringType },
+                                navArgument(TrackViewModel.DAY_ARG) {
+                                    type = NavType.LongType
+                                    defaultValue = TrackViewModel.NO_DAY
+                                },
+                            ),
+                        ) { entry ->
+                            TrackerScreen(
+                                trackerKey = entry.arguments?.getString(Routes.TRACKER_ARG).orEmpty(),
+                                onBack = navController::popBackStack,
+                                onOpenMeditation = openMeditation,
+                            )
+                        }
+                        composable(Routes.NOTES) {
+                            NotesScreen(snackbar = snackbar, onBack = navController::popBackStack)
+                        }
+                        composable(Routes.SCREEN_TEXT) {
+                            ScreenTextScreen(onBack = navController::popBackStack)
+                        }
+                        composable(Routes.SETTINGS) {
+                            SettingsScreen(onBack = navController::popBackStack, onOpen = { navController.navigate(it.route) })
+                        }
+                        SettingsSection.entries.filter { it != SettingsSection.VOICE && it != SettingsSection.PLACES }.forEach { section ->
+                            composable(section.route) {
+                                SettingsSectionScreen(
+                                    section = section,
+                                    onBack = navController::popBackStack,
+                                    lockAvailable = lockAvailable,
+                                    onAppLockToggled = onAppLockToggled,
+                                    onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
+                                    onOpenRegularReminders = { navController.navigate(Routes.REGULAR_REMINDERS) },
+                                    onOpenReminderCheck = { navController.navigate(Routes.REMINDER_CHECK) },
+                                    onOpenHistory = { navController.navigate(Routes.HISTORY) },
+                                )
+                            }
+                        }
+                        composable(Routes.HISTORY) {
+                            HistoryScreen(onBack = navController::popBackStack)
+                        }
+                        composable(SettingsSection.PLACES.route) {
+                            PlacesScreen(onBack = navController::popBackStack)
+                        }
+                        composable(SettingsSection.VOICE.route) {
+                            VoiceSettingsScreen(onBack = navController::popBackStack)
+                        }
+
+                        composable(
+                            route = Routes.TASK_PATTERN,
+                            arguments = listOf(navArgument(TaskDetailViewModel.TASK_ID_ARG) { type = NavType.StringType }),
+                        ) {
+                            /**
+                             * The reminder row and the step-by-step player come from the
+                             * reminder feature, and the place row from the place feature.
+                             * They are handed to the task screen here, the one place
+                             * that knows all three.
+                             */
+                            TaskDetailScreen(
+                                snackbar = snackbar,
+                                onBack = navController::popBackStack,
+                                onOpenTask = openTask,
+                                onPlaySteps = { navController.navigate(Routes.routine(it)) },
+                                extraFields = { task ->
+                                    TaskReminderField(taskId = task.id, hasDay = task.dueDate != null)
+                                    TaskPlaceField(taskId = task.id)
+                                },
+                            )
+                        }
+                        composable(
+                            route = Routes.ROUTINE_PATTERN,
+                            arguments = listOf(navArgument(RoutinePlayerViewModel.TASK_ID_ARG) { type = NavType.StringType }),
+                        ) {
+                            RoutinePlayerScreen(onBack = navController::popBackStack)
+                        }
+                        composable(Routes.NOTIFICATIONS) {
+                            NotificationSettingsScreen(onBack = navController::popBackStack)
+                        }
+                        composable(Routes.REGULAR_REMINDERS) {
+                            StandingRemindersScreen(snackbar = snackbar, onBack = navController::popBackStack)
+                        }
+                        composable(Routes.REMINDER_CHECK) {
+                            ReminderCheckScreen(onBack = navController::popBackStack)
+                        }
+                        composable(Routes.TRASH) {
+                            TrashScreen(onBack = navController::popBackStack)
+                        }
                     }
                 }
             }
-        },
-    ) {
-        /**
-         * Every text field in the app gets its microphone from here. The
-         * fields live in other features, which must not depend on the
-         * voice feature, so the button is handed down instead.
-         */
-        CompositionLocalProvider(
-            LocalVoiceInput provides { onText -> DictationButton(onText = onText) },
-            LocalThumbCalls provides thumbCalls,
-            LocalThumbRest provides thumbRest,
-            LocalBarExtras provides themeSwitch,
-            LocalBarMenu provides { scope.launch { drawer.open() } },
-        ) {
-        /** A pushed screen can be left by a swipe from the left edge; a tab has nowhere to go back to. */
-        SwipeBack(enabled = !onTab, onBack = { navController.popBackStack() }) {
-        NavHost(
-            navController = navController,
-            startDestination = TopLevelDestination.DASHBOARD.route,
-            /** One screen fades into the next. The stock change slides the whole screen, which is a lot of movement for every tap. */
-            enterTransition = { fadeIn(tween(SCREEN_CHANGE_MILLIS)) },
-            exitTransition = { fadeOut(tween(SCREEN_CHANGE_MILLIS)) },
-            popEnterTransition = { fadeIn(tween(SCREEN_CHANGE_MILLIS)) },
-            popExitTransition = { fadeOut(tween(SCREEN_CHANGE_MILLIS)) },
-        ) {
-            composable(TopLevelDestination.DASHBOARD.route) {
-                DashboardScreen(
-                    links = DashboardLinks(
-                        tasks = { navController.switchTab(TopLevelDestination.HOME.route) },
-                        tracker = openTracker,
-                        track = openTrack,
-                        inbox = { navController.switchTab(TopLevelDestination.INBOX.route) },
-                        notes = openNotes,
-                        agenda = openAgenda,
-                    ),
-                    actions = { AppMenuButton(menuLinks) },
-                )
-            }
-            composable(TopLevelDestination.HOME.route) {
-                HomeScreen(
-                    snackbar = snackbar,
-                    onOpenTask = openTask,
-                    links = HomeLinks(
-                        trash = openTrash,
-                        settings = openSettings,
-                        guide = openGuide,
-                        screenText = openScreenText,
-                        notes = openNotes,
-                        track = openTrack,
-                        agenda = openAgenda,
-                    ),
-                )
-            }
-            composable(TopLevelDestination.INBOX.route) {
-                val reminderMaker: MakeReminderViewModel = hiltViewModel()
-                InboxScreen(
-                    snackbar = snackbar,
-                    onOpenTask = openTask,
-                    onRemind = { title ->
-                        reminderMaker.make(title)
-                        navController.switchTab(TopLevelDestination.REMINDERS.route)
-                    },
-                    actions = { AppMenuButton(menuLinks) },
-                )
-            }
-            composable(TopLevelDestination.REMINDERS.route) {
-                StandingRemindersScreen(
-                    snackbar = snackbar,
-                    actions = { AppMenuButton(menuLinks) },
-                )
-            }
-
-            composable(Routes.GUIDE) {
-                GuideScreen(onBack = navController::popBackStack)
-            }
-            composable(Routes.MEDITATION) {
-                MeditationScreen(onBack = navController::popBackStack)
-            }
-            composable(Routes.AGENDA) {
-                AgendaScreen(onBack = navController::popBackStack, onOpenTask = openTask)
-            }
-            composable(Routes.TRACK) {
-                TrackScreen(onBack = navController::popBackStack, onOpen = openTracker)
-            }
-            composable(
-                route = Routes.TRACKER_PATTERN,
-                arguments = listOf(
-                    navArgument(Routes.TRACKER_ARG) { type = NavType.StringType },
-                    navArgument(TrackViewModel.DAY_ARG) {
-                        type = NavType.LongType
-                        defaultValue = TrackViewModel.NO_DAY
-                    },
-                ),
-            ) { entry ->
-                TrackerScreen(
-                    trackerKey = entry.arguments?.getString(Routes.TRACKER_ARG).orEmpty(),
-                    onBack = navController::popBackStack,
-                    onOpenMeditation = openMeditation,
-                )
-            }
-            composable(Routes.NOTES) {
-                NotesScreen(snackbar = snackbar, onBack = navController::popBackStack)
-            }
-            composable(Routes.SCREEN_TEXT) {
-                ScreenTextScreen(onBack = navController::popBackStack)
-            }
-            composable(Routes.SETTINGS) {
-                SettingsScreen(onBack = navController::popBackStack, onOpen = { navController.navigate(it.route) })
-            }
-            SettingsSection.entries.filter { it != SettingsSection.VOICE && it != SettingsSection.PLACES }.forEach { section ->
-                composable(section.route) {
-                    SettingsSectionScreen(
-                        section = section,
-                        onBack = navController::popBackStack,
-                        lockAvailable = lockAvailable,
-                        onAppLockToggled = onAppLockToggled,
-                        onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
-                        onOpenRegularReminders = { navController.navigate(Routes.REGULAR_REMINDERS) },
-                        onOpenReminderCheck = { navController.navigate(Routes.REMINDER_CHECK) },
-                        onOpenHistory = { navController.navigate(Routes.HISTORY) },
-                    )
-                }
-            }
-            composable(Routes.HISTORY) {
-                HistoryScreen(onBack = navController::popBackStack)
-            }
-            composable(SettingsSection.PLACES.route) {
-                PlacesScreen(onBack = navController::popBackStack)
-            }
-            composable(SettingsSection.VOICE.route) {
-                VoiceSettingsScreen(onBack = navController::popBackStack)
-            }
-
-            composable(
-                route = Routes.TASK_PATTERN,
-                arguments = listOf(navArgument(TaskDetailViewModel.TASK_ID_ARG) { type = NavType.StringType }),
-            ) {
-                /**
-                 * The reminder row and the step-by-step player come from the
-                 * reminder feature, and the place row from the place feature.
-                 * They are handed to the task screen here, the one place
-                 * that knows all three.
-                 */
-                TaskDetailScreen(
-                    snackbar = snackbar,
-                    onBack = navController::popBackStack,
-                    onOpenTask = openTask,
-                    onPlaySteps = { navController.navigate(Routes.routine(it)) },
-                    extraFields = { task ->
-                        TaskReminderField(taskId = task.id, hasDay = task.dueDate != null)
-                        TaskPlaceField(taskId = task.id)
+            if (adding) {
+                AddSheet(
+                    defaultDate = remember { LocalDate.now() },
+                    onDismiss = { adding = false },
+                    onAddReminder = { navController.switchTab(TopLevelDestination.REMINDERS.route) },
+                    more = { close ->
+                        ChoiceRow(
+                            title = stringResource(R.string.add_note),
+                            detail = stringResource(R.string.add_note_detail),
+                            leading = { Icon(Icons.AutoMirrored.Filled.StickyNote2, contentDescription = null) },
+                            onClick = {
+                                close()
+                                openNotes()
+                            },
+                        )
+                        ChoiceRow(
+                            title = stringResource(R.string.add_track),
+                            detail = stringResource(R.string.add_track_detail),
+                            leading = { Icon(Icons.Filled.Insights, contentDescription = null) },
+                            onClick = {
+                                close()
+                                openTrack()
+                            },
+                        )
                     },
                 )
             }
-            composable(
-                route = Routes.ROUTINE_PATTERN,
-                arguments = listOf(navArgument(RoutinePlayerViewModel.TASK_ID_ARG) { type = NavType.StringType }),
-            ) {
-                RoutinePlayerScreen(onBack = navController::popBackStack)
-            }
-            composable(Routes.NOTIFICATIONS) {
-                NotificationSettingsScreen(onBack = navController::popBackStack)
-            }
-            composable(Routes.REGULAR_REMINDERS) {
-                StandingRemindersScreen(snackbar = snackbar, onBack = navController::popBackStack)
-            }
-            composable(Routes.REMINDER_CHECK) {
-                ReminderCheckScreen(onBack = navController::popBackStack)
-            }
-            composable(Routes.TRASH) {
-                TrashScreen(onBack = navController::popBackStack)
-            }
+            StoppedNotice(onOpenCheck = { navController.navigate(Routes.REMINDER_CHECK) })
+            KeepWatching()
+            BackupNudge(snackbar = snackbar, onOpenBackup = { navController.navigate(SettingsSection.BACKUP.route) })
         }
-        }
-        }
-        if (adding) {
-            AddSheet(
-                defaultDate = remember { LocalDate.now() },
-                onDismiss = { adding = false },
-                onAddReminder = { navController.switchTab(TopLevelDestination.REMINDERS.route) },
-                more = { close ->
-                    ChoiceRow(
-                        title = stringResource(R.string.add_note),
-                        detail = stringResource(R.string.add_note_detail),
-                        leading = { Icon(Icons.AutoMirrored.Filled.StickyNote2, contentDescription = null) },
-                        onClick = {
-                            close()
-                            openNotes()
-                        },
-                    )
-                    ChoiceRow(
-                        title = stringResource(R.string.add_track),
-                        detail = stringResource(R.string.add_track_detail),
-                        leading = { Icon(Icons.Filled.Insights, contentDescription = null) },
-                        onClick = {
-                            close()
-                            openTrack()
-                        },
-                    )
-                },
-            )
-        }
-        StoppedNotice(onOpenCheck = { navController.navigate(Routes.REMINDER_CHECK) })
-        KeepWatching()
-        BackupNudge(snackbar = snackbar, onOpenBackup = { navController.navigate(SettingsSection.BACKUP.route) })
-    }
     }
 }
 

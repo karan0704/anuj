@@ -1,6 +1,7 @@
 package com.karan.anuj.ui.track
 
 import android.Manifest
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -97,7 +98,12 @@ private enum class Over { NOTHING, ADDING, SLEEP_TIMES, SETTINGS }
  * @param trackerKey the tracker's stored name, as the route carried it
  */
 @Composable
-fun TrackerScreen(trackerKey: String, onBack: () -> Unit, onOpenMeditation: () -> Unit, viewModel: TrackViewModel = hiltViewModel()) {
+fun TrackerScreen(
+    trackerKey: String,
+    onBack: () -> Unit,
+    onOpenMeditation: () -> Unit,
+    viewModel: TrackViewModel = hiltViewModel()
+) {
     val tracker = Tracker.named(trackerKey) ?: return
     val words = Words[tracker] ?: return
     val week by viewModel.week.collectAsStateWithLifecycle()
@@ -129,7 +135,8 @@ fun TrackerScreen(trackerKey: String, onBack: () -> Unit, onOpenMeditation: () -
         viewModel.setCounting(false) { watch(steps = false, sleep = sleepAsking == true) }
         StepCountWorker.cancel(context)
     }
-    val askToCount = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) startCounting() }
+    val askToCount =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) startCounting() }
 
     found?.let { stretches -> FoundSleepSheet(stretches, onAdd = viewModel::addStretches, onClose = viewModel::closeFound) }
     when (over) {
@@ -148,7 +155,9 @@ fun TrackerScreen(trackerKey: String, onBack: () -> Unit, onOpenMeditation: () -
             onClose = { over = Over.NOTHING },
         )
         Over.SLEEP_TIMES -> SleepTimesDialogs(onAdd = viewModel::addSleep, onDone = { over = Over.NOTHING })
-        Over.SETTINGS -> AnujBottomSheet(onDismiss = { over = Over.NOTHING }, title = stringResource(R.string.track_settings_of, name)) {
+        Over.SETTINGS -> AnujBottomSheet(onDismiss = {
+            over = Over.NOTHING
+        }, title = stringResource(R.string.track_settings_of, name)) {
             if (goal != null) {
                 GoalField(
                     goal = goal,
@@ -192,9 +201,16 @@ fun TrackerScreen(trackerKey: String, onBack: () -> Unit, onOpenMeditation: () -
             tracker == Tracker.Steps -> {
                 if (onToday && viewModel.canCountSteps) {
                     if (counting != true) {
-                        add(DockAction(Icons.Filled.PlayArrow, stringResource(R.string.dock_start), primary = true) {
-                            if (viewModel.mayCountSteps) startCounting() else askToCount.launch(Manifest.permission.ACTIVITY_RECOGNITION)
-                        })
+                        add(
+                            DockAction(Icons.Filled.PlayArrow, stringResource(R.string.dock_start), primary = true) {
+                                /** The permission to count steps came with Android 10; before that the sensor needs none. */
+                                if (viewModel.mayCountSteps || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                                    startCounting()
+                                } else {
+                                    askToCount.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                                }
+                            }
+                        )
                     } else {
                         add(DockAction(Icons.Filled.Refresh, stringResource(R.string.steps_refresh), primary = true, onClick = startCounting))
                         add(DockAction(Icons.Filled.Stop, stringResource(R.string.dock_stop), onClick = stopCounting))
@@ -212,7 +228,9 @@ fun TrackerScreen(trackerKey: String, onBack: () -> Unit, onOpenMeditation: () -
                 add(DockAction(Icons.Filled.Edit, stringResource(R.string.dock_minutes), onClick = type))
             }
             usual != null -> {
-                add(DockAction(Icons.Filled.LocalDrink, stringResource(R.string.dock_one_glass), primary = true) { viewModel.add(tracker, usual) })
+                add(DockAction(Icons.Filled.LocalDrink, stringResource(R.string.dock_one_glass), primary = true) {
+                    viewModel.add(tracker, usual)
+                })
                 add(DockAction(Icons.Filled.Edit, stringResource(R.string.dock_other), onClick = type))
             }
             else -> add(DockAction(Icons.Filled.Add, stringResource(R.string.track_add), primary = true, onClick = type))
@@ -220,53 +238,55 @@ fun TrackerScreen(trackerKey: String, onBack: () -> Unit, onOpenMeditation: () -
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-    OneHandList(title = name, onBack = onBack, actions = gear, bottomSpace = DockClearance) {
-        item(key = "week") { WeekStrip(viewModel.days, picked, viewModel::pick) }
-        item(key = "figure") {
-            val nothing = stringResource(if (onToday) R.string.track_nothing_yet else R.string.track_nothing_that_day)
-            Text(
-                day?.summary?.worded(words, nothing) ?: nothing,
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ScreenPadding, vertical = GroupGap),
-            )
-        }
-        if (tracker == Tracker.Steps) {
-            item(key = "goal") {
-                StepsGoal(
-                    StepFigures(((day?.summary as? TrackSummary.Total)?.amount ?: 0.0).toInt(), goal = goal?.toInt() ?: StepFigures.DEFAULT_GOAL),
+        OneHandList(title = name, onBack = onBack, actions = gear, bottomSpace = DockClearance) {
+            item(key = "week") { WeekStrip(viewModel.days, picked, viewModel::pick) }
+            item(key = "figure") {
+                val nothing = stringResource(if (onToday) R.string.track_nothing_yet else R.string.track_nothing_that_day)
+                Text(
+                    day?.summary?.worded(words, nothing) ?: nothing,
+                    style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ScreenPadding, vertical = GroupGap),
+                )
+            }
+            if (tracker == Tracker.Steps) {
+                item(key = "goal") {
+                    StepsGoal(
+                        StepFigures(((day?.summary as? TrackSummary.Total)?.amount ?: 0.0).toInt(), goal = goal?.toInt() ?: StepFigures.DEFAULT_GOAL),
+                        modifier = Modifier.padding(bottom = GroupGap),
+                    )
+                }
+            }
+            item(key = "bars") {
+                WeekBars(
+                    sizes = days.map { it.summary.size },
+                    pickedIndex = pickedIndex,
+                    spoken = stringResource(R.string.track_week_spoken, days.map { it.summary.worded(words) }.joinToString()),
                     modifier = Modifier.padding(bottom = GroupGap),
                 )
             }
-        }
-        item(key = "bars") {
-            WeekBars(
-                sizes = days.map { it.summary.size },
-                pickedIndex = pickedIndex,
-                spoken = stringResource(R.string.track_week_spoken, days.map { it.summary.worded(words) }.joinToString()),
-                modifier = Modifier.padding(bottom = GroupGap),
-            )
-        }
-        if (tracker == Tracker.Steps && onToday && viewModel.canCountSteps) {
-            item(key = "counting") {
-                StepsCounting(
-                    when {
-                        counting != true -> CountingState.OFF
-                        watcherRunning -> CountingState.COUNTING
-                        else -> CountingState.STOPPED_BY_PHONE
-                    },
-                )
+            if (tracker == Tracker.Steps && onToday && viewModel.canCountSteps) {
+                item(key = "counting") {
+                    StepsCounting(
+                        when {
+                            counting != true -> CountingState.OFF
+                            watcherRunning -> CountingState.COUNTING
+                            else -> CountingState.STOPPED_BY_PHONE
+                        },
+                    )
+                }
             }
+            item(key = "entries") {
+                SectionTitle(if (onToday) stringResource(R.string.track_entries_today) else picked.format(DayFormat))
+            }
+            items(day?.entries.orEmpty(), key = {
+                it.id
+            }) { entry -> EntryLine(entry, words, onDelete = { viewModel.delete(entry) }) }
         }
-        item(key = "entries") {
-            SectionTitle(if (onToday) stringResource(R.string.track_entries_today) else picked.format(DayFormat))
-        }
-        items(day?.entries.orEmpty(), key = { it.id }) { entry -> EntryLine(entry, words, onDelete = { viewModel.delete(entry) }) }
-    }
-    ActionDock(dock, modifier = Modifier.align(LocalOneHand.current.hand.corner).padding(ScreenPadding))
+        ActionDock(dock, modifier = Modifier.align(LocalOneHand.current.hand.corner).padding(ScreenPadding))
     }
 }
 
@@ -276,7 +296,13 @@ fun TrackerScreen(trackerKey: String, onBack: () -> Unit, onOpenMeditation: () -
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AddSheet(tracker: Tracker, words: TrackerWords, onAmount: (Double) -> Unit, onSaid: (String) -> Unit, onClose: () -> Unit) {
+internal fun AddSheet(
+    tracker: Tracker,
+    words: TrackerWords,
+    onAmount: (Double) -> Unit,
+    onSaid: (String) -> Unit,
+    onClose: () -> Unit
+) {
     var typed by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -287,7 +313,9 @@ internal fun AddSheet(tracker: Tracker, words: TrackerWords, onAmount: (Double) 
                     tracker.quickAmounts.forEach { amount ->
                         AssistChip(
                             onClick = { onAmount(amount) },
-                            label = { Text(stringResource(R.string.track_add_amount, pluralStringResource(words.unit, amount.toInt(), AmountFormat.format(amount)))) },
+                            label = {
+                                Text(stringResource(R.string.track_add_amount, pluralStringResource(words.unit, amount.toInt(), AmountFormat.format(amount))))
+                            },
                         )
                     }
                 }
@@ -337,6 +365,7 @@ internal fun GoalField(goal: Double, onSave: (String) -> Unit) {
 @Composable
 internal fun EntryLine(entry: TrackEntry, words: TrackerWords, onDelete: () -> Unit) {
     val time = Instant.ofEpochMilli(entry.at).atZone(ZoneId.systemDefault()).format(EntryTimeFormat)
+
     /** An amount that came with a note (a stretch of sleep with its two times) shows both. */
     val amount = entry.amount?.let { pluralStringResource(words.unit, it.toInt(), AmountFormat.format(it)) }
     val what = listOfNotNull(amount, entry.text.takeIf { it.isNotBlank() }).joinToString("  ·  ")

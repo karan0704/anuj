@@ -70,7 +70,9 @@ class RoomPlaceRepository @Inject constructor(
 
     private fun <T> onIo(query: (PlaceDao) -> Flow<T>): Flow<T> = flow { emitAll(query(dao.get())) }.flowOn(io)
 
-    override fun observePlaces(): Flow<List<Place>> = onIo { dao -> dao.observeShown().map { rows -> rows.map { it.toDomain() } } }
+    override fun observePlaces(): Flow<List<Place>> = onIo { dao -> dao.observeShown().map { rows -> rows.map {
+        it.toDomain()
+    } } }
 
     override suspend fun getPlaces(): List<Place> = withContext(io) { dao.get().getAll().map { it.toDomain() } }
 
@@ -84,17 +86,24 @@ class RoomPlaceRepository @Inject constructor(
         dao.get().upsertVisit(PlaceVisitEntity(visit.id, visit.placeId.value, visit.arrivedAt, visit.leftAt))
     }
 
-    override suspend fun openVisit(placeId: PlaceId): PlaceVisit? = withContext(io) { dao.get().openVisit(placeId.value)?.toDomain() }
+    override suspend fun openVisit(placeId: PlaceId): PlaceVisit? = withContext(io) {
+        dao.get().openVisit(placeId.value)?.toDomain()
+    }
 
     override suspend fun countVisits(placeId: PlaceId): Int = withContext(io) { dao.get().countVisits(placeId.value) }
 
     override suspend fun deleteVisitsBefore(millis: Long) = withContext(io) { dao.get().deleteVisitsBefore(millis) }
 
-    override fun observeTaskPlace(taskId: TaskId): Flow<TaskPlace?> = onIo { dao -> dao.observeTie(taskId.value).map { it?.toDomain() } }
+    override fun observeTaskPlace(taskId: TaskId): Flow<TaskPlace?> = onIo { dao -> dao.observeTie(taskId.value).map {
+        it?.toDomain()
+    } }
 
     override suspend fun setTaskPlace(taskId: TaskId, tie: TaskPlace?) = withContext(io) {
-        if (tie == null) dao.get().deleteTie(taskId.value)
-        else dao.get().upsertTie(TaskPlaceEntity(taskId.value, tie.placeId.value, tie.moment.name))
+        if (tie == null) {
+            dao.get().deleteTie(taskId.value)
+        } else {
+            dao.get().upsertTie(TaskPlaceEntity(taskId.value, tie.placeId.value, tie.moment.name))
+        }
     }
 
     override suspend fun tiesOf(placeId: PlaceId): List<TaskPlace> =
