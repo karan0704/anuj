@@ -6,12 +6,17 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.List
@@ -33,7 +38,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -76,6 +80,7 @@ import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.track.Tracker
 import com.karan.anuj.core.ui.components.AnujScaffold
 import com.karan.anuj.core.ui.components.ChipSpacing
+import com.karan.anuj.core.ui.components.ChoiceLineHeight
 import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.CompactNavItem
 import com.karan.anuj.core.ui.components.CompactNavigationBar
@@ -557,16 +562,30 @@ private fun SideMenu(places: List<SideLine>, settings: List<SideLine>, onPick: (
     }
 }
 
+/**
+ * One line of the side menu: an icon and a name. It is as tall as a choice
+ * in a list and no taller, so the whole menu is taken in at one look and
+ * does not need scrolling to reach its end.
+ */
 @Composable
 private fun SideMenuLine(line: SideLine, onPick: (SideLine) -> Unit) {
-    NavigationDrawerItem(
-        icon = { Icon(line.icon, contentDescription = null) },
-        label = { Text(stringResource(line.label)) },
-        selected = false,
-        onClick = { onPick(line) },
-        modifier = Modifier.padding(horizontal = RowGap),
-    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RowGap),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = RowGap)
+            .clip(RoundedCornerShape(SideLineCorner))
+            .clickable(role = Role.Button) { onPick(line) }
+            .heightIn(min = ChoiceLineHeight)
+            .padding(horizontal = RowGap),
+    ) {
+        Icon(line.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(line.label), style = MaterialTheme.typography.labelLarge)
+    }
 }
+
+private val SideLineCorner = 12.dp
 private const val HALF_BRIGHT = 0.5f
 private val AddInBarSize = 44.dp
 

@@ -1,5 +1,6 @@
 package com.karan.anuj.core.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -54,6 +55,7 @@ data class TaskEntity(
     val carryCount: Int = 0,
     val completedAt: Long? = null,
     val missedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0") val position: Int = 0,
     @Embedded val stamps: StampColumns,
 )
 

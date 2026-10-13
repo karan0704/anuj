@@ -98,8 +98,24 @@ object Migrations {
         }
     }
 
+    /**
+     * Version 11 gives a task a place among the tasks beside it, so steps can
+     * be put in an order by hand. Every task there already gets 0, "never
+     * placed", and so keeps the order it had.
+     */
+    val FROM_10_TO_11 = object : Migration(10, 11) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            VERSION_11_STATEMENTS.forEach(db::execSQL)
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         FROM_1_TO_2, FROM_2_TO_3, FROM_3_TO_4, FROM_4_TO_5, FROM_5_TO_6, FROM_6_TO_7, FROM_7_TO_8, FROM_8_TO_9, FROM_9_TO_10,
+        FROM_10_TO_11,
+    )
+
+    private val VERSION_11_STATEMENTS = listOf(
+        "ALTER TABLE `task` ADD COLUMN `position` INTEGER NOT NULL DEFAULT 0",
     )
 
     private val VERSION_10_STATEMENTS = listOf(

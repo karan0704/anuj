@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -38,6 +39,7 @@ import com.karan.anuj.core.domain.task.TaskTree
 import com.karan.anuj.core.domain.task.withoutUnsorted
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceRow
+import com.karan.anuj.core.ui.components.MoreRow
 import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SectionTitle
@@ -149,6 +151,8 @@ class LaterTasks internal constructor(
     private val overlay: TreeOverlay,
     private val show: (TreeOverlay) -> Unit,
     private val selection: TaskSelection,
+    private val open: Boolean,
+    private val setOpen: (Boolean) -> Unit,
 ) {
     private val today get() = state.day.date
     private val tagsById = state.tags.associateBy { it.id }
@@ -162,13 +166,28 @@ class LaterTasks internal constructor(
     /**
      * The rows under "Later": every task that is not already shown above.
      * A task shown above takes its steps with it, so nothing appears twice.
+     *
+     * They are behind one line that says how many there are, closed until
+     * it is tapped: the page is for today, and tasks of other days listed
+     * under today's read as more to do today. A tag picked to narrow the
+     * list opens them, since the list is then what was asked for.
      */
     fun rows(scope: LazyListScope, shownAbove: Set<TaskId>) = with(scope) {
         val rows = state.rows.without(shownAbove)
         val filter = state.tags.firstOrNull { it.id == state.tagFilter }
+        val shown = open || filter != null
         if (rows.isNotEmpty() || filter != null) {
-            item(key = "later-title") { SectionTitle(stringResource(R.string.tasks_later)) }
+            item(key = "later-title") {
+                val count = rows.count { it.depth == 0 }
+                MoreRow(
+                    label = stringResource(R.string.tasks_later),
+                    summary = pluralStringResource(R.plurals.tasks_later_count, count, count),
+                    expanded = shown,
+                    onToggle = { setOpen(!shown) },
+                )
+            }
         }
+        if (!shown) return@with
         /** A chosen tag is shown as the one thing narrowing the list, with its own way out. */
         if (filter != null) {
             item(key = "tag-filter") {
@@ -302,6 +321,7 @@ fun rememberLaterTasks(
 ): LaterTasks {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var overlay by rememberSaveable { mutableStateOf(TreeOverlay.NONE) }
+    var laterOpen by rememberSaveable { mutableStateOf(false) }
 
     LifecycleResumeEffect(Unit) {
         viewModel.refreshDay()
@@ -309,7 +329,7 @@ fun rememberLaterTasks(
     }
     UndoSnackbars(viewModel.undoable, snackbar, viewModel::undo)
 
-    return LaterTasks(state, viewModel, onOpenTask, overlay, { overlay = it }, selection)
+    return LaterTasks(state, viewModel, onOpenTask, overlay, { overlay = it }, selection, laterOpen) { laterOpen = it }
 }
 
 @Composable

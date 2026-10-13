@@ -99,6 +99,10 @@
     <string name="notes_to_task">Make a task from this note</string>
     <string name="notes_delete">Delete this note</string>
     <string name="notes_task_made">Task added for today</string>
+    <plurals name="tasks_later_count">
+        <item quantity="one">%d task</item>
+        <item quantity="other">%d tasks</item>
+    </plurals>
     <plurals name="tasks_selected">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
@@ -149,6 +153,9 @@
     <string name="detail_add_step">Add a step</string>
     <string name="detail_play_steps">Do the steps one by one</string>
     <string name="detail_play_short">Play</string>
+    <string name="step_move">Move %1$s</string>
+    <string name="step_move_up">Move up</string>
+    <string name="step_move_down">Move down</string>
     <string name="detail_notes">Notes</string>
     <string name="detail_add_note">Add a note</string>
     <string name="detail_note_hint">Write a note</string>

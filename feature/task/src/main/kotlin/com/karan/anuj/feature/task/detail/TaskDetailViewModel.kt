@@ -12,6 +12,7 @@ import com.karan.anuj.core.domain.task.DuplicateTaskUseCase
 import com.karan.anuj.core.domain.task.Note
 import com.karan.anuj.core.domain.task.NoteActions
 import com.karan.anuj.core.domain.task.ObserveTaskDetailUseCase
+import com.karan.anuj.core.domain.task.ReorderStepsUseCase
 import com.karan.anuj.core.domain.task.Repetition
 import com.karan.anuj.core.domain.task.Tag
 import com.karan.anuj.core.domain.task.TagActions
@@ -66,6 +67,7 @@ class TaskDetailViewModel @Inject constructor(
     private val tags: TagActions,
     private val photos: AttachmentActions,
     private val duplicateTask: DuplicateTaskUseCase,
+    private val reorderSteps: ReorderStepsUseCase,
     private val actions: TaskActions,
     preferences: TaskPreferencesUseCase,
     observeHistory: ObserveHistoryUseCase,
@@ -128,6 +130,11 @@ class TaskDetailViewModel @Inject constructor(
     /** A step is a task of its own under this one; a blank name adds nothing. */
     fun addStep(name: String) {
         actions.writes.launch { createTask(TaskDraft(name = name, parentId = taskId), today = clock.day.value.date) }
+    }
+
+    /** Keeps the order the steps were dragged into. */
+    fun putStepsInOrder(inOrder: List<TaskId>) {
+        actions.writes.launch { reorderSteps(inOrder) }
     }
 
     fun addNote(text: String) {

@@ -180,11 +180,37 @@ class DuplicateTaskUseCase @Inject constructor(
                 carryCount = 0,
                 completedAt = null,
                 missedAt = null,
+                /** The copy of the task itself is a new line among its neighbours; its steps keep their order. */
+                position = if (original.id == id) 0 else original.position,
                 stamps = RecordStamps.created(now),
             )
         }
         tasks.save(copies)
         return newIds.getValue(id)
+    }
+}
+
+class ReorderStepsUseCase @Inject constructor(
+    private val tasks: TaskRepository,
+    private val time: TimeSource,
+) {
+    /**
+     * Puts the steps of one task in the order given. Every step named gets
+     * its place, so the whole list is then in the user's order and none of
+     * it is left to priority or age.
+     *
+     * It is saved without a line in the change history: the history says
+     * what was changed about a task, and where it stands in a list is not
+     * something about the task.
+     *
+     * @param inOrder the ids of the steps, first to last; an id that is not a task is passed over
+     */
+    suspend operator fun invoke(inOrder: List<TaskId>) {
+        val now = time.nowMillis()
+        val moved = inOrder.mapNotNull { tasks.get(it) }.mapIndexedNotNull { index, step ->
+            step.takeIf { it.position != index + 1 }?.copy(position = index + 1, stamps = step.stamps.touched(now))
+        }
+        if (moved.isNotEmpty()) tasks.save(moved)
     }
 }
 

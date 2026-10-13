@@ -31,6 +31,9 @@ enum class Energy { LOW, MEDIUM, HIGH }
  * because it was not done
  * @property missedAt set when the task's day passed and its rule said not to
  * carry it; a missed task is closed without being done
+ * @property position where the user has put it among the tasks beside it,
+ * counted from 1; 0 for one never put anywhere, which comes after the placed
+ * ones in the order it would have had anyway
  */
 data class Task(
     val id: TaskId,
@@ -49,6 +52,7 @@ data class Task(
     val tagIds: Set<TagId> = emptySet(),
     val completedAt: Long? = null,
     val missedAt: Long? = null,
+    val position: Int = 0,
     val stamps: RecordStamps,
 ) {
     val isDone: Boolean get() = completedAt != null

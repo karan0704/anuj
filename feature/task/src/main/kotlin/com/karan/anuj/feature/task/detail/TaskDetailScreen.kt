@@ -7,6 +7,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.History
@@ -53,21 +55,31 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -322,35 +334,20 @@ private fun LoadedTask(
              * values of the task, so they are not drawn as the fields above are.
              */
             item(key = "steps") {
-                Column(modifier = Modifier.fillMaxWidth().fieldCard()) {
-                    detail.children.forEach { step ->
-                        val toggle = { if (step.isOpen) viewModel.complete(step) else viewModel.reopen(step.id) }
-                        SwipeActions(
-                            rightLabel = stringResource(R.string.task_swipe_done),
-                            onSwipeRight = toggle,
-                            leftLabel = stringResource(R.string.task_remove),
-                            onSwipeLeft = { viewModel.delete(step) },
-                        ) {
-                            StepLine(
-                                step = step,
-                                detail = listOfNotNull(
-                                    dueLabel(step.dueDate, step.dueTime, today),
-                                    detail.childProgress[step.id]?.let { stringResource(R.string.task_progress, it.done, it.total) },
-                                ).joinToString(" · "),
-                                onToggleDone = toggle,
-                                onClick = { onOpenTask(step.id) },
-                            )
-                        }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = StepTextInset))
-                    }
-                    TypeField(
-                        hint = stringResource(R.string.detail_add_step),
-                        actionIcon = Icons.Filled.Add,
-                        actionLabel = stringResource(R.string.task_add),
-                        onAction = viewModel::addStep,
-                        card = false,
-                    )
-                }
+                StepsCard(
+                    steps = detail.children,
+                    detailOf = { step ->
+                        listOfNotNull(
+                            dueLabel(step.dueDate, step.dueTime, today),
+                            detail.childProgress[step.id]?.let { stringResource(R.string.task_progress, it.done, it.total) },
+                        ).joinToString(" · ")
+                    },
+                    onToggleDone = { step -> if (step.isOpen) viewModel.complete(step) else viewModel.reopen(step.id) },
+                    onRemove = viewModel::delete,
+                    onOpen = { onOpenTask(it.id) },
+                    onReorder = viewModel::putStepsInOrder,
+                    onAdd = viewModel::addStep,
+                )
             }
 
             /** Notes and photos already on the task are shown; the buttons that add them are in the dock. */
@@ -629,15 +626,144 @@ private fun StepsTitle(onPlay: (() -> Unit)?) {
 /** How far in a step's words begin: past the tick box, so the lines between steps start under the words. */
 private val StepTextInset = 48.dp
 private val PlayIcon = 18.dp
+private val StepLineHeight = 48.dp
+
+/** A step held by its handle is drawn a little larger and above the others, so it reads as lifted off the list. */
+private const val LIFTED_SCALE = 1.02f
 
 /**
- * One step, as a line of the steps card: a box to tick, its name, and in
- * small words what else there is to know about it.
+ * The steps of a task: one card holding a short line each, with the place
+ * to add one as its last line. They are a list to tick through and not
+ * values of the task, so they are not drawn as the fields above are.
  *
- * @param detail its day and how many of its own steps are done; empty when there is neither
+ * A step is moved by dragging the handle at its end. While it is dragged
+ * the order is kept here and the lines change places as it passes them;
+ * the new order is saved once it is let go, so a drag is one change and
+ * not one for every line passed.
+ *
+ * @param detailOf the small words under a step's name; empty for none
+ * @param onReorder given the ids of the steps in their new order
  */
 @Composable
-private fun StepLine(step: Task, detail: String, onToggleDone: () -> Unit, onClick: () -> Unit) {
+private fun StepsCard(
+    steps: List<Task>,
+    detailOf: @Composable (Task) -> String,
+    onToggleDone: (Task) -> Unit,
+    onRemove: (Task) -> Unit,
+    onOpen: (Task) -> Unit,
+    onReorder: (List<TaskId>) -> Unit,
+    onAdd: (String) -> Unit,
+) {
+    val byId = steps.associateBy { it.id }
+    val stored = steps.map { it.id }
+    var order by remember(stored) { mutableStateOf(stored) }
+    var lifted by remember { mutableStateOf<TaskId?>(null) }
+    var carried by remember { mutableFloatStateOf(0f) }
+    val heights = remember { mutableStateMapOf<TaskId, Int>() }
+
+    /** Moves the step one place and reports whether it could. */
+    fun shift(id: TaskId, by: Int): Boolean {
+        val from = order.indexOf(id)
+        val to = from + by
+        if (from < 0 || to !in order.indices) return false
+        order = order.toMutableList().apply { add(to, removeAt(from)) }
+        return true
+    }
+
+    /** As the lifted step is carried past half of the line next to it, the two change places. */
+    fun carry(id: TaskId, amount: Float) {
+        carried += amount
+        val at = order.indexOf(id)
+        val below = order.getOrNull(at + 1)?.let(heights::get) ?: 0
+        val above = order.getOrNull(at - 1)?.let(heights::get) ?: 0
+        if (below > 0 && carried > below / 2f && shift(id, 1)) carried -= below
+        if (above > 0 && carried < -above / 2f && shift(id, -1)) carried += above
+    }
+
+    fun drop() {
+        lifted = null
+        carried = 0f
+        if (order != stored) onReorder(order)
+    }
+
+    val moveUp = stringResource(R.string.step_move_up)
+    val moveDown = stringResource(R.string.step_move_down)
+
+    Column(modifier = Modifier.fillMaxWidth().fieldCard()) {
+        order.mapNotNull(byId::get).forEach { step ->
+            key(step.id.value) {
+                val isLifted = lifted == step.id
+                Column(
+                    modifier = Modifier
+                        .onSizeChanged { heights[step.id] = it.height }
+                        .zIndex(if (isLifted) 1f else 0f)
+                        .graphicsLayer {
+                            translationY = if (isLifted) carried else 0f
+                            scaleX = if (isLifted) LIFTED_SCALE else 1f
+                            scaleY = if (isLifted) LIFTED_SCALE else 1f
+                            shadowElevation = if (isLifted) LiftedShadow.toPx() else 0f
+                        },
+                ) {
+                    SwipeActions(
+                        rightLabel = stringResource(R.string.task_swipe_done),
+                        onSwipeRight = { onToggleDone(step) },
+                        leftLabel = stringResource(R.string.task_remove),
+                        onSwipeLeft = { onRemove(step) },
+                    ) {
+                        StepLine(
+                            step = step,
+                            detail = detailOf(step),
+                            onToggleDone = { onToggleDone(step) },
+                            onClick = { onOpen(step) },
+                            handle = Modifier
+                                .pointerInput(step.id) {
+                                    detectDragGestures(
+                                        onDragStart = {
+                                            lifted = step.id
+                                            carried = 0f
+                                        },
+                                        onDragEnd = { drop() },
+                                        onDragCancel = { drop() },
+                                    ) { change, amount ->
+                                        change.consume()
+                                        carry(step.id, amount.y)
+                                    }
+                                }
+                                /** The same move for someone who cannot drag: one place up or down at a time. */
+                                .semantics {
+                                    customActions = listOf(
+                                        CustomAccessibilityAction(moveUp) { shift(step.id, -1).also { if (it) drop() } },
+                                        CustomAccessibilityAction(moveDown) { shift(step.id, 1).also { if (it) drop() } },
+                                    )
+                                },
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = StepTextInset))
+                }
+            }
+        }
+        TypeField(
+            hint = stringResource(R.string.detail_add_step),
+            actionIcon = Icons.Filled.Add,
+            actionLabel = stringResource(R.string.task_add),
+            onAction = onAdd,
+            card = false,
+        )
+    }
+}
+
+private val LiftedShadow = 8.dp
+
+/**
+ * One step, as a line of the steps card: a box to tick, its name, in small
+ * words what else there is to know about it, and at its end the handle it
+ * is dragged by.
+ *
+ * @param detail its day and how many of its own steps are done; empty when there is neither
+ * @param handle what makes the handle draggable; the card it sits in knows the order, so the dragging is its to do
+ */
+@Composable
+private fun StepLine(step: Task, detail: String, onToggleDone: () -> Unit, onClick: () -> Unit, handle: Modifier) {
     val checkLabel = stringResource(R.string.task_mark_done, step.name)
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -645,8 +771,7 @@ private fun StepLine(step: Task, detail: String, onToggleDone: () -> Unit, onCli
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerLowest)
             .heightIn(min = StepLineHeight)
-            .clickable(onClick = onClick)
-            .padding(end = RowGap),
+            .clickable(onClick = onClick),
     ) {
         Checkbox(
             checked = step.isDone,
@@ -664,10 +789,15 @@ private fun StepLine(step: Task, detail: String, onToggleDone: () -> Unit, onCli
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        Box(contentAlignment = Alignment.Center, modifier = handle.size(StepLineHeight)) {
+            Icon(
+                Icons.Filled.DragHandle,
+                contentDescription = stringResource(R.string.step_move, step.name),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
-
-private val StepLineHeight = 48.dp
 
 @Composable
 private fun NoteRow(note: Note, today: LocalDate, onRemove: () -> Unit) {

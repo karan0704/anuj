@@ -46,6 +46,7 @@ internal fun TaskEntity.toDomain(tagIds: Set<TagId>): Task = Task(
     tagIds = tagIds,
     completedAt = completedAt,
     missedAt = missedAt,
+    position = position,
     stamps = stamps.toDomain(),
 )
 
@@ -65,6 +66,7 @@ internal fun Task.toEntity(): TaskEntity = TaskEntity(
     carryCount = carryCount,
     completedAt = completedAt,
     missedAt = missedAt,
+    position = position,
     stamps = StampColumns.from(stamps),
 )
 

@@ -10,9 +10,16 @@ data class TaskNode(
 
 object TaskTree {
 
-    /** Open tasks first, then by priority, then oldest first so the order does not jump around. */
+    /**
+     * Tasks the user has put in an order of their own come first, in that
+     * order, and stay there when ticked: a list arranged by hand is read top
+     * to bottom, and a line that left its place on being done would break it.
+     * The rest follow: open ones first, then by priority, then oldest first
+     * so the order does not jump around.
+     */
     val treeOrder: Comparator<Task> =
-        compareBy<Task> { !it.isOpen }
+        compareBy<Task> { if (it.position > 0) it.position else Int.MAX_VALUE }
+            .thenBy { it.position == 0 && !it.isOpen }
             .thenByDescending { it.priority.ordinal }
             .thenBy { it.stamps.createdAt }
             .thenBy { it.id.value }
