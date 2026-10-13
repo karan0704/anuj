@@ -72,6 +72,11 @@ import java.time.LocalDate
 /** How far each level of the tree is pushed in. */
 private val IndentStep: Dp = 20.dp
 
+/** A step's line is shorter than a task's card, so a task with its steps under it reads as one block. */
+private val StepRowHeight: Dp = 44.dp
+private val StepRule: Dp = 2.dp
+private const val STEP_RULE_TINT = 0.4f
+
 /** The repeat mark in front of a routine's details, sized to sit in a line of small text. */
 private val KindMarkSize: Dp = 14.dp
 
@@ -155,6 +160,15 @@ private fun HeldRow(
     val line = MaterialTheme.colorScheme.outlineVariant
     val mark = MaterialTheme.colorScheme.primary
 
+    /**
+     * A step is drawn as a plain short line hanging from a rule at its left,
+     * and not as a card: a card is a task of its own on the page, and a step
+     * is a part of the task above it. The two are then told apart at a
+     * glance, without reading how far in each one stands.
+     */
+    val isStep = depth > 0
+    val rule = MaterialTheme.colorScheme.primary.copy(alpha = STEP_RULE_TINT)
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -170,8 +184,16 @@ private fun HeldRow(
                     if (!timeline.last) drawLine(line, Offset(x, size.height / 2), Offset(x, size.height), TimelineStroke.toPx())
                 }
             }
-            .fieldCard()
-            .heightIn(min = MinTouchTarget)
+            .then(
+                if (isStep) {
+                    Modifier
+                        .padding(start = FieldCardInset + start, end = FieldCardInset)
+                        .drawBehind { drawLine(rule, Offset(0f, 0f), Offset(0f, size.height), StepRule.toPx()) }
+                } else {
+                    Modifier.fieldCard()
+                },
+            )
+            .heightIn(min = if (isStep) StepRowHeight else MinTouchTarget)
             .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onHold)
             .drawBehind {
@@ -183,7 +205,7 @@ private fun HeldRow(
                     if (!timeline.last) drawLine(line, Offset(x, size.height / 2 + gap), Offset(x, size.height), TimelineStroke.toPx())
                 }
             }
-            .padding(start = start, end = ChipSpacing),
+            .padding(start = if (isStep) 0.dp else start, end = ChipSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (timeline == null) {
@@ -214,7 +236,7 @@ private fun HeldRow(
         ) {
             Text(
                 text = task.name,
-                style = MaterialTheme.typography.bodyLarge,
+                style = if (isStep) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
                 color = if (task.isOpen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 textDecoration = if (task.isDone) TextDecoration.LineThrough else null,
                 maxLines = 2,
