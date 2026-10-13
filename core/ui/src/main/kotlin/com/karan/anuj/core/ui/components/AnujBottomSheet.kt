@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +53,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
@@ -151,15 +153,17 @@ fun AnujBottomSheet(
     var measured by remember { mutableIntStateOf(0) }
     val colour = MaterialTheme.colorScheme.surfaceContainerLow
 
-    /** It rises once its height is known, from just out of sight and not from the far end of the screen. */
-    LaunchedEffect(measured) {
-        if (measured > 0 && motion.height == 0) {
-            motion.height = measured
-            motion.down.snapTo(measured.toFloat())
-            motion.down.animateTo(0f, SheetSpring)
-        } else {
-            motion.height = measured
-        }
+    /**
+     * It rises once its height is known, from just out of sight and not from
+     * the far end of the screen. The rise is started once only: a sheet whose
+     * height changes while it is on its way up (the keyboard, a line that
+     * appears) must finish rising, and starting again here would stop it
+     * where it was, out of sight.
+     */
+    LaunchedEffect(Unit) {
+        val first = snapshotFlow { measured }.first { it > 0 }
+        motion.down.snapTo(first.toFloat())
+        motion.down.animateTo(0f, SheetSpring)
     }
 
     Dialog(
@@ -180,7 +184,10 @@ fun AnujBottomSheet(
                     .align(Alignment.BottomCenter)
                     .statusBarsPadding()
                     .fillMaxWidth()
-                    .onSizeChanged { measured = it.height }
+                    .onSizeChanged {
+                        measured = it.height
+                        motion.height = it.height
+                    }
                     .offset { IntOffset(0, motion.down.value.roundToInt()) }
                     /** Pulled past the top, the sheet would show a strip of the page under it; the strip is filled with the sheet's own colour. */
                     .drawBehind { drawRect(colour, topLeft = Offset(0f, size.height - 1f), size = Size(size.width, size.height)) }
