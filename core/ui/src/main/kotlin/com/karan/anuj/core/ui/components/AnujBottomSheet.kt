@@ -1,53 +1,222 @@
 package com.karan.anuj.core.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+private val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+private val SheetEdge: Dp = 20.dp
+private val HandleWidth: Dp = 36.dp
+private val HandleHeight: Dp = 4.dp
+
+/** A sheet let go this far down, as a share of its own height, closes; less than that and it comes back up. */
+private const val CLOSES_PAST = 0.3f
+
+/** A flick down at least this fast, in pixels a second, closes the sheet from wherever it is. */
+private const val CLOSING_FLICK = 1_200f
+
+/** How much of a pull is followed once the sheet is already fully up, so it gives a little and no more. */
+private const val PULL_PAST_TOP = 0.25f
+
+/**
+ * The sheet moves on a spring that takes over the speed the finger left it
+ * with, so it carries on from a flick and comes softly to rest. A movement
+ * of a fixed length starts again from a standstill whatever the finger was
+ * doing, which is felt as the sheet being stiff.
+ */
+private val SheetSpring = spring<Float>(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+
+/**
+ * Where the sheet is, and the ways it moves. [down] is how far the sheet
+ * sits below its resting place, in pixels: 0 when fully up, its own height
+ * when out of sight, and a little below 0 while it is pulled past the top.
+ */
+private class SheetMotion(startDown: Float, private val scope: CoroutineScope, private val onGone: () -> Unit) {
+    val down = Animatable(startDown)
+    var height = 0
+
+    fun drag(delta: Float) {
+        val pastTop = down.value <= 0f && delta < 0f
+        scope.launch { down.snapTo(down.value + if (pastTop) delta * PULL_PAST_TOP else delta) }
+    }
+
+    fun release(speed: Float) {
+        val closes = height > 0 && (speed > CLOSING_FLICK || down.value > height * CLOSES_PAST)
+        scope.launch { if (closes) leave(speed) else down.animateTo(0f, SheetSpring, initialVelocity = speed) }
+    }
+
+    fun close() {
+        scope.launch { leave(0f) }
+    }
+
+    private suspend fun leave(speed: Float) {
+        down.animateTo(height.toFloat().coerceAtLeast(down.value), SheetSpring, initialVelocity = speed)
+        onGone()
+    }
+
+    /**
+     * What lets a list inside the sheet and the sheet itself be moved by one
+     * finger: the list scrolls while it can, and what it cannot use moves the
+     * sheet. A sheet already pulled down is put back before the list scrolls.
+     */
+    val withContent = object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (down.value <= 0f || available.y >= 0f) return Offset.Zero
+            drag(available.y.coerceAtLeast(-down.value))
+            return Offset(0f, available.y)
+        }
+
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            if (source != NestedScrollSource.UserInput || available.y == 0f) return Offset.Zero
+            drag(available.y)
+            return Offset(0f, available.y)
+        }
+
+        override suspend fun onPreFling(available: Velocity): Velocity {
+            if (down.value == 0f) return Velocity.Zero
+            release(available.y)
+            return available
+        }
+    }
+}
 
 /**
  * The sheet that slides up from the bottom for any short input or choice,
  * used instead of a full-screen form so the action stays under the thumb.
  *
- * It opens fully in one motion (no half-open stop), closes on a swipe down or
- * a tap outside, and its content moves up with the keyboard.
+ * It opens fully in one motion (no half-open stop), closes on a swipe down,
+ * a tap outside or the back button, and its content moves up with the
+ * keyboard. It is the app's own and not the library's, because the
+ * library's moves at a fixed pace that cannot be changed.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnujBottomSheet(
     onDismiss: () -> Unit,
     title: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    val scope = rememberCoroutineScope()
+    val screenPx = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    val motion = remember { SheetMotion(startDown = screenPx, scope = scope, onGone = onDismiss) }
+    var measured by remember { mutableIntStateOf(0) }
+    val colour = MaterialTheme.colorScheme.surfaceContainerLow
+
+    /** It rises once its height is known, from just out of sight and not from the far end of the screen. */
+    LaunchedEffect(measured) {
+        if (measured > 0 && motion.height == 0) {
+            motion.height = measured
+            motion.down.snapTo(measured.toFloat())
+            motion.down.animateTo(0f, SheetSpring)
+        } else {
+            motion.height = measured
+        }
+    }
+
+    Dialog(
+        onDismissRequest = motion::close,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp)
-                .imePadding(),
-        ) {
-            if (title != null) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(bottom = RowGap),
-                )
+        Box(modifier = Modifier.fillMaxSize()) {
+            /** Everything round the sheet closes it when tapped. */
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = motion::close),
+            )
+            Surface(
+                color = colour,
+                shape = SheetShape,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .statusBarsPadding()
+                    .fillMaxWidth()
+                    .onSizeChanged { measured = it.height }
+                    .offset { IntOffset(0, motion.down.value.roundToInt()) }
+                    /** Pulled past the top, the sheet would show a strip of the page under it; the strip is filled with the sheet's own colour. */
+                    .drawBehind { drawRect(colour, topLeft = Offset(0f, size.height - 1f), size = Size(size.width, size.height)) }
+                    .nestedScroll(motion.withContent)
+                    .draggable(
+                        state = rememberDraggableState(motion::drag),
+                        orientation = Orientation.Vertical,
+                        onDragStopped = { speed -> motion.release(speed) },
+                    ),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(horizontal = SheetEdge)
+                        .padding(bottom = ScreenPadding),
+                ) {
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .padding(vertical = RowGap)
+                            .size(HandleWidth, HandleHeight)
+                            .clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.outlineVariant),
+                    )
+                    if (title != null) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.padding(bottom = RowGap),
+                        )
+                    }
+                    CompositionLocalProvider(LocalInSheet provides true) { content() }
+                }
             }
-            CompositionLocalProvider(LocalInSheet provides true) { content() }
         }
     }
 }

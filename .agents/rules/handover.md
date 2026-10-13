@@ -139,7 +139,16 @@ Branch `screen-text`, nothing pushed, working tree clean after the last commit. 
   * The page of one task is a list of fields of one shape, each with an icon: Part of, Description, When, Repeat, Remind me, Place, and under More: Priority, Tags, Energy, Time needed, If not done. The three that were pick lines under a small label are now `PickField` (new, in `Choices.kt`), which is a `FieldRow` that opens the usual popup.
   * No text buttons are left on it. Note, Photo and Copy are a dock in the thumb corner; Photo opens a popup with Take photo and Choose photo. History and Move to trash are icons in the bar. "Do the steps one by one" is a play icon beside the Steps title.
   * "Add a step" is `TypeField` (new, in `ScreenParts.kt`): the same card and width as the other fields. He reported the old box as not lining up. Notes on a task are cards too. **The Inbox thought box and the add sheet do not use `TypeField` yet**; he asked earlier for one shared field there.
-* The walk-through test and the architecture tests pass. He was looking at the build when this was written and had said only that the widths did not match, which was then fixed.
+* **Later the same evening, from what he said while looking at each build:**
+  * The steps of a task are one card of short lines with "Add a step" as its last line (`StepLine`), and "do the steps one by one" is a pill with a play icon at the end of the Steps title.
+  * A step on the Tasks page is a short line on a thin rule, not a card (`TaskRow`, `depth > 0`).
+  * A choice in a sheet or popup is 44 high (`ChoiceLineHeight`), and the gap under a sheet's or popup's title is smaller.
+  * **`AnujBottomSheet` is now the app's own sheet** (a full-screen `Dialog`, a spring that takes over the finger's speed, a little give when pulled past the top) and no longer the library's `ModalBottomSheet`, whose fixed-pace movement he called hard three times. **Unproven on the phone:** the keyboard pushing the sheet up, the bar at the foot of the screen, and how it feels. Every sheet in the app uses it, so look here first if a sheet misbehaves.
+* **He asked that every build handover say what was fixed and what is left.** Do that each time.
+* **Asked for and not built:**
+  * Changing the order of steps by hand. A step has no place of its own in the database, so it needs version 11 with a migration.
+  * Why routines with a later day are on the Tasks page: everything not due today is listed under "Later" on the same page, in order of priority and age, not of day. He was told this; what he wants instead is not decided (hide Later behind a line, or order it by day).
+* The walk-through test and the architecture tests pass on the last build (23:02).
 
 **WHERE THE TIDY-UP STANDS (2026-10-09, morning). He said yes to all five steps and, later, to removing the unused libraries.**
 * Steps 1 to 3 are done and committed (`810977e`): the Lint error, the version guard on the step permission, ten unused texts, three unused values, and the formatter over 86 files. The tests pass on that state.
