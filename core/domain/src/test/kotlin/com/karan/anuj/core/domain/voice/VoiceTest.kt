@@ -7,6 +7,7 @@ import com.karan.anuj.core.domain.reminder.StandingRemindersUseCase
 import com.karan.anuj.core.domain.task.CompleteTaskUseCase
 import com.karan.anuj.core.domain.task.CreateTaskUseCase
 import com.karan.anuj.core.domain.task.DeleteTaskUseCase
+import com.karan.anuj.core.domain.task.FakeTagRepository
 import com.karan.anuj.core.domain.task.MONDAY
 import com.karan.anuj.core.domain.task.Priority
 import com.karan.anuj.core.domain.task.SearchTasksUseCase
@@ -67,7 +68,7 @@ private class VoiceWorld {
             TorchCommand(torch),
             TimerCommand(standing, world.clock),
             AddTaskCommand(CreateTaskUseCase(world.tasks, world.ids, world.clock)),
-            SearchCommand(SearchTasksUseCase(world.tasks)),
+            SearchCommand(SearchTasksUseCase(world.tasks, FakeTagRepository())),
             MarkDoneCommand(world.tasks, complete),
             StepsCommand(world.tasks),
             WhatNowCommand(world.tasks),

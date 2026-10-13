@@ -12,6 +12,7 @@ import com.karan.anuj.core.domain.task.CarryOverRule
 import com.karan.anuj.core.domain.task.DayParts
 import com.karan.anuj.core.domain.task.TaskPreferences
 import com.karan.anuj.core.domain.task.TaskPreferencesRepository
+import com.karan.anuj.core.domain.task.TaskSort
 import com.karan.anuj.core.domain.task.TodayLook
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalTime
@@ -43,6 +44,7 @@ class DataStoreTaskPreferencesRepository @Inject constructor(
                 estimateChoices = decodeMinutes(prefs[ESTIMATE_CHOICES]).ifEmpty { defaults.estimateChoices },
                 /** Stored by name; a name this version does not know falls back to the default. */
                 todayLook = TodayLook.entries.firstOrNull { it.name == prefs[TODAY_LOOK] } ?: defaults.todayLook,
+                sort = TaskSort.entries.firstOrNull { it.name == prefs[SORT] } ?: defaults.sort,
             )
         }
         .distinctUntilChanged()
@@ -68,6 +70,10 @@ class DataStoreTaskPreferencesRepository @Inject constructor(
         context.taskPreferencesStore.edit { it[TODAY_LOOK] = look.name }
     }
 
+    override suspend fun setSort(sort: TaskSort) {
+        context.taskPreferencesStore.edit { it[SORT] = sort.name }
+    }
+
     /** Numbers are stored as one comma-separated line; anything unreadable is skipped. */
     private fun decodeMinutes(stored: String?): List<Int> =
         stored.orEmpty().split(SEPARATOR).mapNotNull { it.trim().toIntOrNull() }
@@ -85,6 +91,7 @@ class DataStoreTaskPreferencesRepository @Inject constructor(
         val DAY_PARTS = stringPreferencesKey("day_parts")
         val ESTIMATE_CHOICES = stringPreferencesKey("estimate_choices")
         val TODAY_LOOK = stringPreferencesKey("today_look")
+        val SORT = stringPreferencesKey("sort")
         const val SEPARATOR = ","
         const val MINUTES_PER_DAY = 24 * 60
     }

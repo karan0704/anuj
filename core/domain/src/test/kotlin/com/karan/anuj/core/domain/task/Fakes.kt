@@ -145,6 +145,16 @@ class FakeFileStore : AttachmentFileStore {
     }
 }
 
+class FakeTagRepository : TagRepository {
+    val rows = mutableListOf<Tag>()
+    override fun observeAll(): Flow<List<Tag>> = emptyFlow()
+    override suspend fun getAll(): List<Tag> = rows.filterNot { it.stamps.isDeleted }
+    override suspend fun save(tags: List<Tag>) {
+        rows.removeAll { old -> tags.any { it.id == old.id } }
+        rows += tags
+    }
+}
+
 class FakeTaskPreferences(initial: TaskPreferences = TaskPreferences()) : TaskPreferencesRepository {
     private val state = MutableStateFlow(initial)
     override val preferences: Flow<TaskPreferences> = state
@@ -153,6 +163,7 @@ class FakeTaskPreferences(initial: TaskPreferences = TaskPreferences()) : TaskPr
     override suspend fun setDayParts(parts: DayParts) = state.update { it.copy(dayParts = parts) }
     override suspend fun setEstimateChoices(minutes: List<Int>) = state.update { it.copy(estimateChoices = minutes) }
     override suspend fun setTodayLook(look: TodayLook) = state.update { it.copy(todayLook = look) }
+    override suspend fun setSort(sort: TaskSort) = state.update { it.copy(sort = sort) }
 }
 
 /** Everything a task use-case test needs, wired together. */

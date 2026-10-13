@@ -1,5 +1,8 @@
 package com.karan.anuj.core.domain.task
 
+import java.time.LocalDate
+import java.time.LocalTime
+
 /** One visible row of the task tree. [depth] is 0 for a top-level task. */
 data class TaskNode(
     val task: Task,
@@ -24,6 +27,19 @@ object TaskTree {
             .thenBy { it.stamps.createdAt }
             .thenBy { it.id.value }
 
+    /**
+     * The order the user chose for tasks that stand on their own. Finished
+     * ones come last in every order, and where two tasks tie, the usual
+     * order decides.
+     */
+    fun orderOf(sort: TaskSort): Comparator<Task> = when (sort) {
+        TaskSort.PRIORITY -> treeOrder
+        TaskSort.DAY ->
+            compareBy<Task> { !it.isOpen }.thenBy { it.dueDate ?: LocalDate.MAX }.thenBy { it.dueTime ?: LocalTime.MAX }.then(treeOrder)
+        TaskSort.NAME -> compareBy<Task> { !it.isOpen }.thenBy { it.name.lowercase() }.then(treeOrder)
+        TaskSort.NEWEST -> compareBy<Task> { !it.isOpen }.thenByDescending { it.stamps.createdAt }.then(treeOrder)
+    }
+
     /** Timed tasks in clock order, then untimed ones, each group by priority. */
     val dayOrder: Comparator<Task> =
         compareBy<Task> { it.dueTime == null }
@@ -39,8 +55,10 @@ object TaskTree {
      *
      * A task whose parent is not in [tasks] (filtered out, or finished and
      * hidden) is shown at the top level rather than disappearing.
+     *
+     * @param topOrder the order of the tasks at the top level; steps under a task are always in [treeOrder]
      */
-    fun flatten(tasks: List<Task>, expanded: Set<TaskId>): List<TaskNode> {
+    fun flatten(tasks: List<Task>, expanded: Set<TaskId>, topOrder: Comparator<Task> = treeOrder): List<TaskNode> {
         val ids = tasks.mapTo(HashSet()) { it.id }
         val childrenOf = tasks
             .filter { it.parentId != null && it.parentId in ids }
@@ -59,7 +77,7 @@ object TaskTree {
             if (isExpanded) children.sortedWith(treeOrder).forEach { add(it, depth + 1) }
         }
 
-        roots.sortedWith(treeOrder).forEach { add(it, 0) }
+        roots.sortedWith(topOrder).forEach { add(it, 0) }
         return rows
     }
 

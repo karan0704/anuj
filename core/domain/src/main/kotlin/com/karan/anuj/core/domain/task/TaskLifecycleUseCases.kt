@@ -197,6 +197,34 @@ class DuplicateTaskUseCase @Inject constructor(
     }
 }
 
+class MoveTaskUnderUseCase @Inject constructor(
+    private val tasks: TaskRepository,
+    private val editor: TaskEditor,
+) {
+    /** The tasks this one could be put under: every open task but itself and what is already beneath it, by name. */
+    suspend fun choices(id: TaskId): List<Task> {
+        val beneath = tasks.getSubtree(id).mapTo(HashSet()) { it.id }
+        return tasks.getOpen().filter { it.id !in beneath }.sortedBy { it.name.lowercase() }
+    }
+
+    /**
+     * Makes the task a step of [parent], or a task of its own when [parent]
+     * is null. Everything beneath it moves with it. Putting a task under
+     * itself or under one of its own steps is refused, since the tree would
+     * then have no top. It arrives as never placed, so it goes after the
+     * steps already put in order there.
+     *
+     * A task made its own that has no day is a thought again, and is found
+     * in the Inbox until it is given one.
+     */
+    suspend operator fun invoke(id: TaskId, parent: TaskId?) {
+        val subtree = tasks.getSubtree(id)
+        val task = subtree.firstOrNull { it.id == id } ?: return
+        if (parent != null && (subtree.any { it.id == parent } || tasks.get(parent) == null)) return
+        editor.apply(listOf(task to task.copy(parentId = parent, position = 0)))
+    }
+}
+
 class ReorderStepsUseCase @Inject constructor(
     private val tasks: TaskRepository,
     private val time: TimeSource,

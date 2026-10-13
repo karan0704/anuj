@@ -34,6 +34,7 @@ import com.karan.anuj.core.domain.task.TagId
 import com.karan.anuj.core.domain.task.Task
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.task.TaskNode
+import com.karan.anuj.core.domain.task.TaskPreferencesUseCase
 import com.karan.anuj.core.domain.task.TaskTree
 import com.karan.anuj.core.domain.task.withoutUnsorted
 import com.karan.anuj.core.ui.components.AnujBottomSheet
@@ -85,6 +86,7 @@ class TaskTreeViewModel @Inject constructor(
     observeTree: ObserveTaskTreeUseCase,
     tagActions: TagActions,
     actions: TaskActions,
+    preferences: TaskPreferencesUseCase,
 ) : TaskActionsViewModel(actions) {
 
     /** What the user has chosen about how the tree is shown. */
@@ -103,7 +105,8 @@ class TaskTreeViewModel @Inject constructor(
             tagActions.observe(),
             choices,
             clock.day,
-        ) { tree, tags, chosen, day ->
+            preferences.observe(),
+        ) { tree, tags, chosen, day, prefs ->
             /**
              * With a tag picked, only tasks carrying it are kept. Their
              * parents usually do not carry it, and the tree layout then
@@ -113,7 +116,7 @@ class TaskTreeViewModel @Inject constructor(
             val visible = chosen.tagFilter?.let { tag -> sorted.filter { tag in it.tagIds } } ?: sorted
             TaskTreeUiState(
                 day = day,
-                rows = TaskTree.flatten(visible, chosen.expanded),
+                rows = TaskTree.flatten(visible, chosen.expanded, TaskTree.orderOf(prefs.sort)),
                 progress = tree.progress,
                 tags = tags,
                 tagFilter = chosen.tagFilter?.takeIf { tag -> tags.any { it.id == tag } },

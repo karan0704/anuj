@@ -136,6 +136,9 @@ enum class TodayLook {
     TIMELINE,
 }
 
+/** What decides the order of the tasks listed under "Later". Steps under a task keep their own order whatever is chosen. */
+enum class TaskSort { PRIORITY, DAY, NAME, NEWEST }
+
 data class TaskPreferences(
     val defaultCarryOver: CarryOverRule = CarryOverRule.NextDay,
     /** After this many carries the app asks what to do with the task. */
@@ -144,6 +147,7 @@ data class TaskPreferences(
     /** The lengths offered as "Time needed" chips on a task, in minutes. */
     val estimateChoices: List<Int> = DEFAULT_ESTIMATE_CHOICES,
     val todayLook: TodayLook = TodayLook.TIMELINE,
+    val sort: TaskSort = TaskSort.PRIORITY,
 ) {
     companion object {
         val DEFAULT_ESTIMATE_CHOICES: List<Int> = listOf(5, 15, 30, 60, 120)
@@ -160,4 +164,5 @@ interface TaskPreferencesRepository {
     suspend fun setDayParts(parts: DayParts)
     suspend fun setEstimateChoices(minutes: List<Int>)
     suspend fun setTodayLook(look: TodayLook)
+    suspend fun setSort(sort: TaskSort)
 }

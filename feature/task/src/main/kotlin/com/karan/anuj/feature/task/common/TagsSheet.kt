@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -66,16 +67,21 @@ fun TagsSheet(
     selected: Set<TagId>,
     onToggle: (TagId) -> Unit,
     onCreate: (name: String, colorIndex: Int) -> Unit,
+    onChangeTag: (tag: Tag, name: String, colorIndex: Int) -> Unit,
     onRemoveTag: (Tag) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var removing by rememberSaveable { mutableStateOf(false) }
     var newName by rememberSaveable { mutableStateOf("") }
     var newColor by rememberSaveable { mutableIntStateOf(0) }
+    /** The tag whose name and colour are in the box below, being changed; null while the box makes a new one. */
+    var changingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val changing = allTags.firstOrNull { it.id.value == changingId }
     val create = {
         if (newName.isNotBlank()) {
-            onCreate(newName, newColor)
+            if (changing != null) onChangeTag(changing, newName, newColor) else onCreate(newName, newColor)
             newName = ""
+            changingId = null
         }
     }
 
@@ -91,17 +97,23 @@ fun TagsSheet(
                         .fillMaxWidth()
                         .heightIn(min = ChoiceLineHeight)
                         .then(
-                            if (removing) {
-                                Modifier.clickable(role = Role.Button) { onRemoveTag(tag) }
-                            } else {
-                                Modifier.toggleable(value = on, role = Role.Checkbox, onValueChange = { onToggle(tag.id) })
-                            },
+                            if (removing) Modifier else Modifier.toggleable(value = on, role = Role.Checkbox, onValueChange = { onToggle(tag.id) }),
                         ),
                 ) {
                     TagDot(tag.colorIndex)
                     Text(tag.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     if (removing) {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.tags_remove, tag.name))
+                        /** Its name and colour go into the box below, where they are changed and saved. */
+                        IconButton(
+                            onClick = {
+                                changingId = tag.id.value
+                                newName = tag.name
+                                newColor = tag.colorIndex
+                            },
+                        ) { Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.tags_change, tag.name)) }
+                        IconButton(onClick = { onRemoveTag(tag) }) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.tags_remove, tag.name))
+                        }
                     } else {
                         Checkbox(checked = on, onCheckedChange = null)
                     }
@@ -116,7 +128,10 @@ fun TagsSheet(
             }
 
             Spacer(Modifier.height(RowGap))
-            Text(stringResource(R.string.tags_new), style = MaterialTheme.typography.titleSmall)
+            Text(
+                if (changing != null) stringResource(R.string.tags_change, changing.name) else stringResource(R.string.tags_new),
+                style = MaterialTheme.typography.titleSmall,
+            )
             Spacer(Modifier.height(RowGap))
             OutlinedTextField(
                 value = newName,
@@ -150,7 +165,7 @@ fun TagsSheet(
                 }
             }
             Spacer(Modifier.height(RowGap))
-            SecondaryButton(text = stringResource(R.string.task_add), onClick = create)
+            SecondaryButton(text = stringResource(if (changing != null) R.string.task_save else R.string.task_add), onClick = create)
             Spacer(Modifier.height(RowGap))
             PrimaryButton(text = stringResource(R.string.task_ok), onClick = onDismiss)
         }

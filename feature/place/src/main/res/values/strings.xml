@@ -57,6 +57,8 @@
     <!-- The place row on a task -->
     <string name="task_place">Place</string>
     <string name="task_place_none">No place</string>
+    <string name="task_place_save_here">Name this place to save where I am</string>
+    <string name="task_place_no_position">The phone gave no position. Switch Places on in Settings, allow location, and try outside.</string>
     <string name="task_place_arrive">When I get to %1$s</string>
     <string name="task_place_leave">Before I leave %1$s</string>
     <string name="task_place_when_arrive">When I get there</string>

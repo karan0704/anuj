@@ -9,6 +9,7 @@ import com.karan.anuj.core.domain.task.Attachment
 import com.karan.anuj.core.domain.task.AttachmentActions
 import com.karan.anuj.core.domain.task.CreateTaskUseCase
 import com.karan.anuj.core.domain.task.DuplicateTaskUseCase
+import com.karan.anuj.core.domain.task.MoveTaskUnderUseCase
 import com.karan.anuj.core.domain.task.Note
 import com.karan.anuj.core.domain.task.NoteActions
 import com.karan.anuj.core.domain.task.ObserveTaskDetailUseCase
@@ -34,11 +35,14 @@ import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 sealed interface TaskDetailUiState {
     data object Loading : TaskDetailUiState
@@ -68,6 +72,7 @@ class TaskDetailViewModel @Inject constructor(
     private val photos: AttachmentActions,
     private val duplicateTask: DuplicateTaskUseCase,
     private val reorderSteps: ReorderStepsUseCase,
+    private val moveUnder: MoveTaskUnderUseCase,
     private val actions: TaskActions,
     preferences: TaskPreferencesUseCase,
     observeHistory: ObserveHistoryUseCase,
@@ -123,6 +128,10 @@ class TaskDetailViewModel @Inject constructor(
         }
     }
 
+    fun changeTag(tag: Tag, name: String, colorIndex: Int) {
+        actions.writes.launch { tags.change(tag, name, colorIndex) }
+    }
+
     fun removeTag(tag: Tag) {
         actions.writes.launch { tags.remove(tag) }
     }
@@ -135,6 +144,23 @@ class TaskDetailViewModel @Inject constructor(
     /** Keeps the order the steps were dragged into. */
     fun putStepsInOrder(inOrder: List<TaskId>) {
         actions.writes.launch { reorderSteps(inOrder) }
+    }
+
+    fun editNote(note: Note, text: String) {
+        actions.writes.launch { notes.edit(note, text) }
+    }
+
+    private val _placesToGo = MutableStateFlow<List<Task>>(emptyList())
+
+    /** The tasks this one could be put under. Read each time the list is opened, so a task just made is on it. */
+    val placesToGo: StateFlow<List<Task>> = _placesToGo.asStateFlow()
+
+    fun loadPlacesToGo() {
+        viewModelScope.launch { _placesToGo.value = moveUnder.choices(taskId) }
+    }
+
+    fun putUnder(parent: TaskId?) {
+        actions.writes.launch { moveUnder(taskId, parent) }
     }
 
     fun addNote(text: String) {

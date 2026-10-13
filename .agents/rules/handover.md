@@ -316,3 +316,15 @@ The plan is the lettered table in `features.md`, "Work Agreed On 2026-10-06".
 * Changed for this: regular reminders (ready-made reminders, add a time, add under a heading, gap per time), reminder settings, the Reminder check, Places, the trash (restore and empty are icons), tags, the selection bar, the tracker add sheet, a photo shown large.
 * **Left as words on purpose:** OK and Cancel in dialogs, the clock and the calendar; Pause and Finish in a meditation session; the main button of a sheet (`PrimaryButton`, `SecondaryButton`); the assistant's suggested sentences (voice is paused). He has not been asked about these.
 * The walk-through test and the architecture tests pass; the debug build of this state is installed.
+
+**ADDED AT THE END OF 2026-10-13 (the last build of the night).**
+* The add sheet takes a day, a time and a priority, each a field that opens a short list (`DayField`, `TimeField`, `PickField`).
+* A note on a task is edited by tapping it. A tag is renamed or recoloured from "Manage" in the tags sheet (pencil beside each tag).
+* A task is put under another task, or made a task of its own, from "Part of" (`MoveTaskUnderUseCase`; top of the page when it has a parent, under More when it has none).
+* Settings, Tasks: "Order of tasks under Later" (priority, day, name, newest). Reordering top-level tasks by hand is not built.
+* Search also finds open tasks by the name of a tag they carry.
+* A task's Place row is always shown, and its sheet has a box that saves where the phone is now under a name and ties the task to it. It needs Places switched on and location allowed; it says so when the phone gives no position.
+* The switch on a regular reminder's row is the size of every other switch.
+* **Asked for and not settled: "remove word buttons".** 58 main buttons with words are left (`PrimaryButton`, `SecondaryButton`: Add task, Save, OK, Get started, Not now and the like). He was asked which way to take them; do not change them until he answers.
+* **Still open from his list:** the timeline drawn by length with a "now" line; an end to a repeat; a page of a routine's past rounds; the analysis of Reminders against the code; then the tidy-up, the shared timer, Pomodoro, the urge pause, app blocking.
+* The domain tests, the walk-through test and the architecture tests pass; this build is installed and starts.

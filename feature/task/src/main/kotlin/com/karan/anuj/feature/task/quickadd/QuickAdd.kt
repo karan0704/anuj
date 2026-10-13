@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
@@ -26,32 +27,43 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.karan.anuj.core.domain.task.CreateTaskUseCase
+import com.karan.anuj.core.domain.task.DayParts
+import com.karan.anuj.core.domain.task.Priority
 import com.karan.anuj.core.domain.task.Repetition
 import com.karan.anuj.core.domain.task.SuggestTaskNamesUseCase
 import com.karan.anuj.core.domain.task.TaskDraft
 import com.karan.anuj.core.domain.task.TaskId
+import com.karan.anuj.core.domain.task.TaskPreferencesUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.LocalVoiceInput
+import com.karan.anuj.core.ui.components.PickField
 import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.TypeBox
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.Day
-import com.karan.anuj.feature.task.common.DayPick
+import com.karan.anuj.feature.task.common.DayField
+import com.karan.anuj.feature.task.common.TimeField
 import com.karan.anuj.feature.task.common.Weekend
 import com.karan.anuj.feature.task.common.WriteScope
+import com.karan.anuj.feature.task.common.priorityLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 private const val SUGGESTIONS_SHOWN = 2
+private const val MINUTES_IN_HOUR = 60
 
 /** What the add button can make. A reminder is made on its own screen, so it is not listed here. */
 enum class AddKind { TASK, ROUTINE }
@@ -68,7 +80,12 @@ class QuickAddViewModel @Inject constructor(
     private val createTask: CreateTaskUseCase,
     private val suggestNames: SuggestTaskNamesUseCase,
     private val writes: WriteScope,
+    preferences: TaskPreferencesUseCase,
 ) : ViewModel() {
+
+    /** The user's own clock times for "Morning" and the rest, so the time offered here means what it means on a task. */
+    val dayParts: StateFlow<DayParts> =
+        preferences.observe().map { it.dayParts }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DayParts())
 
     private val _suggestions = MutableStateFlow<List<String>>(emptyList())
     val suggestions: StateFlow<List<String>> = _suggestions.asStateFlow()
@@ -78,9 +95,12 @@ class QuickAddViewModel @Inject constructor(
         viewModelScope.launch { _suggestions.value = suggestNames() }
     }
 
-    fun add(name: String, parentId: TaskId?, date: LocalDate?) {
+    fun add(name: String, parentId: TaskId?, date: LocalDate?, time: LocalTime?, priority: Priority) {
         writes.launch {
-            createTask(TaskDraft(name = name, parentId = parentId, dueDate = date), today = Day.now().date)
+            createTask(
+                TaskDraft(name = name, parentId = parentId, dueDate = date, dueTime = time, priority = priority),
+                today = Day.now().date,
+            )
         }
     }
 
@@ -169,12 +189,18 @@ fun QuickAddSheet(
     var dateDay by rememberSaveable { mutableStateOf(defaultDate?.toEpochDay()) }
     val date = dateDay?.let(LocalDate::ofEpochDay)
     var rhythm by rememberSaveable { mutableStateOf(Rhythm.DAILY) }
+
+    /** Stored as minutes of the day, for the same reason the day is stored as a number. */
+    var timeMinute by rememberSaveable { mutableStateOf<Int?>(null) }
+    val time = timeMinute?.let { LocalTime.of(it / MINUTES_IN_HOUR, it % MINUTES_IN_HOUR) }
+    var priority by rememberSaveable { mutableStateOf(Priority.NONE) }
+    val dayParts by viewModel.dayParts.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
 
     val add = { taskName: String ->
         if (taskName.isNotBlank()) {
             when (kind) {
-                AddKind.TASK -> viewModel.add(taskName, parentId, date)
+                AddKind.TASK -> viewModel.add(taskName, parentId, date, time, priority)
                 AddKind.ROUTINE -> viewModel.addRoutine(taskName, rhythm.repetition, rhythm.daysOff)
             }
             onDismiss()
@@ -204,7 +230,23 @@ fun QuickAddSheet(
         )
         Spacer(Modifier.height(RowGap))
         when (kind) {
-            AddKind.TASK -> DayPick(date = date, today = today, onChange = { dateDay = it?.toEpochDay() })
+            /**
+             * Three fields, each opening a short list: the day, the time and the
+             * priority are what a task is most often given as it is made, and as
+             * fields they fit above the keyboard where wheels would not.
+             */
+            AddKind.TASK -> {
+                DayField(date = date, today = today, onChange = { dateDay = it?.toEpochDay() })
+                TimeField(time = time, onChange = { picked -> timeMinute = picked?.let { it.hour * MINUTES_IN_HOUR + it.minute } }, parts = dayParts)
+                PickField(
+                    title = stringResource(R.string.detail_priority),
+                    options = Priority.entries,
+                    selected = priority,
+                    label = { priorityLabel(it) },
+                    onSelect = { priority = it },
+                    icon = Icons.Filled.Flag,
+                )
+            }
             AddKind.ROUTINE -> PickOne(
                 options = Rhythm.entries,
                 selected = rhythm,

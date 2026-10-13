@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -58,6 +59,7 @@ import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.PickSeveral
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
+import com.karan.anuj.core.ui.components.SWITCH_SCALE
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SectionTitle
@@ -284,7 +286,8 @@ private fun StandingRow(reminder: Reminder, today: LocalDate, onOpen: () -> Unit
         Switch(
             checked = reminder.enabled,
             onCheckedChange = onEnabled,
-            modifier = Modifier.semantics { contentDescription = switchLabel },
+            /** The same size as the switch of every settings row. */
+            modifier = Modifier.scale(SWITCH_SCALE).semantics { contentDescription = switchLabel },
         )
     }
 }

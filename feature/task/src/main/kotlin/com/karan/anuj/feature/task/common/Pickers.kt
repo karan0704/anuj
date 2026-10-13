@@ -16,6 +16,9 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,6 +52,7 @@ import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceLineHeight
 import com.karan.anuj.core.ui.components.ClockDialog
 import com.karan.anuj.core.ui.components.MinTouchTarget
+import com.karan.anuj.core.ui.components.PickField
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
@@ -130,15 +134,7 @@ fun DayPick(
     allowNoDate: Boolean = true,
 ) {
     var showCalendar by rememberSaveable { mutableStateOf(false) }
-    val named = listOf(
-        DayChoice(today, stringResource(R.string.task_today)),
-        DayChoice(today.plusDays(1), stringResource(R.string.task_tomorrow)),
-        DayChoice(today.plusWeeks(1), stringResource(R.string.task_next_week)),
-        DayChoice(today.plusMonths(1), stringResource(R.string.task_next_month)),
-    )
-    val other = date?.takeIf { day -> named.none { it.date == day } }?.let { DayChoice(it, dateLabel(it, today)) }
-    val none = DayChoice(null, stringResource(R.string.task_no_date)).takeIf { allowNoDate }
-    val choices = named + listOfNotNull(other, none)
+    val choices = dayChoices(date, today, allowNoDate)
 
     Column(modifier = modifier.fillMaxWidth()) {
         WheelPicker(
@@ -155,6 +151,76 @@ fun DayPick(
     }
 }
 
+/** The days offered by name, the day already chosen if it is none of those, and "No date" where allowed. */
+@Composable
+private fun dayChoices(date: LocalDate?, today: LocalDate, allowNoDate: Boolean): List<DayChoice> {
+    val named = listOf(
+        DayChoice(today, stringResource(R.string.task_today)),
+        DayChoice(today.plusDays(1), stringResource(R.string.task_tomorrow)),
+        DayChoice(today.plusWeeks(1), stringResource(R.string.task_next_week)),
+        DayChoice(today.plusMonths(1), stringResource(R.string.task_next_month)),
+    )
+    val other = date?.takeIf { day -> named.none { it.date == day } }?.let { DayChoice(it, dateLabel(it, today)) }
+    val none = DayChoice(null, stringResource(R.string.task_no_date)).takeIf { allowNoDate }
+    return named + listOfNotNull(other, none)
+}
+
+/**
+ * The day as one field that opens a short list, for a sheet with no room
+ * for a wheel. The last line of the list leads to the calendar.
+ */
+@Composable
+fun DayField(date: LocalDate?, today: LocalDate, onChange: (LocalDate?) -> Unit, modifier: Modifier = Modifier) {
+    var showCalendar by rememberSaveable { mutableStateOf(false) }
+    val calendar = DayChoice(null, stringResource(R.string.task_pick_date))
+    val choices = dayChoices(date, today, allowNoDate = true)
+    PickField(
+        title = stringResource(R.string.quick_day),
+        options = choices + calendar,
+        selected = choices.firstOrNull { it.date == date } ?: choices.first(),
+        label = { it.label },
+        onSelect = { if (it == calendar) showCalendar = true else onChange(it.date) },
+        modifier = modifier,
+        icon = Icons.Filled.Event,
+    )
+    if (showCalendar) {
+        DatePickDialog(initial = date ?: today, onPicked = onChange, onDismiss = { showCalendar = false })
+    }
+}
+
+/** "No time", the parts of the day by name, and the time already chosen if it is none of those. */
+@Composable
+private fun timeChoices(time: LocalTime?, parts: DayParts): List<TimeChoice> {
+    val named = listOf(
+        TimeChoice(parts.morning, stringResource(R.string.task_morning)),
+        TimeChoice(parts.afternoon, stringResource(R.string.task_afternoon)),
+        TimeChoice(parts.evening, stringResource(R.string.task_evening)),
+        TimeChoice(parts.night, stringResource(R.string.task_night)),
+    )
+    val other = time?.takeIf { clock -> named.none { it.time == clock } }?.let { TimeChoice(it, timeLabel(it)) }
+    return listOf(TimeChoice(null, stringResource(R.string.task_no_time))) + named + listOfNotNull(other)
+}
+
+/** The time as one field that opens a short list, in the same way as [DayField]; the last line leads to the clock. */
+@Composable
+fun TimeField(time: LocalTime?, onChange: (LocalTime?) -> Unit, modifier: Modifier = Modifier, parts: DayParts = DayParts()) {
+    var showClock by rememberSaveable { mutableStateOf(false) }
+    val clock = TimeChoice(null, stringResource(R.string.task_pick_time))
+    val choices = timeChoices(time, parts)
+    PickField(
+        title = stringResource(R.string.quick_time),
+        options = choices + clock,
+        selected = choices.firstOrNull { it.time == time } ?: choices.first(),
+        label = { it.label },
+        onSelect = { if (it == clock) showClock = true else onChange(it.time) },
+        modifier = modifier,
+        icon = Icons.Filled.Schedule,
+    )
+    if (showClock) {
+        TimePickDialog(initial = time ?: parts.morning, onPicked = onChange, onDismiss = { showClock = false })
+    }
+}
+
 /** One time on the wheel of times: a named part of the day, a time picked from the clock, or none. */
 private data class TimeChoice(val time: LocalTime?, val label: String)
 
@@ -167,14 +233,7 @@ fun TimePick(
     parts: DayParts = DayParts(),
 ) {
     var showClock by rememberSaveable { mutableStateOf(false) }
-    val named = listOf(
-        TimeChoice(parts.morning, stringResource(R.string.task_morning)),
-        TimeChoice(parts.afternoon, stringResource(R.string.task_afternoon)),
-        TimeChoice(parts.evening, stringResource(R.string.task_evening)),
-        TimeChoice(parts.night, stringResource(R.string.task_night)),
-    )
-    val other = time?.takeIf { clock -> named.none { it.time == clock } }?.let { TimeChoice(it, timeLabel(it)) }
-    val choices = listOf(TimeChoice(null, stringResource(R.string.task_no_time))) + named + listOfNotNull(other)
+    val choices = timeChoices(time, parts)
 
     Column(modifier = modifier.fillMaxWidth()) {
         WheelPicker(

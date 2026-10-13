@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +21,7 @@ import com.karan.anuj.core.domain.task.CarryOverRule
 import com.karan.anuj.core.domain.task.DayParts
 import com.karan.anuj.core.domain.task.TaskPreferences
 import com.karan.anuj.core.domain.task.TaskPreferencesUseCase
+import com.karan.anuj.core.domain.task.TaskSort
 import com.karan.anuj.core.domain.task.TodayLook
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.FieldRow
@@ -59,6 +61,10 @@ class TaskSettingsViewModel @Inject constructor(
 
     fun setTodayLook(look: TodayLook) {
         writes.launch { preferences.setTodayLook(look) }
+    }
+
+    fun setSort(sort: TaskSort) {
+        writes.launch { preferences.setSort(sort) }
     }
 
     fun setCarryLimit(limit: Int) {
@@ -108,6 +114,24 @@ fun TaskSettingsRows(viewModel: TaskSettingsViewModel = hiltViewModel()) {
         onSelect = viewModel::setTodayLook,
         title = stringResource(R.string.today_look_title),
         icon = Icons.AutoMirrored.Filled.List,
+        modifier = Modifier.padding(horizontal = RowGap, vertical = TextGap),
+    )
+    PickOne(
+        options = TaskSort.entries,
+        selected = prefs.sort,
+        label = {
+            stringResource(
+                when (it) {
+                    TaskSort.PRIORITY -> R.string.sort_priority
+                    TaskSort.DAY -> R.string.sort_day
+                    TaskSort.NAME -> R.string.sort_name
+                    TaskSort.NEWEST -> R.string.sort_newest
+                },
+            )
+        },
+        onSelect = viewModel::setSort,
+        title = stringResource(R.string.sort_title),
+        icon = Icons.AutoMirrored.Filled.Sort,
         modifier = Modifier.padding(horizontal = RowGap, vertical = TextGap),
     )
     FieldRow(

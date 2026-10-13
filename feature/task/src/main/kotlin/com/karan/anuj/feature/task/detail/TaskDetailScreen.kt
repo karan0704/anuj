@@ -93,6 +93,7 @@ import com.karan.anuj.core.domain.task.TaskDetail
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.task.TaskPreferences
 import com.karan.anuj.core.ui.components.ActionDock
+import com.karan.anuj.core.ui.components.ActionLine
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.AnujPopup
 import com.karan.anuj.core.ui.components.ChipSpacing
@@ -113,6 +114,8 @@ import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.core.ui.components.ThumbBar
 import com.karan.anuj.core.ui.components.TypeField
 import com.karan.anuj.core.ui.components.fieldCard
+import com.karan.anuj.core.ui.components.glideScroll
+import com.karan.anuj.core.ui.components.withinThumbReach
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.CarryOverSheet
 import com.karan.anuj.feature.task.common.Day
@@ -139,7 +142,7 @@ import kotlinx.coroutines.launch
 private val DockClearance = 112.dp
 
 /** Which sheet is open over the task. */
-private enum class DetailSheet { NONE, NAME, DESCRIPTION, DUE, REPEAT, TAGS, CARRY, ADD_NOTE, HISTORY }
+private enum class DetailSheet { NONE, NAME, DESCRIPTION, DUE, REPEAT, TAGS, CARRY, ADD_NOTE, EDIT_NOTE, MOVE, HISTORY }
 
 /**
  * One task with everything that belongs to it.
@@ -240,6 +243,13 @@ private fun LoadedTask(
 
     /** The id of the photo shown large; kept as text so it survives rotation. */
     var openPhotoId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    /** The id of the note being edited. */
+    var editingNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    val openMove = {
+        viewModel.loadPlacesToGo()
+        sheet = DetailSheet.MOVE
+    }
     val closeSheet = { sheet = DetailSheet.NONE }
     val copyName = stringResource(R.string.detail_copy_name, task.name)
     val title = stringResource(if (task.repetition != null) R.string.kind_routine else R.string.detail_title)
@@ -287,7 +297,7 @@ private fun LoadedTask(
                     FieldRow(
                         label = stringResource(R.string.detail_part_of),
                         value = parent.name,
-                        onClick = { onOpenTask(parent.id) },
+                        onClick = openMove,
                         icon = Icons.Filled.AccountTree,
                     )
                 }
@@ -354,7 +364,15 @@ private fun LoadedTask(
                 item(key = "notes-title") { SectionTitle(stringResource(R.string.detail_notes)) }
             }
             items(detail.notes, key = { "note-${it.id}" }) { note ->
-                NoteRow(note, today = today, onRemove = { viewModel.removeNote(note) })
+                NoteRow(
+                    note,
+                    today = today,
+                    onEdit = {
+                        editingNoteId = note.id
+                        sheet = DetailSheet.EDIT_NOTE
+                    },
+                    onRemove = { viewModel.removeNote(note) },
+                )
             }
             if (detail.attachments.isNotEmpty()) {
                 item(key = "photos-title") { SectionTitle(stringResource(R.string.detail_photos)) }
@@ -414,6 +432,15 @@ private fun LoadedTask(
                             onClick = { sheet = DetailSheet.CARRY },
                             icon = Icons.Filled.Update,
                         )
+                        /** A task that is part of another says so at the top; one that is not is put under another from here. */
+                        if (detail.parent == null) {
+                            FieldRow(
+                                label = stringResource(R.string.detail_part_of),
+                                value = stringResource(R.string.move_none),
+                                onClick = openMove,
+                                icon = Icons.Filled.AccountTree,
+                            )
+                        }
                     }
                 }
             }
@@ -484,6 +511,7 @@ private fun LoadedTask(
             selected = task.tagIds,
             onToggle = viewModel::toggleTag,
             onCreate = viewModel::createTag,
+            onChangeTag = viewModel::changeTag,
             onRemoveTag = viewModel::removeTag,
             onDismiss = closeSheet,
         )
@@ -496,6 +524,22 @@ private fun LoadedTask(
             onDismiss = closeSheet,
         )
         DetailSheet.HISTORY -> HistorySheet(viewModel, onDismiss = closeSheet)
+        DetailSheet.EDIT_NOTE -> detail.notes.firstOrNull { it.id == editingNoteId }?.let { note ->
+            TextEditSheet(
+                title = stringResource(R.string.detail_edit_note),
+                initial = note.text,
+                hint = stringResource(R.string.detail_note_hint),
+                singleLine = false,
+                onSave = { text -> viewModel.editNote(note, text) },
+                onDismiss = closeSheet,
+            )
+        }
+        DetailSheet.MOVE -> MoveUnderSheet(
+            parent = detail.parent,
+            viewModel = viewModel,
+            onOpenParent = onOpenTask,
+            onDismiss = closeSheet,
+        )
         DetailSheet.ADD_NOTE -> TextEditSheet(
             title = stringResource(R.string.detail_add_note),
             initial = "",
@@ -516,6 +560,37 @@ private fun LoadedTask(
             },
             onDismiss = { openPhotoId = null },
         )
+    }
+}
+
+/**
+ * Where a task belongs: under another task as one of its steps, or on its
+ * own. The task it is under now can be opened from the top of the list.
+ */
+@Composable
+private fun MoveUnderSheet(parent: Task?, viewModel: TaskDetailViewModel, onOpenParent: (TaskId) -> Unit, onDismiss: () -> Unit) {
+    val choices by viewModel.placesToGo.collectAsStateWithLifecycle()
+    val put = { under: TaskId? ->
+        viewModel.putUnder(under)
+        onDismiss()
+    }
+    AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.move_title)) {
+        Column(modifier = Modifier.withinThumbReach().glideScroll()) {
+            if (parent != null) {
+                ActionLine(
+                    text = stringResource(R.string.move_open, parent.name),
+                    onClick = {
+                        onDismiss()
+                        onOpenParent(parent.id)
+                    },
+                    icon = Icons.Filled.AccountTree,
+                )
+                ChoiceRow(title = stringResource(R.string.move_none), onClick = { put(null) })
+            }
+            choices.filter { it.id != parent?.id }.forEach { task ->
+                ChoiceRow(title = task.name, onClick = { put(task.id) })
+            }
+        }
     }
 }
 
@@ -799,12 +874,13 @@ private fun StepLine(step: Task, detail: String, onToggleDone: () -> Unit, onCli
 }
 
 @Composable
-private fun NoteRow(note: Note, today: LocalDate, onRemove: () -> Unit) {
+private fun NoteRow(note: Note, today: LocalDate, onEdit: () -> Unit, onRemove: () -> Unit) {
     val written = Instant.ofEpochMilli(note.stamps.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .fieldCard()
+            .clickable(onClick = onEdit)
             .padding(start = ScreenPadding - FieldCardInset, end = ChipSpacing, top = RowGap / 2, bottom = RowGap / 2),
         verticalAlignment = Alignment.Top,
     ) {

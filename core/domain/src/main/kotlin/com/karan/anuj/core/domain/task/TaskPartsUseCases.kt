@@ -16,6 +16,13 @@ class NoteActions @Inject constructor(
         notes.save(Note(ids.newId(), taskId, trimmed, RecordStamps.created(time.nowMillis())))
     }
 
+    /** Changes what a note says. Blank words are refused and the note kept as it was; a note is taken away by removing it. */
+    suspend fun edit(note: Note, text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty() || trimmed == note.text) return
+        notes.save(note.copy(text = trimmed, stamps = note.stamps.touched(time.nowMillis())))
+    }
+
     suspend fun remove(note: Note) {
         notes.save(note.copy(stamps = note.stamps.deleted(time.nowMillis())))
     }
@@ -41,6 +48,18 @@ class TagActions @Inject constructor(
         val tag = Tag(TagId(ids.newId()), trimmed, colorIndex, RecordStamps.created(time.nowMillis()))
         tags.save(listOf(tag))
         return tag
+    }
+
+    /**
+     * Gives a tag another name or colour. Every task that carries it shows
+     * the change, since tasks hold the tag and not its name. A blank name,
+     * or the name of another tag, is refused.
+     */
+    suspend fun change(tag: Tag, name: String, colorIndex: Int) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        if (tags.getAll().any { it.id != tag.id && it.name.equals(trimmed, ignoreCase = true) }) return
+        tags.save(listOf(tag.copy(name = trimmed, colorIndex = colorIndex, stamps = tag.stamps.touched(time.nowMillis()))))
     }
 
     suspend fun remove(tag: Tag) {
@@ -117,4 +136,6 @@ class TaskPreferencesUseCase @Inject constructor(
     }
 
     suspend fun setTodayLook(look: TodayLook) = repository.setTodayLook(look)
+
+    suspend fun setSort(sort: TaskSort) = repository.setSort(sort)
 }

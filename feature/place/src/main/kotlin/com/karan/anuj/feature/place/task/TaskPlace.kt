@@ -27,11 +27,15 @@ import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.RowGap
+import com.karan.anuj.core.ui.components.TypeField
 import com.karan.anuj.feature.place.R
 import com.karan.anuj.feature.place.platform.PlaceRunner
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 
 @HiltViewModel
@@ -48,11 +52,30 @@ class TaskPlaceViewModel @Inject constructor(
     fun tie(taskId: TaskId, tie: TaskPlace?) {
         runner.launch { actions.tie(taskId, tie) }
     }
+
+    private val _noPosition = MutableStateFlow(false)
+
+    /** True after a place could not be saved because the phone gave no position. */
+    val noPosition: StateFlow<Boolean> = _noPosition.asStateFlow()
+
+    /**
+     * Saves where the phone is now as a place with this name and ties the
+     * task to it, for arriving there. It is the way to give a task a place
+     * while standing in it, without a trip to Settings first.
+     */
+    fun saveHereFor(taskId: TaskId, name: String) {
+        runner.launch {
+            val saved = actions.saveHere(name, isHome = false)
+            _noPosition.value = saved == null
+            if (saved != null) actions.tie(taskId, TaskPlace(taskId, saved.id, PlaceMoment.ARRIVE))
+        }
+    }
 }
 
 /**
- * The "Place" row on a task. It is not drawn until there is a saved place
- * to choose, so a user who does not use places never sees it.
+ * The "Place" row on a task. Its sheet lists the saved places and has a
+ * box that saves the spot the phone is at now under a name, so the first
+ * place can be made from a task.
  *
  * Choosing a place and "when I get there" makes the task come up on
  * arriving. "Before I leave" makes the task a leaving list: going out with
@@ -64,7 +87,7 @@ fun TaskPlaceField(taskId: TaskId, viewModel: TaskPlaceViewModel = hiltViewModel
     val tieFlow = remember(taskId) { viewModel.tieOf(taskId) }
     val tie by tieFlow.collectAsStateWithLifecycle(initialValue = null)
     var open by rememberSaveable { mutableStateOf(false) }
-    if (places.isEmpty()) return
+    val noPosition by viewModel.noPosition.collectAsStateWithLifecycle()
 
     val current = tie
     val place = places.firstOrNull { it.id == current?.placeId }
@@ -82,7 +105,21 @@ fun TaskPlaceField(taskId: TaskId, viewModel: TaskPlaceViewModel = hiltViewModel
 
     if (open) {
         AnujBottomSheet(onDismiss = { open = false }, title = stringResource(R.string.task_place)) {
-            PickOne(
+            TypeField(
+                hint = stringResource(R.string.task_place_save_here),
+                actionIcon = Icons.Filled.LocationOn,
+                actionLabel = stringResource(R.string.places_save_here),
+                onAction = { name -> viewModel.saveHereFor(taskId, name) },
+            )
+            if (noPosition) {
+                Text(
+                    stringResource(R.string.task_place_no_position),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            Spacer(Modifier.height(RowGap))
+            if (places.isNotEmpty()) PickOne(
                 options = listOf<Place?>(null) + places,
                 selected = place,
                 label = { it?.name?.ifBlank { unnamed } ?: stringResource(R.string.task_place_none) },

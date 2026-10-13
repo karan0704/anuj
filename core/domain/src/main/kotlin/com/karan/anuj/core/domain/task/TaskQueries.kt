@@ -177,10 +177,19 @@ class ObserveTaskDetailUseCase @Inject constructor(
 
 class SearchTasksUseCase @Inject constructor(
     private val tasks: TaskRepository,
+    private val tags: TagRepository,
 ) {
+    /**
+     * Tasks whose own words match, and after them the open tasks carrying a
+     * tag whose name starts with one of the words typed: "home" finds what
+     * is tagged Home though no task says so in its name.
+     */
     suspend operator fun invoke(text: String): List<Task> {
         val query = SearchQuery.from(text) ?: return emptyList()
-        return tasks.search(query)
+        val byWords = tasks.search(query)
+        val named = tags.getAll().filter { tag -> query.words.any { tag.name.lowercase().startsWith(it) } }.mapTo(HashSet()) { it.id }
+        val byTag = if (named.isEmpty()) emptyList() else tasks.getOpen().filter { task -> task.tagIds.any { it in named } }
+        return (byWords + byTag).distinctBy { it.id }
     }
 }
 

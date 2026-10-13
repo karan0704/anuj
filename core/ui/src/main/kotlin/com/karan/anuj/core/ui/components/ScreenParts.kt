@@ -363,7 +363,7 @@ fun ValueRow(
 }
 
 /** A switch is drawn smaller than the stock one, to sit with the text beside it; the row around it is what is touched. */
-private const val SWITCH_SCALE = 0.8f
+const val SWITCH_SCALE = 0.8f
 
 /**
  * A setting that is either on or off. The whole row is the touch target,
