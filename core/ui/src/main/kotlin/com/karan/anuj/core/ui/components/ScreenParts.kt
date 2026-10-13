@@ -211,33 +211,28 @@ fun FieldRow(
 }
 
 /**
- * A field that is typed into where it stands, with the one thing done with
- * the words at its end. It is the same card as every other field, edge to
- * edge with them, so a page that mixes fields to tap and a field to type in
- * still reads as one column.
+ * The one box words are typed into, wherever in the app that is: the same
+ * card as every other field, with the hint inside it and room at its end
+ * for whatever is done with the words. The words are kept by whoever uses
+ * it, so a sheet can read them for its own button.
  *
  * @param hint shown while nothing is typed
- * @param actionIcon the thing done with the words, drawn at the end; it is off while the field is empty
- * @param actionLabel what the action is, for a screen reader
- * @param onAction given the words; the field is emptied afterwards and keeps the keyboard, so several can be entered in a row
- * @param card false where the field is the last line of a card drawn round it and other lines, and so draws none itself
+ * @param onDone called when the keyboard's own done key is pressed
+ * @param card false where the box is a line of a card drawn round it and other lines, and so draws none itself
+ * @param lines how many lines it may grow to
+ * @param end what stands at the end of the box: a button for the words, or a microphone
  */
 @Composable
-fun TypeField(
+fun TypeBox(
+    value: String,
+    onValueChange: (String) -> Unit,
     hint: String,
-    actionIcon: ImageVector,
-    actionLabel: String,
-    onAction: (String) -> Unit,
+    onDone: () -> Unit,
     modifier: Modifier = Modifier,
     card: Boolean = true,
+    lines: Int = 1,
+    end: @Composable () -> Unit = {},
 ) {
-    var text by rememberSaveable { mutableStateOf("") }
-    val act = {
-        if (text.isNotBlank()) {
-            onAction(text)
-            text = ""
-        }
-    }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -248,12 +243,13 @@ fun TypeField(
     ) {
         /** The field draws no outline or fill of its own: the card round it is its outline. */
         TextField(
-            value = text,
-            onValueChange = { text = it },
+            value = value,
+            onValueChange = onValueChange,
             placeholder = { Text(hint) },
-            singleLine = true,
+            singleLine = lines == 1,
+            maxLines = lines,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { act() }),
+            keyboardActions = KeyboardActions(onDone = { onDone() }),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent,
                 unfocusedContainerColor = Color.Transparent,
@@ -262,6 +258,37 @@ fun TypeField(
             ),
             modifier = Modifier.weight(1f),
         )
+        end()
+    }
+}
+
+/**
+ * A [TypeBox] that keeps its own words and has the one thing done with
+ * them at its end. The box is emptied afterwards and keeps the keyboard,
+ * so several can be entered in a row.
+ *
+ * @param actionIcon the thing done with the words; it is off while the box is empty
+ * @param actionLabel what the action is, for a screen reader
+ * @param onAction given the words
+ */
+@Composable
+fun TypeField(
+    hint: String,
+    actionIcon: ImageVector,
+    actionLabel: String,
+    onAction: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    card: Boolean = true,
+    lines: Int = 1,
+) {
+    var text by rememberSaveable { mutableStateOf("") }
+    val act = {
+        if (text.isNotBlank()) {
+            onAction(text)
+            text = ""
+        }
+    }
+    TypeBox(value = text, onValueChange = { text = it }, hint = hint, onDone = act, modifier = modifier, card = card, lines = lines) {
         IconButton(onClick = act, enabled = text.isNotBlank()) {
             Icon(actionIcon, contentDescription = actionLabel)
         }

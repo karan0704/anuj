@@ -119,14 +119,21 @@ class UndoCompletionUseCase @Inject constructor(
     }
 }
 
-/** Puts a finished or missed one-off task back on the list. */
+/**
+ * Puts a finished or missed one-off task back on the list, and with it the
+ * steps that were closed by finishing it. Those are told apart by their
+ * moment: ticking a task closes its open steps in the same instant, while a
+ * step ticked by hand earlier has a moment of its own and stays done.
+ */
 class ReopenTaskUseCase @Inject constructor(
     private val tasks: TaskRepository,
     private val editor: TaskEditor,
 ) {
     suspend operator fun invoke(id: TaskId) {
-        val task = tasks.get(id) ?: return
-        editor.apply(listOf(task to task.copy(completedAt = null, missedAt = null)))
+        val subtree = tasks.getSubtree(id).filterNot { it.stamps.isDeleted }
+        val task = subtree.firstOrNull { it.id == id } ?: return
+        val closedWithIt = task.completedAt?.let { moment -> subtree.filter { it.id != id && it.completedAt == moment } }.orEmpty()
+        editor.apply((listOf(task) + closedWithIt).map { it to it.copy(completedAt = null, missedAt = null) })
     }
 }
 

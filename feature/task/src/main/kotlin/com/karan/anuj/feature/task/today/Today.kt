@@ -313,6 +313,10 @@ fun TasksScreen(
             SelectionBar(
                 selection = selection,
                 onSelectAll = { selection.take(everyTask.map { it.id }) },
+                onDone = {
+                    viewModel.completeAll(everyTask.filter { it.id in selection && it.isOpen })
+                    selection.clear()
+                },
                 onDelete = {
                     viewModel.deleteAll(everyTask.filter { it.id in selection })
                     selection.clear()

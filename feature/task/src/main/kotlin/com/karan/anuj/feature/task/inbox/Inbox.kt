@@ -17,7 +17,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,8 +51,10 @@ import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.OneHandList
+import com.karan.anuj.core.ui.components.RowAction
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
+import com.karan.anuj.core.ui.components.TypeField
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.Day
 import com.karan.anuj.feature.task.common.SwipeActions
@@ -125,18 +128,20 @@ fun InboxScreen(
                         trailing = {
                             /** A thought that is really "ring at a time" becomes a reminder and leaves the inbox. */
                             if (onRemind != null) {
-                                AssistChip(
+                                RowAction(
+                                    icon = Icons.Filled.Notifications,
+                                    label = stringResource(R.string.inbox_remind),
                                     onClick = {
                                         onRemind(task.name)
                                         viewModel.delete(task)
                                     },
-                                    label = { Text(stringResource(R.string.inbox_remind)) },
                                     modifier = Modifier.padding(end = ChipSpacing),
                                 )
                             }
-                            AssistChip(
+                            RowAction(
+                                icon = Icons.Filled.Today,
+                                label = stringResource(R.string.task_today),
                                 onClick = { viewModel.moveTo(task, today, countsAsCarry = false) },
-                                label = { Text(stringResource(R.string.task_today)) },
                                 modifier = Modifier.padding(end = ChipSpacing),
                             )
                         },
@@ -145,68 +150,20 @@ fun InboxScreen(
             }
         }
 
-        ThoughtBox(onCapture = viewModel::capture)
+        /** The same box words are typed into everywhere else, standing under the list where the thumb is. */
+        TypeField(
+            hint = stringResource(R.string.inbox_hint),
+            actionIcon = Icons.AutoMirrored.Filled.Send,
+            actionLabel = stringResource(R.string.inbox_send),
+            onAction = viewModel::capture,
+            lines = THOUGHT_LINES,
+            modifier = Modifier.padding(bottom = RowGap / 2),
+        )
     }
 }
 
-private val ThoughtBoxShape = RoundedCornerShape(16.dp)
-private val SendSize = 40.dp
-
-@Composable
-private fun ThoughtBox(onCapture: (String) -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
-    val send = {
-        if (text.isNotBlank()) {
-            onCapture(text)
-            text = ""
-        }
-    }
-
-    /**
-     * The box is a white outlined field floating above the bottom bar, in the
-     * look of every other field. Drawn in the bar's own colour it ran into the
-     * bar and the two read as one block.
-     */
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shape = ThoughtBoxShape,
-        shadowElevation = 4.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.padding(horizontal = RowGap, vertical = RowGap / 2),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(end = ChipSpacing),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            /** The field draws no outline or fill of its own: the box round it is its outline. */
-            TextField(
-                value = text,
-                onValueChange = { text = it },
-                placeholder = { Text(stringResource(R.string.inbox_hint)) },
-                maxLines = 3,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { send() }),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(ChipSpacing))
-            FilledIconButton(
-                onClick = send,
-                enabled = text.isNotBlank(),
-                modifier = Modifier.size(SendSize),
-            ) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.inbox_send))
-            }
-        }
-    }
-}
+/** A thought can run on a little; past this many lines the box scrolls instead of growing. */
+private const val THOUGHT_LINES = 3
 
 @Composable
 private fun EmptyInbox(modifier: Modifier = Modifier) {

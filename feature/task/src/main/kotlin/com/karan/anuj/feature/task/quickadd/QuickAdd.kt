@@ -1,21 +1,14 @@
 package com.karan.anuj.feature.task.quickadd
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,8 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,15 +31,15 @@ import com.karan.anuj.core.domain.task.SuggestTaskNamesUseCase
 import com.karan.anuj.core.domain.task.TaskDraft
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.ui.components.AnujBottomSheet
-import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
+import com.karan.anuj.core.ui.components.TypeBox
 import com.karan.anuj.feature.task.R
-import com.karan.anuj.feature.task.common.DateChips
 import com.karan.anuj.feature.task.common.Day
+import com.karan.anuj.feature.task.common.DayPick
 import com.karan.anuj.feature.task.common.Weekend
 import com.karan.anuj.feature.task.common.WriteScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -59,6 +50,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+private const val SUGGESTIONS_SHOWN = 2
 
 /** What the add button can make. A reminder is made on its own screen, so it is not listed here. */
 enum class AddKind { TASK, ROUTINE }
@@ -153,14 +146,13 @@ fun AddSheet(
  * The fastest way to get a task in: a name, a day, done. Everything else can
  * be set later from the task itself.
  *
- * Names used before are offered as chips; tapping one adds that task at
+ * Names used before are offered as lines; tapping one adds that task at
  * once, so something done regularly takes two taps and no typing.
  *
  * @param parentId set to add a step under an existing task
  * @param defaultDate the day chip that starts selected; null for "No date"
  * @param kind a routine is asked how often it comes round instead of which day
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun QuickAddSheet(
     parentId: TaskId?,
@@ -201,22 +193,18 @@ fun QuickAddSheet(
             },
         ),
     ) {
-        OutlinedTextField(
+        TypeBox(
             value = name,
             onValueChange = { name = it },
-            placeholder = { Text(stringResource(R.string.quick_add_name)) },
+            hint = stringResource(R.string.quick_add_name),
+            onDone = { add(name) },
+            modifier = Modifier.focusRequester(focus),
             /** Say the name instead of typing it. */
-            trailingIcon = { LocalVoiceInput.current { spoken -> name = spoken } },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { add(name) }),
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusRequester(focus),
+            end = { LocalVoiceInput.current { spoken -> name = spoken } },
         )
         Spacer(Modifier.height(RowGap))
         when (kind) {
-            AddKind.TASK -> DateChips(date = date, today = today, onChange = { dateDay = it?.toEpochDay() })
+            AddKind.TASK -> DayPick(date = date, today = today, onChange = { dateDay = it?.toEpochDay() })
             AddKind.ROUTINE -> PickOne(
                 options = Rhythm.entries,
                 selected = rhythm,
@@ -229,10 +217,13 @@ fun QuickAddSheet(
         if (suggestions.isNotEmpty() && kind == AddKind.TASK) {
             Spacer(Modifier.height(RowGap))
             Text(stringResource(R.string.quick_add_suggestions), style = MaterialTheme.typography.titleSmall)
-            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
-                suggestions.forEach { suggestion ->
-                    AssistChip(onClick = { add(suggestion) }, label = { Text(suggestion) })
-                }
+            /** The newest few only: each is a line to tap, and a long list would push the button under the keyboard. */
+            suggestions.take(SUGGESTIONS_SHOWN).forEach { suggestion ->
+                ChoiceRow(
+                    title = suggestion,
+                    leading = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    onClick = { add(suggestion) },
+                )
             }
         }
 

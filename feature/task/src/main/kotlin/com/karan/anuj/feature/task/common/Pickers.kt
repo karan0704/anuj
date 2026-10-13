@@ -1,23 +1,24 @@
 package com.karan.anuj.feature.task.common
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -33,24 +34,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
 import com.karan.anuj.core.domain.task.CarryOverRule
 import com.karan.anuj.core.domain.task.DayParts
 import com.karan.anuj.core.domain.task.Repetition
 import com.karan.anuj.core.ui.components.AnujBottomSheet
-import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.ChoiceLineHeight
 import com.karan.anuj.core.ui.components.ClockDialog
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
+import com.karan.anuj.core.ui.components.SmallAction
 import com.karan.anuj.core.ui.components.Stepper
+import com.karan.anuj.core.ui.components.WheelPicker
 import com.karan.anuj.core.ui.components.glideScroll
 import com.karan.anuj.core.ui.components.withinThumbReach
 import com.karan.anuj.feature.task.R
@@ -109,14 +113,16 @@ fun TimePickDialog(initial: LocalTime, onPicked: (LocalTime) -> Unit, onDismiss:
     )
 }
 
+/** One day on the wheel of days: a named day, a day picked from the calendar, or none. */
+private data class DayChoice(val date: LocalDate?, val label: String)
+
 /**
- * Chips for the day: the near days by name, "No date" where allowed, and a
- * calendar behind "Pick a date". A date that is none of the named ones gets
- * its own selected chip so the current choice is always visible.
+ * The day, on a wheel: the near days by name and "No date" where allowed.
+ * Any other day is picked from the calendar behind "Pick a date", and is
+ * then a line of the wheel too, so the current choice is always on it.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DateChips(
+fun DayPick(
     date: LocalDate?,
     today: LocalDate,
     onChange: (LocalDate?) -> Unit,
@@ -125,25 +131,23 @@ fun DateChips(
 ) {
     var showCalendar by rememberSaveable { mutableStateOf(false) }
     val named = listOf(
-        today to stringResource(R.string.task_today),
-        today.plusDays(1) to stringResource(R.string.task_tomorrow),
-        today.plusWeeks(1) to stringResource(R.string.task_next_week),
-        today.plusMonths(1) to stringResource(R.string.task_next_month),
+        DayChoice(today, stringResource(R.string.task_today)),
+        DayChoice(today.plusDays(1), stringResource(R.string.task_tomorrow)),
+        DayChoice(today.plusWeeks(1), stringResource(R.string.task_next_week)),
+        DayChoice(today.plusMonths(1), stringResource(R.string.task_next_month)),
     )
+    val other = date?.takeIf { day -> named.none { it.date == day } }?.let { DayChoice(it, dateLabel(it, today)) }
+    val none = DayChoice(null, stringResource(R.string.task_no_date)).takeIf { allowNoDate }
+    val choices = named + listOfNotNull(other, none)
 
-    FlowRow(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
-        named.forEach { (day, label) ->
-            FilterChip(selected = date == day, onClick = { onChange(day) }, label = { Text(label) })
-        }
-        if (date != null && named.none { it.first == date }) {
-            FilterChip(selected = true, onClick = { showCalendar = true }, label = { Text(dateLabel(date, today)) })
-        }
-        if (allowNoDate) {
-            FilterChip(selected = date == null, onClick = {
-                onChange(null)
-            }, label = { Text(stringResource(R.string.task_no_date)) })
-        }
-        AssistChip(onClick = { showCalendar = true }, label = { Text(stringResource(R.string.task_pick_date)) })
+    Column(modifier = modifier.fillMaxWidth()) {
+        WheelPicker(
+            options = choices,
+            selected = choices.firstOrNull { it.date == date } ?: choices.first(),
+            label = { it.label },
+            onSelect = { onChange(it.date) },
+        )
+        SmallAction(stringResource(R.string.task_pick_date), onClick = { showCalendar = true }, modifier = Modifier.padding(top = RowGap / 2))
     }
 
     if (showCalendar) {
@@ -151,9 +155,12 @@ fun DateChips(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** One time on the wheel of times: a named part of the day, a time picked from the clock, or none. */
+private data class TimeChoice(val time: LocalTime?, val label: String)
+
+/** The time, on a wheel, in the same way as [DayPick]: the parts of the day by name, "No time", and a clock behind "Pick a time". */
 @Composable
-fun TimeChips(
+fun TimePick(
     time: LocalTime?,
     onChange: (LocalTime?) -> Unit,
     modifier: Modifier = Modifier,
@@ -161,23 +168,22 @@ fun TimeChips(
 ) {
     var showClock by rememberSaveable { mutableStateOf(false) }
     val named = listOf(
-        parts.morning to stringResource(R.string.task_morning),
-        parts.afternoon to stringResource(R.string.task_afternoon),
-        parts.evening to stringResource(R.string.task_evening),
-        parts.night to stringResource(R.string.task_night),
+        TimeChoice(parts.morning, stringResource(R.string.task_morning)),
+        TimeChoice(parts.afternoon, stringResource(R.string.task_afternoon)),
+        TimeChoice(parts.evening, stringResource(R.string.task_evening)),
+        TimeChoice(parts.night, stringResource(R.string.task_night)),
     )
+    val other = time?.takeIf { clock -> named.none { it.time == clock } }?.let { TimeChoice(it, timeLabel(it)) }
+    val choices = listOf(TimeChoice(null, stringResource(R.string.task_no_time))) + named + listOfNotNull(other)
 
-    FlowRow(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
-        named.forEach { (clock, label) ->
-            FilterChip(selected = time == clock, onClick = { onChange(clock) }, label = { Text(label) })
-        }
-        if (time != null && named.none { it.first == time }) {
-            FilterChip(selected = true, onClick = { showClock = true }, label = { Text(timeLabel(time)) })
-        }
-        FilterChip(selected = time == null, onClick = {
-            onChange(null)
-        }, label = { Text(stringResource(R.string.task_no_time)) })
-        AssistChip(onClick = { showClock = true }, label = { Text(stringResource(R.string.task_pick_time)) })
+    Column(modifier = modifier.fillMaxWidth()) {
+        WheelPicker(
+            options = choices,
+            selected = choices.firstOrNull { it.time == time } ?: choices.first(),
+            label = { it.label },
+            onSelect = { onChange(it.time) },
+        )
+        SmallAction(stringResource(R.string.task_pick_time), onClick = { showClock = true }, modifier = Modifier.padding(top = RowGap / 2))
     }
 
     if (showClock) {
@@ -197,27 +203,47 @@ fun DueSheet(
     dayParts: DayParts = DayParts(),
 ) {
     AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.detail_when)) {
-        DateChips(date, today, onDateChange, allowNoDate = allowNoDate)
+        DayPick(date, today, onDateChange, allowNoDate = allowNoDate)
         Spacer(Modifier.height(RowGap))
-        TimeChips(time, onTimeChange, parts = dayParts)
+        TimePick(time, onTimeChange, parts = dayParts)
         Spacer(Modifier.height(RowGap))
         PrimaryButton(text = stringResource(R.string.task_ok), onClick = onDismiss)
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+private val DayToggleSize = 36.dp
+
+/**
+ * The seven days of the week as a row of round marks, each switched on or
+ * off by a tap: the same marks the week strip is made of, filled where the
+ * day is chosen.
+ */
 @Composable
-fun WeekdayChips(selected: Set<DayOfWeek>, onToggle: (DayOfWeek) -> Unit, modifier: Modifier = Modifier) {
-    FlowRow(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
+fun WeekdayToggles(selected: Set<DayOfWeek>, onToggle: (DayOfWeek) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier = modifier.fillMaxWidth().padding(vertical = RowGap / 2), horizontalArrangement = Arrangement.SpaceBetween) {
         DayOfWeek.entries.forEach { day ->
-            FilterChip(selected = day in selected, onClick = { onToggle(day) }, label = { Text(day.shortName()) })
+            val on = day in selected
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(DayToggleSize)
+                    .clip(CircleShape)
+                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                    .toggleable(value = on, role = Role.Checkbox, onValueChange = { onToggle(day) }),
+            ) {
+                Text(
+                    day.shortName().take(2),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
 
 private fun <T> Set<T>.toggled(item: T): Set<T> = if (item in this) this - item else this + item
 
-/** The named repeat choices offered as chips. */
+/** The named repeat choices, offered on a wheel. */
 private enum class RepeatPreset { NEVER, DAILY, WEEKDAYS, WEEKLY, MONTHLY, YEARLY }
 
 private fun presetOf(rule: Repetition?, daysOff: Set<DayOfWeek>): RepeatPreset = when (rule) {
@@ -232,7 +258,6 @@ private fun presetOf(rule: Repetition?, daysOff: Set<DayOfWeek>): RepeatPreset =
  * @param anchor the day the task is due on; a weekly, monthly or yearly
  * rhythm starts from this day's weekday or date
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RepeatSheet(
     rule: Repetition?,
@@ -245,38 +270,33 @@ fun RepeatSheet(
 
     AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.detail_repeat)) {
         Column(modifier = Modifier.withinThumbReach().glideScroll()) {
-            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
-                RepeatPreset.entries.forEach { option ->
-                    FilterChip(
-                        selected = option == preset,
-                        onClick = {
-                            when (option) {
-                                RepeatPreset.NEVER -> onChange(null, daysOff)
-                                /** Leaving "Weekdays" for "Every day" brings the weekend back. */
-                                RepeatPreset.DAILY -> onChange(Repetition.Daily(), if (preset == RepeatPreset.WEEKDAYS) emptySet() else daysOff)
-                                RepeatPreset.WEEKDAYS -> onChange(Repetition.Daily(), Weekend)
-                                RepeatPreset.WEEKLY -> onChange(Repetition.Weekly(days = setOf(anchor.dayOfWeek)), daysOff)
-                                RepeatPreset.MONTHLY -> onChange(Repetition.Monthly(dayOfMonth = anchor.dayOfMonth), daysOff)
-                                RepeatPreset.YEARLY -> onChange(Repetition.Yearly(month = anchor.monthValue, dayOfMonth = anchor.dayOfMonth), daysOff)
-                            }
-                        },
-                        label = {
-                            Text(
-                                stringResource(
-                                    when (option) {
-                                        RepeatPreset.NEVER -> R.string.repeat_never
-                                        RepeatPreset.DAILY -> R.string.repeat_daily
-                                        RepeatPreset.WEEKDAYS -> R.string.repeat_weekdays
-                                        RepeatPreset.WEEKLY -> R.string.repeat_weekly
-                                        RepeatPreset.MONTHLY -> R.string.repeat_monthly
-                                        RepeatPreset.YEARLY -> R.string.repeat_yearly
-                                    },
-                                ),
-                            )
+            WheelPicker(
+                options = RepeatPreset.entries,
+                selected = preset,
+                label = { option ->
+                    stringResource(
+                        when (option) {
+                            RepeatPreset.NEVER -> R.string.repeat_never
+                            RepeatPreset.DAILY -> R.string.repeat_daily
+                            RepeatPreset.WEEKDAYS -> R.string.repeat_weekdays
+                            RepeatPreset.WEEKLY -> R.string.repeat_weekly
+                            RepeatPreset.MONTHLY -> R.string.repeat_monthly
+                            RepeatPreset.YEARLY -> R.string.repeat_yearly
                         },
                     )
-                }
-            }
+                },
+                onSelect = { option ->
+                    when (option) {
+                        RepeatPreset.NEVER -> onChange(null, daysOff)
+                        /** Leaving "Weekdays" for "Every day" brings the weekend back. */
+                        RepeatPreset.DAILY -> onChange(Repetition.Daily(), if (preset == RepeatPreset.WEEKDAYS) emptySet() else daysOff)
+                        RepeatPreset.WEEKDAYS -> onChange(Repetition.Daily(), Weekend)
+                        RepeatPreset.WEEKLY -> onChange(Repetition.Weekly(days = setOf(anchor.dayOfWeek)), daysOff)
+                        RepeatPreset.MONTHLY -> onChange(Repetition.Monthly(dayOfMonth = anchor.dayOfMonth), daysOff)
+                        RepeatPreset.YEARLY -> onChange(Repetition.Yearly(month = anchor.monthValue, dayOfMonth = anchor.dayOfMonth), daysOff)
+                    }
+                },
+            )
 
             if (rule != null) {
                 Spacer(Modifier.height(RowGap))
@@ -310,7 +330,7 @@ fun RepeatSheet(
                 if (rule is Repetition.Weekly) {
                     Spacer(Modifier.height(RowGap))
                     Text(stringResource(R.string.repeat_on), style = MaterialTheme.typography.titleSmall)
-                    WeekdayChips(rule.days, onToggle = { onChange(rule.copy(days = rule.days.toggled(it)), daysOff) })
+                    WeekdayToggles(rule.days, onToggle = { onChange(rule.copy(days = rule.days.toggled(it)), daysOff) })
                 }
 
                 Spacer(Modifier.height(RowGap))
@@ -320,7 +340,7 @@ fun RepeatSheet(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                WeekdayChips(daysOff, onToggle = { onChange(rule, daysOff.toggled(it)) })
+                WeekdayToggles(daysOff, onToggle = { onChange(rule, daysOff.toggled(it)) })
             }
 
             Spacer(Modifier.height(RowGap))

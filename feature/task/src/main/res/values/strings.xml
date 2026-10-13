@@ -108,6 +108,8 @@
         <item quantity="other">%d selected</item>
     </plurals>
     <string name="tasks_select_all">Select all</string>
+    <string name="tasks_done_selected">Finish the selected tasks</string>
+    <string name="tasks_done_message">Tasks done: %1$s</string>
     <string name="tasks_delete_selected">Move the selected tasks to the trash</string>
     <string name="tasks_selection_close">Stop selecting</string>
     <string name="tasks_shown">Shown</string>

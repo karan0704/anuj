@@ -117,6 +117,34 @@ class TaskLifecycleTest {
     }
 
     @Test
+    fun `reopening a task reopens the steps it closed and leaves a step ticked earlier done`() = runTest {
+        world.given("parent")
+        world.given("child", parent = "parent")
+        world.given("done before", parent = "parent", completedAt = 10)
+        complete(TaskId("parent"), today = MONDAY)
+
+        reopen(TaskId("parent"))
+
+        assertTrue(world.tasks.task("parent").isOpen)
+        assertTrue(world.tasks.task("child").isOpen)
+        assertEquals(10L, world.tasks.task("done before").completedAt)
+    }
+
+    @Test
+    fun `steps put in an order keep it, ahead of one never placed, and the order leaves no history`() = runTest {
+        world.given("parent")
+        world.given("a", parent = "parent")
+        world.given("b", parent = "parent")
+        world.given("c", parent = "parent")
+
+        ReorderStepsUseCase(world.tasks, world.clock)(listOf(TaskId("c"), TaskId("a")))
+
+        val steps = world.tasks.all.filter { it.parentId == TaskId("parent") }.sortedWith(TaskTree.treeOrder)
+        assertEquals(listOf("c", "a", "b"), steps.map { it.id.value })
+        assertTrue(world.history.recorded.isEmpty())
+    }
+
+    @Test
     fun `completing an already finished task does nothing`() = runTest {
         world.given("t", completedAt = 10)
 

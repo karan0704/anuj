@@ -12,7 +12,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +38,7 @@ import com.karan.anuj.core.domain.task.TaskTree
 import com.karan.anuj.core.domain.task.withoutUnsorted
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceRow
+import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.MoreRow
 import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.ScreenPadding
@@ -157,8 +157,12 @@ class LaterTasks internal constructor(
     private val today get() = state.day.date
     private val tagsById = state.tags.associateBy { it.id }
 
-    /** Every task in the tree, for doing one thing to several of them. */
-    val tasks: List<Task> get() = state.rows.map { it.task }
+    /**
+     * Every task in the tree that can be seen, for doing one thing to several
+     * of them. While "Later" is closed there are none: "select all" must not
+     * take tasks that are out of sight.
+     */
+    val tasks: List<Task> get() = if (open || state.tagFilter != null) state.rows.map { it.task } else emptyList()
 
     /** True once the tree has been read and holds no task at all. */
     val isEmpty: Boolean get() = state.loaded && state.rows.isEmpty()
@@ -191,13 +195,11 @@ class LaterTasks internal constructor(
         /** A chosen tag is shown as the one thing narrowing the list, with its own way out. */
         if (filter != null) {
             item(key = "tag-filter") {
-                InputChip(
-                    selected = true,
+                FieldRow(
+                    label = stringResource(R.string.tasks_filter_tag),
+                    value = filter.name,
                     onClick = { viewModel.setTagFilter(null) },
-                    label = { Text(filter.name) },
-                    leadingIcon = { TagDot(filter.colorIndex) },
-                    trailingIcon = { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.tasks_filter_clear)) },
-                    modifier = Modifier.padding(horizontal = ScreenPadding),
+                    icon = Icons.Filled.Close,
                 )
             }
         }

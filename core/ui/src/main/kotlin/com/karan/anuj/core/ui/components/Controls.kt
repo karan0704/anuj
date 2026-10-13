@@ -93,6 +93,29 @@ fun SecondaryButton(
     }
 }
 
+private val RowActionSize: Dp = 36.dp
+
+/**
+ * A thing done to a row, as a small round icon at the row's end. A row
+ * with two or three of them stays one line; the same things as words in
+ * outlined boxes made each row a line of buttons.
+ *
+ * @param label what it does, for a screen reader
+ */
+@Composable
+fun RowAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(RowActionSize)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+    ) {
+        Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(RowActionSize / 2))
+    }
+}
+
 private val SmallActionShape = RoundedCornerShape(50)
 
 /**

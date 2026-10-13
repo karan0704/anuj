@@ -7,18 +7,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -32,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -40,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.karan.anuj.core.domain.task.Tag
 import com.karan.anuj.core.domain.task.TagId
 import com.karan.anuj.core.ui.components.AnujBottomSheet
-import com.karan.anuj.core.ui.components.ChipSpacing
+import com.karan.anuj.core.ui.components.ChoiceLineHeight
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.SecondaryButton
@@ -76,29 +79,29 @@ fun TagsSheet(
 
     AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.tags_title)) {
         Column(modifier = Modifier.withinThumbReach().glideScroll()) {
-            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
-                allTags.forEach { tag ->
-                    if (removing) {
-                        InputChip(
-                            selected = false,
-                            onClick = { onRemoveTag(tag) },
-                            label = { Text(tag.name) },
-                            leadingIcon = { TagDot(tag.colorIndex) },
-                            trailingIcon = {
-                                Icon(
-                                    Icons.Filled.Close,
-                                    contentDescription = stringResource(R.string.tags_remove, tag.name),
-                                    modifier = Modifier.size(18.dp),
-                                )
+            /** A line per tag: its colour, its name, and a box to tick it on the task, or a cross while tags are being removed. */
+            allTags.forEach { tag ->
+                val on = tag.id in selected
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(RowGap),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = ChoiceLineHeight)
+                        .then(
+                            if (removing) {
+                                Modifier.clickable(role = Role.Button) { onRemoveTag(tag) }
+                            } else {
+                                Modifier.toggleable(value = on, role = Role.Checkbox, onValueChange = { onToggle(tag.id) })
                             },
-                        )
+                        ),
+                ) {
+                    TagDot(tag.colorIndex)
+                    Text(tag.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    if (removing) {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.tags_remove, tag.name))
                     } else {
-                        FilterChip(
-                            selected = tag.id in selected,
-                            onClick = { onToggle(tag.id) },
-                            label = { Text(tag.name) },
-                            leadingIcon = { TagDot(tag.colorIndex) },
-                        )
+                        Checkbox(checked = on, onCheckedChange = null)
                     }
                 }
             }

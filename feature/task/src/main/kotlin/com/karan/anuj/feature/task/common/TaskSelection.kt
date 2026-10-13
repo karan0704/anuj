@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
@@ -33,7 +34,7 @@ import com.karan.anuj.feature.task.R
  * phone's usual long press on purpose: a list that is scrolled and swiped
  * all day should not start selecting from a thumb that rested a moment.
  */
-const val HOLD_TO_SELECT_MILLIS = 2_000L
+const val HOLD_TO_SELECT_MILLIS = 800L
 
 /**
  * The tasks picked for doing one thing to all of them. It starts when a row
@@ -64,13 +65,14 @@ class TaskSelection {
 
 /**
  * What is shown at the foot of a list while tasks are selected: how many,
- * a way to take every row, the one action, and the way out. The back button
+ * a way to take every row, the two things done to them (finish, trash), and the way out. The back button
  * also ends the selection instead of leaving the screen.
  */
 @Composable
 fun SelectionBar(
     selection: TaskSelection,
     onSelectAll: () -> Unit,
+    onDone: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -82,6 +84,9 @@ fun SelectionBar(
                 style = MaterialTheme.typography.labelLarge,
             )
             TextButton(onClick = onSelectAll) { Text(stringResource(R.string.tasks_select_all)) }
+            IconButton(onClick = onDone) {
+                Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.tasks_done_selected))
+            }
             IconButton(onClick = onDelete) {
                 Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.tasks_delete_selected))
             }
