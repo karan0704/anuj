@@ -18,13 +18,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.karan.anuj.core.domain.task.Tag
 import com.karan.anuj.core.domain.task.TagId
+import com.karan.anuj.core.ui.components.ActionLine
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceLineHeight
 import com.karan.anuj.core.ui.components.PrimaryButton
@@ -106,9 +108,11 @@ fun TagsSheet(
                 }
             }
             if (allTags.isNotEmpty()) {
-                TextButton(onClick = { removing = !removing }) {
-                    Text(stringResource(if (removing) R.string.tags_manage_done else R.string.tags_manage))
-                }
+                ActionLine(
+                    text = stringResource(if (removing) R.string.tags_manage_done else R.string.tags_manage),
+                    onClick = { removing = !removing },
+                    icon = if (removing) Icons.Filled.Check else Icons.Filled.Edit,
+                )
             }
 
             Spacer(Modifier.height(RowGap))

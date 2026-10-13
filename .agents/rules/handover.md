@@ -310,3 +310,9 @@ The plan is the lettered table in `features.md`, "Work Agreed On 2026-10-06".
 * **Voice is paused until phase 10** by the developer's decision. Leave the voice code as it is. Not to be worked on unless he asks: speech with the internet off (the cause is known: `PhoneSpeechEngine` sets neither `EXTRA_PREFER_OFFLINE` nor a language, so the phone picks a language with no offline pack), calling a contact by voice, choosing the voice, renaming the app after the assistant, reading another app's screen aloud.
 * **Unanswered**: which "Life Reset" app he meant as a design reference (the others were Structured, Taskito and Me+).
 * **Asked for, not scheduled**: a small cartoon companion that talks about the tasks; OCR (phase 6); missed-call follow-up.
+
+**ADDED LATE ON 2026-10-13: NO CHIPS AND NO WORD BUTTONS ON PAGES.**
+* He asked for every word button to go and every chip to go, everywhere. There is now no chip in the app. A thing done from a page or sheet is `ActionLine` (a small round icon and words, in `Controls.kt`), `RowAction` (a round icon at a row's end) or an icon in the bar.
+* Changed for this: regular reminders (ready-made reminders, add a time, add under a heading, gap per time), reminder settings, the Reminder check, Places, the trash (restore and empty are icons), tags, the selection bar, the tracker add sheet, a photo shown large.
+* **Left as words on purpose:** OK and Cancel in dialogs, the clock and the calendar; Pause and Finish in a meditation session; the main button of a sheet (`PrimaryButton`, `SecondaryButton`); the assistant's suggested sentences (voice is paused). He has not been asked about these.
+* The walk-through test and the architecture tests pass; the debug build of this state is installed.

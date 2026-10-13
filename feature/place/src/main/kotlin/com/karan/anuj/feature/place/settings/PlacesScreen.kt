@@ -11,10 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,7 @@ import com.karan.anuj.core.domain.place.PlaceKind
 import com.karan.anuj.core.domain.place.PlaceMoment
 import com.karan.anuj.core.domain.place.PlaceSettings
 import com.karan.anuj.core.domain.place.TrackPlacesUseCase
+import com.karan.anuj.core.ui.components.ActionLine
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.GroupGap
@@ -220,9 +222,12 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
                 onClick = viewModel::checkNow,
                 valueFirst = true,
             )
-            TextButton(onClick = { sheet = PlacesSheet.SAVE_HERE }, modifier = Modifier.padding(horizontal = RowGap)) {
-                Text(stringResource(R.string.places_save_here))
-            }
+            ActionLine(
+                text = stringResource(R.string.places_save_here),
+                onClick = { sheet = PlacesSheet.SAVE_HERE },
+                icon = Icons.Filled.LocationOn,
+                modifier = Modifier.padding(horizontal = RowGap),
+            )
         }
 
         PlaceGroup(R.string.places_group_noticed, state.places.filter { it.kind == PlaceKind.NOTICED }) { place ->

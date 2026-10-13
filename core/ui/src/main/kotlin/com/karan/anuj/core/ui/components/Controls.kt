@@ -103,6 +103,34 @@ fun SecondaryButton(
     }
 }
 
+/**
+ * Something that can be done from where it stands on a page or a sheet, as
+ * a short line: a small round icon and what it does. It takes the place
+ * of a word in an outlined box, so a page has one kind of thing to tap for
+ * an action and its icon says which kind it is before the words are read.
+ */
+@Composable
+fun ActionLine(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector = Icons.Filled.Add) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RowGap),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(RowGap))
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = ChoiceLineHeight)
+            .padding(horizontal = RowGap),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(RowActionSize * 3 / 4).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(RowActionSize / 2))
+        }
+        Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
 private val RowActionSize: Dp = 36.dp
 
 /**

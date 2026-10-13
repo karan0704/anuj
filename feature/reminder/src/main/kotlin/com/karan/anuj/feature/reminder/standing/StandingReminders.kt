@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
@@ -45,6 +47,7 @@ import com.karan.anuj.core.domain.reminder.ReminderStyle
 import com.karan.anuj.core.domain.reminder.StandingPresets
 import com.karan.anuj.core.domain.reminder.StandingReminderDraft
 import com.karan.anuj.core.domain.reminder.StandingRemindersUseCase
+import com.karan.anuj.core.ui.components.ActionLine
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.ClockDialog
@@ -216,22 +219,17 @@ fun StandingRemindersScreen(
             item(key = "heading-$heading") { SectionTitle(heading) }
             items(members, key = { it.id.value }) { row(it) }
             item(key = "add-under-$heading") {
-                AssistChip(
+                ActionLine(
+                    text = stringResource(R.string.regular_add_under, heading),
                     onClick = { viewModel.add(StandingPresets.custom.copy(groupName = heading)) },
-                    label = { Text(stringResource(R.string.regular_add_under, heading)) },
-                    modifier = Modifier.padding(horizontal = ScreenPadding),
+                    modifier = Modifier.padding(horizontal = RowGap),
                 )
             }
         }
         item(key = "add") {
-            Column(modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap)) {
-                GroupLabel(stringResource(R.string.regular_add))
-                Row(horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
-                    Presets.take(2).forEach { PresetChip(it, viewModel::add) }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
-                    Presets.drop(2).forEach { PresetChip(it, viewModel::add) }
-                }
+            Column(modifier = Modifier.padding(horizontal = RowGap, vertical = RowGap)) {
+                Column(modifier = Modifier.padding(horizontal = RowGap)) { GroupLabel(stringResource(R.string.regular_add)) }
+                Presets.forEach { PresetLine(it, viewModel::add) }
             }
         }
     }
@@ -253,9 +251,10 @@ fun StandingRemindersScreen(
     }
 }
 
+/** One ready-made reminder, as a line that adds it. */
 @Composable
-private fun PresetChip(preset: Preset, onAdd: (StandingReminderDraft) -> Unit) {
-    AssistChip(onClick = { onAdd(preset.draft) }, label = { Text(stringResource(preset.label)) })
+private fun PresetLine(preset: Preset, onAdd: (StandingReminderDraft) -> Unit) {
+    ActionLine(stringResource(preset.label), onClick = { onAdd(preset.draft) })
 }
 
 @Composable
@@ -364,7 +363,7 @@ private fun StandingEditorSheet(
                         /** The last time cannot be removed: a reminder with no time would never go off. */
                         onToggle = { time -> if (schedule.times.size > 1) setSchedule(schedule.copy(times = schedule.times - time)) },
                     )
-                    AssistChip(onClick = { clock = ClockFor.NEW_TIME }, label = { Text(stringResource(R.string.reminder_add_time)) })
+                    ActionLine(stringResource(R.string.reminder_add_time), onClick = { clock = ClockFor.NEW_TIME })
                 }
                 is ReminderSchedule.Every -> {
                     GroupLabel(stringResource(R.string.regular_gap))
@@ -443,7 +442,11 @@ private fun StandingEditorSheet(
                 onChange = { nagging -> onChange { it.copy(nagging = nagging) } },
             )
             if (schedule is ReminderSchedule.AtTimes && reminder.nagging != null && schedule.times.size > 1) {
-                AssistChip(onClick = { gapsOpen = !gapsOpen }, label = { Text(stringResource(R.string.regular_gap_per_time)) })
+                ActionLine(
+                    text = stringResource(R.string.regular_gap_per_time),
+                    onClick = { gapsOpen = !gapsOpen },
+                    icon = if (gapsOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                )
                 if (gapsOpen) {
                     schedule.times.sorted().forEach { time ->
                         GroupLabel(stringResource(R.string.regular_gap_at, clockLabel(time)))

@@ -8,12 +8,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -83,7 +83,9 @@ fun SelectionBar(
                 pluralStringResource(R.plurals.tasks_selected, selection.ids.size, selection.ids.size),
                 style = MaterialTheme.typography.labelLarge,
             )
-            TextButton(onClick = onSelectAll) { Text(stringResource(R.string.tasks_select_all)) }
+            IconButton(onClick = onSelectAll) {
+                Icon(Icons.Filled.SelectAll, contentDescription = stringResource(R.string.tasks_select_all))
+            }
             IconButton(onClick = onDone) {
                 Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.tasks_done_selected))
             }

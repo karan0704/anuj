@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,7 +30,6 @@ import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +63,7 @@ import com.karan.anuj.core.domain.track.Tracker
 import com.karan.anuj.core.domain.track.goalOf
 import com.karan.anuj.core.domain.track.size
 import com.karan.anuj.core.ui.components.ActionDock
+import com.karan.anuj.core.ui.components.ActionLine
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.DockAction
@@ -332,13 +331,11 @@ internal fun AddSheet(
     AnujBottomSheet(onDismiss = onClose, title = stringResource(words.name)) {
         Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {
             if (tracker.quickAmounts.size > 1) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
+                Column {
                     tracker.quickAmounts.forEach { amount ->
-                        AssistChip(
+                        ActionLine(
+                            text = stringResource(R.string.track_add_amount, pluralStringResource(words.unit, amount.toInt(), AmountFormat.format(amount))),
                             onClick = { onAmount(amount) },
-                            label = {
-                                Text(stringResource(R.string.track_add_amount, pluralStringResource(words.unit, amount.toInt(), AmountFormat.format(amount))))
-                            },
                         )
                     }
                 }

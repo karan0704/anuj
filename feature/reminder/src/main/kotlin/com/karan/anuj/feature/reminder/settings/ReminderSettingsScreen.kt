@@ -9,7 +9,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +33,7 @@ import com.karan.anuj.core.domain.reminder.Delivery
 import com.karan.anuj.core.domain.reminder.ReminderCategory
 import com.karan.anuj.core.domain.reminder.ReminderSettings
 import com.karan.anuj.core.domain.reminder.ReminderSettingsUseCase
+import com.karan.anuj.core.ui.components.ActionLine
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ClockDialog
 import com.karan.anuj.core.ui.components.FieldRow
@@ -230,7 +230,7 @@ fun NotificationSettingsScreen(
                 label = { clockLabel(it) },
                 onToggle = { time -> viewModel.update { it.copy(summaryTimes = it.summaryTimes - time) } },
             )
-            AssistChip(onClick = { clock = ClockFor.SUMMARY }, label = { Text(stringResource(R.string.reminder_add_time)) })
+            ActionLine(stringResource(R.string.reminder_add_time), onClick = { clock = ClockFor.SUMMARY })
         }
         OpenSheet.AUTO_REPEAT -> ChipSheet(stringResource(R.string.auto_repeat_title), closeSheet) {
             NaggingPicker(

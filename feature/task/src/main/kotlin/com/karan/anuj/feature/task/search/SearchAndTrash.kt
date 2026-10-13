@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.RestoreFromTrash
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -145,7 +147,9 @@ fun TrashScreen(
         onBack = onBack,
         actions = {
             if (!list.isNullOrEmpty()) {
-                TextButton(onClick = { confirmingAll = true }) { Text(stringResource(R.string.trash_empty_all)) }
+                IconButton(onClick = { confirmingAll = true }) {
+                    Icon(Icons.Filled.DeleteSweep, contentDescription = stringResource(R.string.trash_empty_all))
+                }
             }
         },
     ) {
@@ -183,7 +187,9 @@ fun TrashScreen(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { viewModel.restore(task.id) }) { Text(stringResource(R.string.trash_restore)) }
+                    IconButton(onClick = { viewModel.restore(task.id) }) {
+                        Icon(Icons.Filled.RestoreFromTrash, contentDescription = stringResource(R.string.trash_restore))
+                    }
                     IconButton(onClick = { confirmingId = task.id.value }) {
                         Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.trash_delete_forever))
                     }

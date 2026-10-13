@@ -316,7 +316,7 @@ class AppJourneyTest {
         tapLabel("Menu")
         tapText("Trash")
         waitForText("Buy milk")
-        tapText("Restore")
+        tapLabel("Restore")
         waitForText("Trash is empty")
         tapLabel("Back")
         waitForText("Buy milk")

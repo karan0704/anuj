@@ -51,7 +51,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -867,8 +866,12 @@ private fun rememberPhotoActions(viewModel: TaskDetailViewModel): PhotoActions {
 private fun PhotoDialog(path: String, onRemove: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.detail_photo_close)) } },
-        dismissButton = { TextButton(onClick = onRemove) { Text(stringResource(R.string.task_remove)) } },
+        confirmButton = {
+            IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.detail_photo_close)) }
+        },
+        dismissButton = {
+            IconButton(onClick = onRemove) { Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.task_remove)) }
+        },
         text = {
             AsyncImage(
                 model = File(path),

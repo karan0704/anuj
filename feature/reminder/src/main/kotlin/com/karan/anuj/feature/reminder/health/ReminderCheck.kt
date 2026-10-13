@@ -11,11 +11,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.karan.anuj.core.domain.reminder.Reminder
 import com.karan.anuj.core.domain.reminder.ReminderTestUseCase
+import com.karan.anuj.core.ui.components.ActionLine
 import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.OneHandColumn
@@ -160,9 +161,12 @@ fun ReminderCheckScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = ScreenPadding),
             )
-            TextButton(onClick = { open(viewModel.appSettings()) }, modifier = Modifier.padding(horizontal = RowGap)) {
-                Text(stringResource(R.string.maker_open))
-            }
+            ActionLine(
+                text = stringResource(R.string.maker_open),
+                onClick = { open(viewModel.appSettings()) },
+                icon = Icons.Filled.Settings,
+                modifier = Modifier.padding(horizontal = RowGap),
+            )
         }
 
         SectionTitle(stringResource(R.string.test_title))
