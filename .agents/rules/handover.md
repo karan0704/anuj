@@ -144,10 +144,20 @@ Branch `screen-text`, nothing pushed, working tree clean after the last commit. 
   * A step on the Tasks page is a short line on a thin rule, not a card (`TaskRow`, `depth > 0`).
   * A choice in a sheet or popup is 44 high (`ChoiceLineHeight`), and the gap under a sheet's or popup's title is smaller.
   * **`AnujBottomSheet` is now the app's own sheet** (a full-screen `Dialog`, a spring that takes over the finger's speed, a little give when pulled past the top) and no longer the library's `ModalBottomSheet`, whose fixed-pace movement he called hard three times. **Unproven on the phone:** the keyboard pushing the sheet up, the bar at the foot of the screen, and how it feels. Every sheet in the app uses it, so look here first if a sheet misbehaves.
+* **Built after that, the same night (database now at version 11; it ran on his phone on install, so never edit version 11):**
+  * Steps are put in order by dragging the handle at a step's end (`StepsCard`, `ReorderStepsUseCase`, column `task.position`, 0 meaning never placed).
+  * Everything not for today on the Tasks page is behind one closed line, Later (his choice).
+  * No chips are left in the task screens: the day, the time and the repeat are wheels (`DayPick`, `TimePick`), weekdays are round marks (`WeekdayToggles`), tags are tick lines. One box is typed into everywhere (`TypeBox`, `TypeField`): steps, Inbox, the add sheet.
+  * Several selected tasks can be finished at once; a hold of 0.8 seconds starts a selection. **The 0.8 is a guess; he had said 2 seconds earlier and then seemed not to find the feature.**
+  * Reopening a finished task reopens the steps closed with it.
+  * The dock on every page is one round + button that opens the actions above it (his choice from four sketches); a page with one action shows that action as the button. **On the Water page "1 glass" is now two taps; he has not been asked whether that is acceptable.**
+  * A wheel comes to rest on the nearest choice in one movement (`WheelSettle`).
+  * The side menu's lines are 44 high.
+* **Unproven on the phone:** dragging a step inside the scrolling page, a wheel inside a sheet, the + button's list over the page.
 * **He asked that every build handover say what was fixed and what is left.** Do that each time.
 * **Asked for and not built:**
-  * Changing the order of steps by hand. A step has no place of its own in the database, so it needs version 11 with a migration.
-  * Why routines with a later day are on the Tasks page: everything not due today is listed under "Later" on the same page, in order of priority and age, not of day. He was told this; what he wants instead is not decided (hide Later behind a line, or order it by day).
+  * From the Tasks list given to him, still open: a time and priority in the add sheet, moving a task under another, reorder and sort of top-level tasks, editing a note or a tag, the timeline drawn by length, an end to a repeat, a page for a routine's past rounds, search by tag.
+  * The analysis of Reminders against the code. He was given the gaps the records already hold.
 * The walk-through test and the architecture tests pass on the last build (23:02).
 
 **WHERE THE TIDY-UP STANDS (2026-10-09, morning). He said yes to all five steps and, later, to removing the unused libraries.**

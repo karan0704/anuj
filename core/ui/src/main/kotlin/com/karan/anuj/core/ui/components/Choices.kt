@@ -1,9 +1,18 @@
 package com.karan.anuj.core.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.DecayAnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.calculateTargetValue
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -329,6 +338,31 @@ fun <T> PickSeveral(
 }
 
 /**
+ * How a wheel comes to rest. Let go, it does not run until it stops and
+ * then step to a choice: it works out where the flick would have carried
+ * it, takes the choice nearest to there, and slows down onto that choice
+ * in one movement. Let go without a flick, it goes to the nearest choice.
+ */
+private class WheelSettle(
+    private val scroll: ScrollState,
+    private val rowPx: Float,
+    private val lastIndex: Int,
+    private val decay: DecayAnimationSpec<Float>,
+) : FlingBehavior {
+    override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+        val carriedTo = scroll.value + decay.calculateTargetValue(0f, initialVelocity)
+        val rest = (carriedTo / rowPx).roundToInt().coerceIn(0, lastIndex.coerceAtLeast(0)) * rowPx
+        var gone = 0f
+        animate(0f, rest - scroll.value, initialVelocity, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow)) { value, _ ->
+            scrollBy(value - gone)
+            gone = value
+        }
+        /** The wheel has used the whole flick; none of it is passed on to move whatever the wheel sits in. */
+        return 0f
+    }
+}
+
+/**
  * A choice of one among several as a wheel: the choices run up and down
  * behind a band in the middle, and the one resting in the band is the one
  * chosen. Turning the wheel and letting go takes the choice it settles on;
@@ -365,6 +399,9 @@ fun <T> WheelPicker(
         if (!scroll.isScrollInProgress && scroll.value != rest) scroll.animateScrollTo(rest)
     }
 
+    val decay = rememberSplineBasedDecay<Float>()
+    val settle = remember(scroll, rowPx, options.size, decay) { WheelSettle(scroll, rowPx, options.lastIndex, decay) }
+
     val band = MaterialTheme.colorScheme.primaryContainer
     Box(
         modifier = modifier
@@ -374,7 +411,7 @@ fun <T> WheelPicker(
                 drawRoundRect(band, topLeft = Offset(0f, rowPx), size = Size(size.width, rowPx), cornerRadius = CornerRadius(rowPx / 3))
             },
     ) {
-        Column(modifier = Modifier.fillMaxWidth().verticalScroll(scroll, flingBehavior = rememberGlideFling())) {
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(scroll, flingBehavior = settle)) {
             Spacer(Modifier.height(WheelRowHeight))
             options.forEach { option ->
                 val isChosen = option == selected
