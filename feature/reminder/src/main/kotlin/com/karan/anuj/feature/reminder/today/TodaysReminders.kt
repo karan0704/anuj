@@ -1,5 +1,6 @@
 package com.karan.anuj.feature.reminder.today
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,7 @@ import com.karan.anuj.core.ui.components.clockLabel
 import com.karan.anuj.core.ui.components.fieldCard
 import com.karan.anuj.feature.reminder.R
 import com.karan.anuj.feature.reminder.platform.ReminderRunner
+import com.karan.anuj.feature.reminder.platform.ReminderToOpen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,6 +53,7 @@ class TodaysRemindersViewModel @Inject constructor(
     observeToday: ObserveTodaysRemindersUseCase,
     private val answer: AnswerReminderUseCase,
     private val runner: ReminderRunner,
+    private val toOpen: ReminderToOpen,
 ) : ViewModel() {
 
     /** Raised when the screen comes back, so a list read yesterday is read again for today. */
@@ -64,6 +67,11 @@ class TodaysRemindersViewModel @Inject constructor(
     fun done(id: ReminderId) {
         runner.launch { answer.done(id) }
     }
+
+    /** Asks the reminders screen to open this one; the screen takes it up when it is next shown. */
+    fun open(id: ReminderId) {
+        runner.launch { toOpen.ids.send(id) }
+    }
 }
 
 /**
@@ -73,33 +81,39 @@ class TodaysRemindersViewModel @Inject constructor(
 class TodaysReminders internal constructor(
     private val today: List<TodayReminder>,
     private val onDone: (ReminderId) -> Unit,
+    private val onOpen: (ReminderId) -> Unit,
 ) {
     val isEmpty: Boolean get() = today.isEmpty()
 
     fun rows(scope: LazyListScope) = with(scope) {
         if (today.isEmpty()) return@with
         item(key = "reminders-today-title") { SectionTitle(stringResource(R.string.today_reminders_title)) }
-        items(today, key = { "reminder-today-${it.reminder.id.value}" }) { item -> TodayReminderRow(item, onDone) }
+        items(today, key = { "reminder-today-${it.reminder.id.value}" }) { item -> TodayReminderRow(item, onDone, onOpen) }
     }
 }
 
+/** @param onOpen takes the user to the reminders screen, where the reminder that was tapped is opened */
 @Composable
-fun rememberTodaysReminders(viewModel: TodaysRemindersViewModel = hiltViewModel()): TodaysReminders {
+fun rememberTodaysReminders(onOpen: () -> Unit, viewModel: TodaysRemindersViewModel = hiltViewModel()): TodaysReminders {
     val today by viewModel.today.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         viewModel.lookAgain()
         onPauseOrDispose {}
     }
-    return TodaysReminders(today, viewModel::done)
+    return TodaysReminders(today, viewModel::done) {
+        viewModel.open(it)
+        onOpen()
+    }
 }
 
 /**
  * One reminder in today's list: its name, its times today, and a box that
  * can be ticked while it is waiting for an answer. Ticking it is the same as
- * "Done" on its notification.
+ * "Done" on its notification; tapping the row itself opens the reminder,
+ * as tapping a task opens the task.
  */
 @Composable
-private fun TodayReminderRow(item: TodayReminder, onDone: (ReminderId) -> Unit) {
+private fun TodayReminderRow(item: TodayReminder, onDone: (ReminderId) -> Unit, onOpen: (ReminderId) -> Unit) {
     val tickLabel = stringResource(R.string.today_reminder_tick, item.reminder.title)
     val times = item.times.map { clockLabel(it) }.joinToString(" · ")
     Row(
@@ -107,6 +121,7 @@ private fun TodayReminderRow(item: TodayReminder, onDone: (ReminderId) -> Unit) 
             .fillMaxWidth()
             .fieldCard()
             .heightIn(min = MinTouchTarget)
+            .clickable { onOpen(item.reminder.id) }
             .padding(end = RowGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {

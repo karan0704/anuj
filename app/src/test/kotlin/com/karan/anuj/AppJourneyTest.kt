@@ -251,7 +251,7 @@ class AppJourneyTest {
         // A task opens with a few rows; the rest is under "More", which says what is hidden there.
         tapText("Buy milk")
         waitForText("Remind me")
-        waitForText("Priority, tags, notes, photos")
+        waitForText("Priority, tags, energy, time needed")
         waitForNoText("If not done on its day")
         waitForNoText("Photos")
 
@@ -282,8 +282,7 @@ class AppJourneyTest {
 
         // A routine's steps are played one at a time.
         tapText("Morning routine")
-        waitForText("Do the steps one by one")
-        tapText("Do the steps one by one")
+        tapLabel("Do the steps one by one")
         waitForText("Step 1 of 5")
         waitForText("Drink a glass of water")
         tapText("Done, next")
@@ -291,7 +290,7 @@ class AppJourneyTest {
         tapText("Not now")
         waitForText("Brush teeth")
         tapLabel("Back")
-        waitForText("Do the steps one by one")
+        waitForText("Steps")
         tapLabel("Back")
 
         // Inbox: a thought is caught without leaving the screen.
@@ -312,8 +311,7 @@ class AppJourneyTest {
         // Trash: delete from the task screen, find it in the trash, restore it.
         tapText("Buy milk")
         waitForText("Remind me")
-        tapText("More")
-        tapText("Move to trash")
+        tapLabel("Move to trash")
         waitForNoText("Buy milk")
         tapLabel("Menu")
         tapText("Trash")

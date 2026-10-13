@@ -366,6 +366,7 @@ fun AnujApp(
                             HomeScreen(
                                 snackbar = snackbar,
                                 onOpenTask = openTask,
+                                onOpenReminders = { navController.switchTab(TopLevelDestination.REMINDERS.route) },
                                 links = HomeLinks(
                                     trash = openTrash,
                                     settings = openSettings,

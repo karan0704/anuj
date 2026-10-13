@@ -2,6 +2,8 @@ package com.karan.anuj.feature.place.task
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,6 +77,7 @@ fun TaskPlaceField(taskId: TaskId, viewModel: TaskPlaceViewModel = hiltViewModel
             else -> stringResource(R.string.task_place_leave, place.name.ifBlank { unnamed })
         },
         onClick = { open = true },
+        icon = Icons.Filled.LocationOn,
     )
 
     if (open) {

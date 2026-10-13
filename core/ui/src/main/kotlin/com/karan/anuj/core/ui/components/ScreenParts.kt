@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -23,8 +25,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +44,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -170,6 +179,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
  * @param valueFirst draws the large line on top and the small one under it,
  * for a row that names a place to go rather than a value to change
  * @param icon drawn at the start of the row, so rows of words can be told apart at a glance
+ * @param role what the row is to a screen reader, when it is more than a plain thing to tap
  */
 @Composable
 fun FieldRow(
@@ -179,13 +189,14 @@ fun FieldRow(
     modifier: Modifier = Modifier,
     valueFirst: Boolean = false,
     icon: ImageVector? = null,
+    role: Role? = null,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .fieldCard()
             .heightIn(min = MinTouchTarget)
-            .clickable(onClick = onClick)
+            .clickable(role = role, onClick = onClick)
             .padding(horizontal = ScreenPadding - CardEdge, vertical = RowGap),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(RowGap),
@@ -195,6 +206,62 @@ fun FieldRow(
             if (valueFirst) Text(value, style = MaterialTheme.typography.bodyLarge)
             Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!valueFirst) Text(value, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+/**
+ * A field that is typed into where it stands, with the one thing done with
+ * the words at its end. It is the same card as every other field, edge to
+ * edge with them, so a page that mixes fields to tap and a field to type in
+ * still reads as one column.
+ *
+ * @param hint shown while nothing is typed
+ * @param actionIcon the thing done with the words, drawn at the end; it is off while the field is empty
+ * @param actionLabel what the action is, for a screen reader
+ * @param onAction given the words; the field is emptied afterwards and keeps the keyboard, so several can be entered in a row
+ */
+@Composable
+fun TypeField(
+    hint: String,
+    actionIcon: ImageVector,
+    actionLabel: String,
+    onAction: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var text by rememberSaveable { mutableStateOf("") }
+    val act = {
+        if (text.isNotBlank()) {
+            onAction(text)
+            text = ""
+        }
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .fieldCard()
+            .heightIn(min = MinTouchTarget)
+            .padding(end = RowGap / 2),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        /** The field draws no outline or fill of its own: the card round it is its outline. */
+        TextField(
+            value = text,
+            onValueChange = { text = it },
+            placeholder = { Text(hint) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { act() }),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+            ),
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = act, enabled = text.isNotBlank()) {
+            Icon(actionIcon, contentDescription = actionLabel)
         }
     }
 }

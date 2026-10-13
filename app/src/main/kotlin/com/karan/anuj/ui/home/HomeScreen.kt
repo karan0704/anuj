@@ -90,10 +90,11 @@ class MenuLinks(
 fun HomeScreen(
     snackbar: SnackbarHostState,
     onOpenTask: (TaskId) -> Unit,
+    onOpenReminders: () -> Unit,
     links: HomeLinks,
 ) {
     /** Today's reminders come from the reminder feature; the task screen only gets rows to draw. */
-    val reminders = rememberTodaysReminders()
+    val reminders = rememberTodaysReminders(onOpen = onOpenReminders)
     TasksScreen(
         snackbar = snackbar,
         onOpenTask = onOpenTask,

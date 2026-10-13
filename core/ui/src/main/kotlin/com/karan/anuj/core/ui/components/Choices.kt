@@ -240,6 +240,44 @@ fun <T> PickOne(
 }
 
 /**
+ * A choice of exactly one, drawn as a field like the fields around it: what
+ * is being chosen in small words, the current choice under it. It is for a
+ * page made of fields, where a pick line of another height among them makes
+ * the page read as uneven. Tapping it opens the same popup a pick line does.
+ */
+@Composable
+fun <T> PickField(
+    title: String,
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    FieldRow(label = title, value = label(selected), onClick = { open = true }, modifier = modifier, icon = icon, role = Role.DropdownList)
+    if (open) {
+        AnujPopup(onDismiss = { open = false }, title = title) {
+            options.forEach { option ->
+                PopupLine(
+                    label(option),
+                    chosen = option == selected,
+                    modifier = Modifier.selectable(
+                        selected = option == selected,
+                        role = Role.RadioButton,
+                        onClick = {
+                            onSelect(option)
+                            open = false
+                        },
+                    ),
+                )
+            }
+        }
+    }
+}
+
+/**
  * A choice of any number among several, shown as one line that names the
  * ones chosen. Its popup stays open while they are ticked on and off, and
  * is closed by its Done button or a tap outside.
