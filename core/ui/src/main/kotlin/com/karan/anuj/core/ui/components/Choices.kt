@@ -114,7 +114,7 @@ fun AnujPopup(onDismiss: () -> Unit, title: String? = null, content: @Composable
                     Text(
                         title,
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap),
+                        modifier = Modifier.padding(start = ScreenPadding, end = ScreenPadding, bottom = RowGap / 2),
                     )
                 }
                 Column(modifier = Modifier.heightIn(max = PopupTallest).glideScroll(), content = content)
@@ -138,7 +138,7 @@ private fun PopupLine(text: String, chosen: Boolean, modifier: Modifier = Modifi
         horizontalArrangement = Arrangement.spacedBy(RowGap),
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = MinTouchTarget)
+            .heightIn(min = ChoiceLineHeight)
             .padding(horizontal = RowGap),
     ) {
         if (several) Checkbox(checked = chosen, onCheckedChange = null) else RadioButton(selected = chosen, onClick = null)

@@ -220,6 +220,7 @@ fun FieldRow(
  * @param actionIcon the thing done with the words, drawn at the end; it is off while the field is empty
  * @param actionLabel what the action is, for a screen reader
  * @param onAction given the words; the field is emptied afterwards and keeps the keyboard, so several can be entered in a row
+ * @param card false where the field is the last line of a card drawn round it and other lines, and so draws none itself
  */
 @Composable
 fun TypeField(
@@ -228,6 +229,7 @@ fun TypeField(
     actionLabel: String,
     onAction: (String) -> Unit,
     modifier: Modifier = Modifier,
+    card: Boolean = true,
 ) {
     var text by rememberSaveable { mutableStateOf("") }
     val act = {
@@ -239,7 +241,7 @@ fun TypeField(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .fieldCard()
+            .then(if (card) Modifier.fieldCard() else Modifier)
             .heightIn(min = MinTouchTarget)
             .padding(end = RowGap / 2),
         verticalAlignment = Alignment.CenterVertically,

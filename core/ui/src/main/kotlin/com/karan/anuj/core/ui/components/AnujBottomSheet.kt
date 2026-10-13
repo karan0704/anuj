@@ -44,7 +44,7 @@ fun AnujBottomSheet(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(bottom = 20.dp),
+                    modifier = Modifier.padding(bottom = RowGap),
                 )
             }
             CompositionLocalProvider(LocalInSheet provides true) { content() }

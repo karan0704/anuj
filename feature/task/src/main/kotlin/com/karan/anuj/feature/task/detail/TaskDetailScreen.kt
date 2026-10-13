@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,12 +35,13 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -86,7 +89,6 @@ import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.DockAction
 import com.karan.anuj.core.ui.components.FieldCardInset
 import com.karan.anuj.core.ui.components.FieldRow
-import com.karan.anuj.core.ui.components.fieldCard
 import com.karan.anuj.core.ui.components.LocalOneHand
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.MoreRow
@@ -99,6 +101,7 @@ import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.core.ui.components.ThumbBar
 import com.karan.anuj.core.ui.components.TypeField
+import com.karan.anuj.core.ui.components.fieldCard
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.CarryOverSheet
 import com.karan.anuj.feature.task.common.Day
@@ -106,7 +109,6 @@ import com.karan.anuj.feature.task.common.DueSheet
 import com.karan.anuj.feature.task.common.RepeatSheet
 import com.karan.anuj.feature.task.common.SwipeActions
 import com.karan.anuj.feature.task.common.TagsSheet
-import com.karan.anuj.feature.task.common.TaskRow
 import com.karan.anuj.feature.task.common.TextEditSheet
 import com.karan.anuj.feature.task.common.UndoSnackbars
 import com.karan.anuj.feature.task.common.carryOverLabel
@@ -314,30 +316,41 @@ private fun LoadedTask(
                     onPlay = onPlaySteps?.takeIf { detail.children.any { it.isOpen } }?.let { play -> { play(task.id) } },
                 )
             }
-            items(detail.children, key = { "step-${it.id.value}" }) { step ->
-                val toggle = { if (step.isOpen) viewModel.complete(step) else viewModel.reopen(step.id) }
-                SwipeActions(
-                    rightLabel = stringResource(R.string.task_swipe_done),
-                    onSwipeRight = toggle,
-                    leftLabel = stringResource(R.string.task_remove),
-                    onSwipeLeft = { viewModel.delete(step) },
-                ) {
-                    TaskRow(
-                        task = step,
-                        today = today,
-                        progress = detail.childProgress[step.id],
-                        onToggleDone = toggle,
-                        onClick = { onOpenTask(step.id) },
+            /**
+             * The steps are one card holding a short line each, with the place to
+             * add one as its last line. They are a list to tick through and not
+             * values of the task, so they are not drawn as the fields above are.
+             */
+            item(key = "steps") {
+                Column(modifier = Modifier.fillMaxWidth().fieldCard()) {
+                    detail.children.forEach { step ->
+                        val toggle = { if (step.isOpen) viewModel.complete(step) else viewModel.reopen(step.id) }
+                        SwipeActions(
+                            rightLabel = stringResource(R.string.task_swipe_done),
+                            onSwipeRight = toggle,
+                            leftLabel = stringResource(R.string.task_remove),
+                            onSwipeLeft = { viewModel.delete(step) },
+                        ) {
+                            StepLine(
+                                step = step,
+                                detail = listOfNotNull(
+                                    dueLabel(step.dueDate, step.dueTime, today),
+                                    detail.childProgress[step.id]?.let { stringResource(R.string.task_progress, it.done, it.total) },
+                                ).joinToString(" · "),
+                                onToggleDone = toggle,
+                                onClick = { onOpenTask(step.id) },
+                            )
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = StepTextInset))
+                    }
+                    TypeField(
+                        hint = stringResource(R.string.detail_add_step),
+                        actionIcon = Icons.Filled.Add,
+                        actionLabel = stringResource(R.string.task_add),
+                        onAction = viewModel::addStep,
+                        card = false,
                     )
                 }
-            }
-            item(key = "steps-add") {
-                TypeField(
-                    hint = stringResource(R.string.detail_add_step),
-                    actionIcon = Icons.Filled.Add,
-                    actionLabel = stringResource(R.string.task_add),
-                    onAction = viewModel::addStep,
-                )
             }
 
             /** Notes and photos already on the task are shown; the buttons that add them are in the dock. */
@@ -583,18 +596,78 @@ private fun NameRow(task: Task, onToggleDone: () -> Unit, onEdit: () -> Unit) {
     }
 }
 
-/** The title over a task's steps, with the way to do them one at a time beside it when there is a step left. */
+/** The title over a task's steps, with the way to do them one at a time at its end when there is a step left. */
 @Composable
 private fun StepsTitle(onPlay: (() -> Unit)?) {
-    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth().padding(end = RowGap)) {
+    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth().padding(end = FieldCardInset)) {
         SectionTitle(stringResource(R.string.detail_steps), modifier = Modifier.weight(1f))
         if (onPlay != null) {
-            IconButton(onClick = onPlay) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.detail_play_steps), tint = MaterialTheme.colorScheme.primary)
+            val label = stringResource(R.string.detail_play_steps)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(TextGap * 2),
+                modifier = Modifier
+                    .padding(bottom = TextGap * 2)
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .clickable(role = Role.Button, onClick = onPlay)
+                    .semantics(mergeDescendants = true) { contentDescription = label }
+                    .padding(start = ChipSpacing, end = RowGap, top = TextGap * 2, bottom = TextGap * 2),
+            ) {
+                Icon(
+                    Icons.Filled.PlayCircle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(PlayIcon),
+                )
+                Text(stringResource(R.string.detail_play_short), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
     }
 }
+
+/** How far in a step's words begin: past the tick box, so the lines between steps start under the words. */
+private val StepTextInset = 48.dp
+private val PlayIcon = 18.dp
+
+/**
+ * One step, as a line of the steps card: a box to tick, its name, and in
+ * small words what else there is to know about it.
+ *
+ * @param detail its day and how many of its own steps are done; empty when there is neither
+ */
+@Composable
+private fun StepLine(step: Task, detail: String, onToggleDone: () -> Unit, onClick: () -> Unit) {
+    val checkLabel = stringResource(R.string.task_mark_done, step.name)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .heightIn(min = StepLineHeight)
+            .clickable(onClick = onClick)
+            .padding(end = RowGap),
+    ) {
+        Checkbox(
+            checked = step.isDone,
+            onCheckedChange = { onToggleDone() },
+            modifier = Modifier.semantics { contentDescription = checkLabel },
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TextGap)) {
+            Text(
+                step.name,
+                style = MaterialTheme.typography.bodyLarge,
+                textDecoration = if (step.isDone) TextDecoration.LineThrough else null,
+                color = if (step.isDone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            )
+            if (detail.isNotEmpty()) {
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+private val StepLineHeight = 48.dp
 
 @Composable
 private fun NoteRow(note: Note, today: LocalDate, onRemove: () -> Unit) {

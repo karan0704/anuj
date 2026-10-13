@@ -32,6 +32,13 @@ import androidx.compose.ui.unit.dp
 /** The smallest height of anything meant to be tapped, sized for a thumb. */
 val MinTouchTarget: Dp = 56.dp
 
+/**
+ * How tall one choice is in a list of choices. Shorter than a row of a
+ * page: the choices are read together as one short list, and a list of
+ * tall lines with air between them reads as a page of its own.
+ */
+val ChoiceLineHeight: Dp = 44.dp
+
 /** The gap between small things that sit side by side: an icon and its words, two buttons in a row. */
 val ChipSpacing: Dp = 8.dp
 
