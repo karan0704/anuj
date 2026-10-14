@@ -16,9 +16,16 @@ class DeleteTaskUseCase @Inject constructor(
      * same deletion time, which is how a later restore knows which sub-tasks
      * went with it and which had already been deleted separately.
      */
-    suspend operator fun invoke(id: TaskId) {
+    suspend operator fun invoke(id: TaskId) = all(listOf(id))
+
+    /**
+     * Moves several tasks to the trash in one step. They share one deletion
+     * time, so a task and a step of it picked together are one entry in the
+     * trash, and come back together.
+     */
+    suspend fun all(ids: List<TaskId>) {
         val now = editor.now()
-        val going = tasks.getSubtree(id).filterNot { it.stamps.isDeleted }
+        val going = ids.flatMap { tasks.getSubtree(it) }.filterNot { it.stamps.isDeleted }.distinctBy { it.id }
         editor.apply(going.map { it to it.copy(stamps = it.stamps.deleted(now)) }, now)
     }
 }

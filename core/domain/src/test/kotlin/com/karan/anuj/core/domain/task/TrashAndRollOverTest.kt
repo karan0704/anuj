@@ -242,4 +242,14 @@ class TrashAndRollOverTest {
 
         assertEquals(setOf("dueDate", "carryCount"), world.history.recorded.map { it.field }.toSet())
     }
+
+    @Test
+    fun `a task and its step deleted together are one entry in the trash`() = runTest {
+        world.given("parent")
+        world.given("child", parent = "parent")
+
+        delete.all(listOf(TaskId("child"), TaskId("parent")))
+
+        assertEquals(listOf(TaskId("parent")), observeTrash().first().map { it.id })
+    }
 }

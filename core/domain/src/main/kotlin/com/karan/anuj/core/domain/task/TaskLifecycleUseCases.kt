@@ -11,8 +11,9 @@ class CreateTaskUseCase @Inject constructor(
     private val time: TimeSource,
 ) {
     /**
-     * @param today used as the first due day of a repeating task that was
-     * given no date, since a rhythm needs a day to start from
+     * @param today used as the day of a task given a time or a rhythm but no
+     * date: a rhythm needs a day to start from, and "at 6" with no day means
+     * today, or it would never remind and never reach the timeline
      * @return the new task, or null when the name is blank
      */
     suspend operator fun invoke(draft: TaskDraft, today: LocalDate): Task? {
@@ -24,7 +25,7 @@ class CreateTaskUseCase @Inject constructor(
             parentId = draft.parentId,
             name = name,
             description = draft.description.trim(),
-            dueDate = draft.dueDate ?: today.takeIf { draft.repetition != null },
+            dueDate = draft.dueDate ?: today.takeIf { draft.repetition != null || draft.dueTime != null },
             dueTime = draft.dueTime,
             repetition = draft.repetition,
             daysOff = draft.daysOff,
@@ -52,11 +53,14 @@ class UpdateTaskUseCase @Inject constructor(
     suspend operator fun invoke(id: TaskId, change: (Task) -> Task) {
         val before = tasks.get(id) ?: return
         val changed = change(before)
+        /** A repeating task always needs a day; removing the date from one would stop it silently. */
+        val dueDate = changed.dueDate ?: before.dueDate.takeIf { changed.repetition != null }
         val after = changed.copy(
             id = before.id,
             name = changed.name.trim().ifEmpty { before.name },
-            /** A repeating task always needs a day; removing the date from one would stop it silently. */
-            dueDate = changed.dueDate ?: before.dueDate.takeIf { changed.repetition != null },
+            dueDate = dueDate,
+            /** A time is a time on its day; with the day taken away it would be kept for nothing. */
+            dueTime = changed.dueTime.takeIf { dueDate != null },
         )
         editor.apply(listOf(before to after))
     }
@@ -154,6 +158,7 @@ class MoveTaskToDayUseCase @Inject constructor(
             listOf(
                 task to task.copy(
                     dueDate = date,
+                    dueTime = task.dueTime.takeIf { date != null },
                     missedAt = null,
                     carryCount = if (countsAsCarry) task.carryCount + 1 else task.carryCount,
                 ),

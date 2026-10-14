@@ -210,8 +210,9 @@ class LaterTasks internal constructor(
     }
 
     /** The steps of a task shown above, when its arrow has been opened there. */
-    fun stepsOf(scope: LazyListScope, id: TaskId) = with(scope) {
-        items(state.rows.under(id), key = { it.task.id.value }) { node -> TaskLine(node) }
+    /** @param shownAbove tasks already in today's list; a step among them is not drawn a second time under its task */
+    fun stepsOf(scope: LazyListScope, id: TaskId, shownAbove: Set<TaskId>) = with(scope) {
+        items(state.rows.under(id).without(shownAbove), key = { it.task.id.value }) { node -> TaskLine(node) }
     }
 
     /** The arrow that opens a task's steps, for a task shown above; null when it has none. */

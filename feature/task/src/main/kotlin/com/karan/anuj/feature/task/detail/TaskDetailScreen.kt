@@ -495,7 +495,8 @@ private fun LoadedTask(
             allowNoDate = task.repetition == null,
             /** A day chosen here is a deliberate plan, so the missed mark and nothing else is cleared; the carry count stays. */
             onDateChange = { date -> viewModel.update { it.copy(dueDate = date, missedAt = null) } },
-            onTimeChange = { time -> viewModel.update { it.copy(dueTime = time) } },
+            /** A time picked on a task with no day is a time today. */
+            onTimeChange = { time -> viewModel.update { it.copy(dueTime = time, dueDate = it.dueDate ?: today.takeIf { time != null }) } },
             onDismiss = closeSheet,
             dayParts = preferences.dayParts,
         )

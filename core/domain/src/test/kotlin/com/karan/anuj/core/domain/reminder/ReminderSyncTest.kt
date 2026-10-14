@@ -277,4 +277,47 @@ class ReminderSyncTest {
         assertTrue(w.notifier.shown.isEmpty())
         assertEquals(moment(MONDAY.plusDays(1), 7), w.alarms.wakeAt)
     }
+
+    @Test
+    fun `a snooze is over once its task is moved to another day`() = runTest {
+        val w = world()
+        val task = w.givenTask("Call mum", MONDAY, sixPm)
+        w.givenReminder("r", task = "Call mum")
+        w.syncAt(moment(MONDAY, 18))
+        w.clock.now = moment(MONDAY, 18, 1)
+        w.answer.snooze(ReminderId("r"), minutes = 10)
+
+        w.world.tasks.save(listOf(task.copy(dueDate = MONDAY.plusDays(1))))
+        w.syncAt(moment(MONDAY, 18, 11))
+
+        assertEquals(1, w.notifier.shown.size)
+        assertEquals(moment(MONDAY.plusDays(1), 18), w.alarms.wakeAt)
+    }
+
+    @Test
+    fun `a reminder held in quiet hours is not left waiting and is not repeated`() = runTest {
+        val quiet = QuietHours(enabled = true, from = LocalTime.of(22, 0), until = LocalTime.of(7, 0))
+        val w = world(ReminderSettings(autoRemindTimedTasks = false, quietHours = quiet))
+        w.givenTask("Take bins out", MONDAY, LocalTime.of(23, 0))
+        w.givenReminder("r", task = "Take bins out", nagging = nag)
+
+        w.syncAt(moment(MONDAY, 23))
+
+        assertFalse(w.reminders.all.single().state.isWaitingForAnswer)
+        assertEquals("only the summary wakes the phone", moment(MONDAY.plusDays(1), 7), w.alarms.wakeAt)
+    }
+
+    @Test
+    fun `an alarm shown earlier does not use up the daily limit`() = runTest {
+        val w = world(ReminderSettings(autoRemindTimedTasks = false, dailyLimit = 1))
+        w.givenTask("Wake up", MONDAY, LocalTime.of(17, 0))
+        w.givenReminder("alarm", task = "Wake up", category = ReminderCategory.ALARM, style = ReminderStyle.ALARM)
+        w.givenTask("Call mum", MONDAY, sixPm)
+        w.givenReminder("r", task = "Call mum")
+
+        w.syncAt(moment(MONDAY, 17))
+        w.syncAt(moment(MONDAY, 18))
+
+        assertEquals(listOf("Wake up", "Call mum"), w.notifier.shown.map { it.title })
+    }
 }

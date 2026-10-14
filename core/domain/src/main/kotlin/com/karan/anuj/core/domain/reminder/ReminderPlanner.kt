@@ -27,17 +27,17 @@ object ReminderPlanner {
     fun next(reminder: Reminder, context: ScheduleContext): PlannedFire? {
         if (!reminder.isLive(context)) return null
         val state = reminder.state
-        state.snoozedUntil?.let { return PlannedFire.SnoozeOver(it) }
-
         val dealtWithUntil = state.lastOccurrenceAt ?: reminder.stamps.createdAt
         val occurrence = reminder.nextOccurrence(after = dealtWithUntil, context)?.let(PlannedFire::Occurrence)
 
         /**
          * A task reminder with a planned time still ahead means the task has
          * moved on since it last showed (a repeating task was ticked, or the
-         * task was carried to another day), so the old showing is not repeated.
+         * task was carried to another day), so the old showing is not repeated,
+         * and a snooze of it is over too: it was a snooze of the old time.
          */
         if (!reminder.isStanding && occurrence != null) return occurrence
+        state.snoozedUntil?.let { return PlannedFire.SnoozeOver(it) }
 
         val nag = nagAt(reminder, context)?.let(PlannedFire::Nag)
         return listOfNotNull(occurrence, nag).minByOrNull { it.at }

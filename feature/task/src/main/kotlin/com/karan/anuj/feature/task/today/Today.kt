@@ -289,7 +289,7 @@ fun TasksScreen(
                             timeline = spot,
                         )
                     }
-                    later.stepsOf(this, item.task.id)
+                    later.stepsOf(this, item.task.id, shownToday)
                 }
                 /** "Now" crosses the task under way, or stands as its own line between the tasks before and after it. */
                 val nowMark = placeNow(timed.map { TimeSlot(it.task.dueTime!!, it.task.estimatedMinutes) }, now)

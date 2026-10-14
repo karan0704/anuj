@@ -13,6 +13,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +35,7 @@ import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.core.ui.components.clockLabel
 import com.karan.anuj.core.ui.components.fieldCard
+import com.karan.anuj.core.ui.components.rememberNow
 import com.karan.anuj.feature.reminder.R
 import com.karan.anuj.feature.reminder.platform.ReminderRunner
 import com.karan.anuj.feature.reminder.platform.ReminderToOpen
@@ -100,6 +102,9 @@ fun rememberTodaysReminders(onOpen: () -> Unit, viewModel: TodaysRemindersViewMo
         viewModel.lookAgain()
         onPauseOrDispose {}
     }
+    /** The app can stay open past midnight; the list is read again for the new day. */
+    val date = rememberNow().toLocalDate()
+    LaunchedEffect(date) { viewModel.lookAgain() }
     return TodaysReminders(today, viewModel::done) {
         viewModel.open(it)
         onOpen()

@@ -47,6 +47,7 @@ sealed interface TaskUndo {
         val id: TaskId,
         val previousDate: LocalDate?,
         val previousCarryCount: Int,
+        val previousMissedAt: Long?,
     ) : TaskUndo
 }
 
@@ -74,7 +75,7 @@ class TaskActions @Inject constructor(
     }
 
     suspend fun deleteAll(tasks: List<Task>): TaskUndo? {
-        tasks.forEach { deleteTask(it.id) }
+        deleteTask.all(tasks.map(Task::id))
         return tasks.takeIf { it.isNotEmpty() }?.let { TaskUndo.DeletedMany(it.map(Task::id)) }
     }
 
@@ -85,7 +86,7 @@ class TaskActions @Inject constructor(
 
     suspend fun moveTo(task: Task, date: LocalDate?, countsAsCarry: Boolean): TaskUndo {
         moveTask(task.id, date, countsAsCarry)
-        return TaskUndo.Moved(task.name, task.id, task.dueDate, task.carryCount)
+        return TaskUndo.Moved(task.name, task.id, task.dueDate, task.carryCount, task.missedAt)
     }
 
     suspend fun reopen(id: TaskId) = reopenTask(id)
@@ -96,7 +97,7 @@ class TaskActions @Inject constructor(
         is TaskUndo.Deleted -> restoreTask(action.id)
         is TaskUndo.DeletedMany -> action.ids.forEach { restoreTask(it) }
         is TaskUndo.Moved -> updateTask(action.id) {
-            it.copy(dueDate = action.previousDate, carryCount = action.previousCarryCount)
+            it.copy(dueDate = action.previousDate, carryCount = action.previousCarryCount, missedAt = action.previousMissedAt)
         }
     }
 }

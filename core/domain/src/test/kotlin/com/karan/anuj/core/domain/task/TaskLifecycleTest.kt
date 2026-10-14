@@ -249,4 +249,13 @@ class TaskLifecycleTest {
 
         assertEquals(TaskId("parent"), world.tasks.task(copyId!!.value).parentId)
     }
+
+    @Test
+    fun `a time given with no day is a time today, and taking the day away takes the time too`() = runTest {
+        val added = create(TaskDraft(name = "Call", dueTime = java.time.LocalTime.of(18, 0)), today = MONDAY)!!
+        assertEquals(MONDAY, added.dueDate)
+
+        update(added.id) { it.copy(dueDate = null) }
+        assertNull(world.tasks.get(added.id)!!.dueTime)
+    }
 }

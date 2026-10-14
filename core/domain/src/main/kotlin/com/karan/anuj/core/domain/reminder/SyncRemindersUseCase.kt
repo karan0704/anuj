@@ -45,8 +45,9 @@ class SyncRemindersUseCase @Inject constructor(
 
         addAutomaticReminders(openTasks.values, settings, now)
 
-        val run = Run(now, zone, settings, openTasks, shownToday = countShownToday(now, zone))
-        val after = reminders.getLive().map { reminder -> run.settle(reminder) }
+        val live = reminders.getLive()
+        val run = Run(now, zone, settings, openTasks, shownToday = countShownToday(now, zone, live, settings))
+        val after = live.map { reminder -> run.settle(reminder) }
         val changed = after.filter { it.changed }.map { it.reminder }
         if (changed.isNotEmpty()) reminders.save(changed)
 
@@ -114,14 +115,37 @@ class SyncRemindersUseCase @Inject constructor(
 
             /** Every planned time up to now is used up by this one showing, so times missed while the phone was off do not arrive in a burst. */
             val state = reminder.state
-            return reminder.copy(
-                state = state.copy(
+            val after = when {
+                verdict == Verdict.SHOW -> state.copy(
                     lastOccurrenceAt = now,
                     lastFiredAt = now,
                     nagsSent = if (isRepeat) state.nagsSent + 1 else 0,
                     snoozedUntil = null,
-                ),
-            )
+                )
+                /**
+                 * A repeat held back: the first showing is still on the screen
+                 * and still waiting, but it is not repeated any more, as each
+                 * repeat would only be held again.
+                 */
+                isRepeat && verdict == Verdict.HOLD -> state.copy(
+                    lastOccurrenceAt = now,
+                    nagsSent = reminder.nagging?.times ?: state.nagsSent,
+                    snoozedUntil = null,
+                )
+                /**
+                 * Held back or switched off: nothing showed, so nothing is
+                 * waiting for an answer and there is nothing to repeat. It
+                 * reaches the user through the summary, or not at all.
+                 */
+                else -> state.copy(
+                    lastOccurrenceAt = now,
+                    lastFiredAt = now,
+                    answeredAt = now,
+                    nagsSent = 0,
+                    snoozedUntil = null,
+                )
+            }
+            return reminder.copy(state = after)
         }
 
         private suspend fun noticeFor(
@@ -178,10 +202,19 @@ class SyncRemindersUseCase @Inject constructor(
         if (added.isNotEmpty()) reminders.save(added)
     }
 
-    private suspend fun countShownToday(now: Long, zone: ZoneId): Int {
+    /**
+     * What has interrupted today and counts toward the daily limit. An
+     * alarm or an important reminder is shown without counting, so it is
+     * left out here as well; one whose reminder is gone is counted, as
+     * nothing is left to say it should not be.
+     */
+    private suspend fun countShownToday(now: Long, zone: ZoneId, live: List<Reminder>, settings: ReminderSettings): Int {
         val dayStart = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
-        return reminders.eventsSince(dayStart).count {
-            it.kind == ReminderEventKind.SHOWN || it.kind == ReminderEventKind.NAGGED
+        val byId = live.associateBy { it.id }
+        return reminders.eventsSince(dayStart).count { event ->
+            val shown = event.kind == ReminderEventKind.SHOWN || event.kind == ReminderEventKind.NAGGED
+            val reminder = event.reminderId?.let(byId::get)
+            shown && (reminder == null || settings.category(reminder.category).forImportance(reminder.important).countsTowardLimit)
         }
     }
 
