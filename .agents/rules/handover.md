@@ -131,7 +131,15 @@ Branch `screen-text`, nothing pushed, working tree clean after the last commit. 
 
 **State on 2026-10-09, when the chat was compacted:** everything is committed (last code commit `70b47c2`), nothing pushed, the debug build without the speech engine is on his phone. He decided the picture text reader stays built in (11 MB) because the app must run offline; do not offer to remove it again. He asked for every check to be run. `gradlew qualityCheck --continue` was started and **was cut off when the session ended, with no result read**: run it again first thing and report to him what Detekt, Lint, the duplicate check and the architecture tests say, then fix what they report. The unit tests, the architecture tests and the walk-through test last passed on commit `70b47c2`. The project's `.claude/settings.json` gained five read-only allow patterns (`git grep`, `git ls-tree`, `adb shell settings list`, `tasklist`).
 
-**START HERE (written 2026-10-13, 23:55, before the chat was compacted).**
+**START HERE (written 2026-10-14, 12:10, before the chat was compacted).**
+* Branch `screen-text`, last commit of work `366c9e8`, nothing pushed. **Database version 11 is on his phone: never edit it.** The debug build of that commit is installed and starts; domain, database, timeline (`feature/task` unit tests), walk-through and architecture tests pass.
+* **Done on 14 October:** the timeline by length with a "Now" line (`f2f79ed`); eight faults in Home, Tasks and Reminders, each with a test (`8369f3e`); icon plus word on all 58 main buttons, his choice (`3484f1b`); cards in every sheet at the sheet's margin, and the add sheet's day, time and priority as one card (`366c9e8`, new `FieldGroup`).
+* **Waiting for him:** leave to take one more screenshot of the add sheet (+ then Task), to check the new look and a grey line at the sheet's left edge that no sheet code draws. Screenshots only with his leave each time.
+* **Next, in his order:** (1) an end to a repeat and a page of a routine's past rounds; (2) top-level tasks reordered by hand; (3) the gap list of Reminders against other reminder apps; (4) the tidy-up of 9 October; (5) one shared timer, Pomodoro with focus sounds, the urge pause, app blocking.
+* **Still waiting for his eyes from 13 October:** dragging a step, a wheel inside a sheet, the + dock, the sheet above the keyboard, Part of, saving a place from a task, the sleep of 9 October.
+* **Keep:** build and install first, then test and commit; every handover says what was fixed and what is left; short answers.
+
+**EARLIER START HERE (written 2026-10-13, 23:55, before the chat was compacted).**
 * Branch `screen-text`, last commit of work `83c6be9`, nothing pushed, working tree clean after the records commit. **Database version 11, and it is on his phone: never edit it.**
 * The debug build of that commit is on his phone. Tests that pass on it: domain, database, walk-through, architecture.
 * **Read the three blocks of 2026-10-13 below and at the foot of this file** for what was built. In one line: the task page, steps, sheets, pickers, the dock and every action in the app were restyled to one shared part each, and Tasks got reorder, move-under, sort, edit and a fuller add sheet.
