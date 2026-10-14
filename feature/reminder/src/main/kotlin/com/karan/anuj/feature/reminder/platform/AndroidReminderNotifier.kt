@@ -22,6 +22,7 @@ import com.karan.anuj.feature.reminder.R
 import com.karan.anuj.feature.reminder.alarm.ReminderActivity
 import com.karan.anuj.feature.reminder.common.labelRes
 import com.karan.anuj.feature.reminder.common.lengthText
+import com.karan.anuj.feature.reminder.timer.timerText
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -50,13 +51,19 @@ class AndroidReminderNotifier @Inject constructor(
             .setCategory(if (isAlarm) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(if (notice.taskId != null) openTask(notice) else answerScreen)
+        /** A phone shows three buttons at most: a reminder with a timer offers "Start" first, and "Later" is behind a tap on it. */
+        val seconds = notice.timerSeconds
+        if (seconds != null) {
+            builder.addAction(0, context.getString(R.string.timer_start, timerText(context.resources, seconds)), start(notice, seconds))
+        }
+        builder
             .addAction(0, context.getString(R.string.action_done), action(notice, ReminderLinks.ACTION_DONE))
             .addAction(
                 0,
                 context.getString(R.string.action_snooze, lengthText(context.resources, notice.snoozeMinutes)),
                 action(notice, ReminderLinks.ACTION_SNOOZE),
             )
-            .addAction(0, context.getString(R.string.action_later), answerScreen)
+        if (seconds == null) builder.addAction(0, context.getString(R.string.action_later), answerScreen)
 
         if (notice.bring.isNotEmpty()) {
             val bring = context.getString(R.string.notice_bring, notice.bring.joinToString(", "))
@@ -163,6 +170,18 @@ class AndroidReminderNotifier @Inject constructor(
             .setData(addressOf(notice.reminderId, action))
             .putExtra(ReminderLinks.EXTRA_REMINDER_ID, notice.reminderId.value)
             .putExtra(ReminderLinks.EXTRA_MINUTES, notice.snoozeMinutes),
+        IMMUTABLE_UPDATE,
+    )
+
+    private fun start(notice: ReminderNotice, seconds: Int): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        REQUEST_ACTION,
+        Intent(context, ReminderActionReceiver::class.java)
+            .setAction(ReminderLinks.ACTION_START)
+            .setData(addressOf(notice.reminderId, ReminderLinks.ACTION_START))
+            .putExtra(ReminderLinks.EXTRA_REMINDER_ID, notice.reminderId.value)
+            .putExtra(ReminderLinks.EXTRA_SECONDS, seconds)
+            .putExtra(ReminderLinks.EXTRA_TITLE, notice.title),
         IMMUTABLE_UPDATE,
     )
 

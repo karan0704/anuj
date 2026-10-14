@@ -9,6 +9,7 @@ import com.karan.anuj.core.domain.reminder.ReminderRepository
 import com.karan.anuj.core.domain.reminder.ReminderSettingsRepository
 import com.karan.anuj.core.domain.reminder.StoppedByPhoneUseCase
 import com.karan.anuj.core.domain.reminder.SyncRemindersUseCase
+import com.karan.anuj.feature.reminder.timer.ReminderTimer
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -110,6 +111,7 @@ class ReminderRunner @Inject constructor(
 interface ReminderEntryPoint {
     fun runner(): ReminderRunner
     fun answer(): AnswerReminderUseCase
+    fun timer(): ReminderTimer
 }
 
 private fun entryPoint(context: Context): ReminderEntryPoint =
@@ -134,7 +136,7 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
     }
 }
 
-/** "Done" or the one-tap snooze, pressed on a notification with the app closed. */
+/** "Done", the one-tap snooze or "Start" for a reminder with a timer, pressed on a notification with the app closed. */
 class ReminderActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra(ReminderLinks.EXTRA_REMINDER_ID)?.let(::ReminderId) ?: return
@@ -144,6 +146,13 @@ class ReminderActionReceiver : BroadcastReceiver() {
                 ReminderLinks.ACTION_DONE -> entry.answer().done(id)
                 ReminderLinks.ACTION_SNOOZE ->
                     entry.answer().snooze(id, intent.getIntExtra(ReminderLinks.EXTRA_MINUTES, FALLBACK_SNOOZE_MINUTES))
+                ReminderLinks.ACTION_START -> {
+                    val seconds = intent.getIntExtra(ReminderLinks.EXTRA_SECONDS, 0)
+                    if (seconds > 0) {
+                        entry.answer().start(id)
+                        entry.timer().start(id, intent.getStringExtra(ReminderLinks.EXTRA_TITLE).orEmpty(), seconds)
+                    }
+                }
             }
         }
     }

@@ -18,6 +18,9 @@ object ReminderLinks {
     const val EXTRA_MINUTES = "com.karan.anuj.reminder.MINUTES"
     const val ACTION_DONE = "com.karan.anuj.reminder.DONE"
     const val ACTION_SNOOZE = "com.karan.anuj.reminder.SNOOZE"
+    const val ACTION_START = "com.karan.anuj.reminder.START"
+    const val EXTRA_SECONDS = "com.karan.anuj.reminder.SECONDS"
+    const val EXTRA_TITLE = "com.karan.anuj.reminder.TITLE"
 
     /**
      * The intent that opens the app's main screen. It names that screen

@@ -78,6 +78,7 @@ import com.karan.anuj.feature.reminder.common.scheduleLabel
 import com.karan.anuj.feature.reminder.common.shortLabel
 import com.karan.anuj.feature.reminder.platform.ReminderRunner
 import com.karan.anuj.feature.reminder.platform.ReminderToOpen
+import com.karan.anuj.feature.reminder.timer.TimerLengthField
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -384,6 +385,10 @@ private fun StandingEditorSheet(
                 /** Task reminders and one-off reminders are not shown on this screen. */
                 is ReminderSchedule.BeforeTask, is ReminderSchedule.Once -> Unit
             }
+
+            /** Optional: a reminder that is only a nudge leaves it empty. */
+            Spacer(Modifier.height(RowGap))
+            TimerLengthField(reminder.timerSeconds) { seconds -> onChange { it.copy(timerSeconds = seconds) } }
 
             GroupLabel(stringResource(R.string.regular_days_hint))
             PickSeveral(

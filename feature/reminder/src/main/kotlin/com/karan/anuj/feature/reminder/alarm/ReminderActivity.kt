@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -61,6 +63,9 @@ import com.karan.anuj.feature.reminder.common.GroupLabel
 import com.karan.anuj.feature.reminder.common.lengthLabel
 import com.karan.anuj.feature.reminder.platform.ReminderLinks
 import com.karan.anuj.feature.reminder.platform.ReminderRunner
+import com.karan.anuj.feature.reminder.timer.ReminderTimer
+import com.karan.anuj.feature.reminder.timer.TimerActivity
+import com.karan.anuj.feature.reminder.timer.timerText
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -82,6 +87,7 @@ data class AnswerUiState(
     val title: String? = null,
     val isTask: Boolean = false,
     val closed: Boolean = false,
+    val timerSeconds: Int? = null,
     val reminders: ReminderSettings = ReminderSettings(),
     val app: AppSettings = AppSettings(),
 )
@@ -92,25 +98,42 @@ class ReminderAnswerViewModel @Inject constructor(
     reminderSettings: ReminderSettingsUseCase,
     appSettings: ObserveSettingsUseCase,
     private val runner: ReminderRunner,
+    private val timer: ReminderTimer,
 ) : ViewModel() {
 
-    private data class Shown(val id: ReminderId? = null, val title: String? = null, val isTask: Boolean = false, val closed: Boolean = false)
+    private data class Shown(
+        val id: ReminderId? = null,
+        val title: String? = null,
+        val isTask: Boolean = false,
+        val closed: Boolean = false,
+        val timerSeconds: Int? = null,
+    )
 
     private val shown = MutableStateFlow(Shown())
 
     val state: StateFlow<AnswerUiState> =
         combine(shown, reminderSettings.observe(), appSettings()) { now, reminderPrefs, appPrefs ->
-            AnswerUiState(now.title, now.isTask, now.closed, reminderPrefs, appPrefs)
+            AnswerUiState(now.title, now.isTask, now.closed, now.timerSeconds, reminderPrefs, appPrefs)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, AnswerUiState())
 
     fun show(id: ReminderId) {
         viewModelScope.launch {
             val reminder = answer.describe(id)
-            shown.value = if (reminder == null) Shown(closed = true) else Shown(id, reminder.title, reminder.isTask)
+            shown.value = if (reminder == null) Shown(closed = true) else Shown(id, reminder.title, reminder.isTask, timerSeconds = reminder.timerSeconds)
         }
     }
 
     fun done() = respond { answer.done(it) }
+
+    /** Starts the reminder's timer; the screen then gives way to the timer's own. */
+    fun start() {
+        val now = shown.value
+        val seconds = now.timerSeconds ?: return
+        respond {
+            answer.start(it)
+            timer.start(it, now.title.orEmpty(), seconds)
+        }
+    }
 
     fun snooze(minutes: Int, reason: String?) = respond { answer.snooze(it, minutes, reason) }
 
@@ -158,7 +181,16 @@ class ReminderActivity : ComponentActivity() {
                 textScaleFactor = state.app.textScale.factor,
             ) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    AnswerScreen(state, onDone = viewModel::done, onSnooze = viewModel::snooze, onTomorrow = viewModel::tomorrow)
+                    AnswerScreen(
+                        state,
+                        onStart = {
+                            viewModel.start()
+                            startActivity(Intent(this@ReminderActivity, TimerActivity::class.java))
+                        },
+                        onDone = viewModel::done,
+                        onSnooze = viewModel::snooze,
+                        onTomorrow = viewModel::tomorrow,
+                    )
                 }
             }
         }
@@ -205,6 +237,7 @@ class ReminderActivity : ComponentActivity() {
 @Composable
 private fun AnswerScreen(
     state: AnswerUiState,
+    onStart: () -> Unit,
     onDone: () -> Unit,
     onSnooze: (minutes: Int, reason: String?) -> Unit,
     onTomorrow: () -> Unit,
@@ -229,7 +262,14 @@ private fun AnswerScreen(
         Spacer(Modifier.height(RowGap))
         Text(state.title.orEmpty(), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         Spacer(Modifier.height(GroupGap))
-        PrimaryButton(text = stringResource(R.string.action_done), icon = Icons.Filled.Check, onClick = onDone)
+        val seconds = state.timerSeconds
+        if (seconds != null) {
+            PrimaryButton(text = stringResource(R.string.timer_start, timerText(LocalContext.current.resources, seconds)), icon = Icons.Filled.PlayArrow, onClick = onStart)
+            Spacer(Modifier.height(RowGap))
+            SecondaryButton(text = stringResource(R.string.action_done), icon = Icons.Filled.Check, onClick = onDone)
+        } else {
+            PrimaryButton(text = stringResource(R.string.action_done), icon = Icons.Filled.Check, onClick = onDone)
+        }
 
         Spacer(Modifier.height(RowGap))
         Column(horizontalAlignment = Alignment.Start) {

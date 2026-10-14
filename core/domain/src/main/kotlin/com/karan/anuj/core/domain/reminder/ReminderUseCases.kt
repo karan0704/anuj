@@ -239,8 +239,9 @@ class ObserveTodaysRemindersUseCase @Inject constructor(
  *
  * @property title its task's name, or its own
  * @property isTask a task's reminder can be put off until tomorrow; a standing one cannot
+ * @property timerSeconds the length of its timer, when it has one
  */
-data class ReminderToAnswer(val title: String, val isTask: Boolean)
+data class ReminderToAnswer(val title: String, val isTask: Boolean, val timerSeconds: Int? = null)
 
 /** What the user can do with a reminder that is showing. Each ends by re-planning the next alarm. */
 class AnswerReminderUseCase @Inject constructor(
@@ -258,6 +259,9 @@ class AnswerReminderUseCase @Inject constructor(
     suspend fun done(id: ReminderId) = answer(id, ReminderEventKind.DONE) { reminder, _ ->
         reminder.taskId?.let { completeTask(it, today()) }
     }
+
+    /** The reminder's timer was started: it is answered for now, so it does not repeat while the timer runs. */
+    suspend fun start(id: ReminderId) = answer(id, ReminderEventKind.STARTED) { _, _ -> }
 
     /** @param reason why, when the user said; kept in the log */
     suspend fun snooze(id: ReminderId, minutes: Int, reason: String? = null) {
@@ -279,7 +283,7 @@ class AnswerReminderUseCase @Inject constructor(
     suspend fun describe(id: ReminderId): ReminderToAnswer? {
         val reminder = reminders.get(id)?.takeUnless { it.stamps.isDeleted } ?: return null
         val title = reminder.taskId?.let { tasks.get(it)?.name } ?: reminder.title
-        return ReminderToAnswer(title, isTask = !reminder.isStanding)
+        return ReminderToAnswer(title, isTask = !reminder.isStanding, timerSeconds = reminder.timerSeconds)
     }
 
     private suspend fun answer(id: ReminderId, kind: ReminderEventKind, action: suspend (Reminder, Long) -> Unit) {

@@ -169,6 +169,7 @@ class SyncRemindersUseCase @Inject constructor(
                 .sortedWith(TaskTree.treeOrder)
                 .map { it.name },
             snoozeMinutes = settings.defaultSnoozeMinutes,
+            timerSeconds = reminder.timerSeconds,
         )
     }
 

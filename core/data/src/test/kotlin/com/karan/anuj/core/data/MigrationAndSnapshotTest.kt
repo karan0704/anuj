@@ -276,6 +276,25 @@ class MigrationAndSnapshotTest {
     }
 
     @Test
+    fun `a version 11 database upgrades with its reminders kept and no timer on them`() = runTest {
+        createDatabaseAtVersion(11, "upgrade11.db") {
+            it.execSQL(
+                "INSERT INTO reminder (id, title, schedule, category, style, nagTimes, enabled, nagsSent, createdAt, updatedAt) " +
+                    "VALUES ('r', 'Blink eye', 'EVERY;30;540;1260;0', 'HEALTH', 'NOTIFICATION', 0, 1, 0, 1, 1)",
+            )
+        }
+
+        val upgraded = openCurrent("upgrade11.db")
+        val kept = upgraded.reminderDao().get("r")!!
+
+        assertEquals("Blink eye", kept.title)
+        assertEquals(null, kept.timerSeconds)
+        upgraded.reminderDao().upsert(listOf(kept.copy(timerSeconds = 30)))
+        assertEquals(30, upgraded.reminderDao().get("r")!!.timerSeconds)
+        assertEquals(AnujDatabase.VERSION, upgraded.openHelper.readableDatabase.version)
+    }
+
+    @Test
     fun `a version 2 database upgrades with its tasks kept and reminders working`() = runTest {
         createDatabaseAtVersion(2, "upgrade2.db") {
             it.execSQL(

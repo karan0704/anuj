@@ -74,6 +74,7 @@ private fun ReminderEventKind.label(): Int = when (this) {
     ReminderEventKind.NAGGED -> R.string.history_event_nagged
     ReminderEventKind.HELD -> R.string.history_event_held
     ReminderEventKind.SNOOZED -> R.string.history_event_snoozed
+    ReminderEventKind.STARTED -> R.string.history_event_started
     ReminderEventKind.DONE -> R.string.history_event_done
     ReminderEventKind.MOVED -> R.string.history_event_moved
     ReminderEventKind.SUMMARY -> R.string.history_event_summary

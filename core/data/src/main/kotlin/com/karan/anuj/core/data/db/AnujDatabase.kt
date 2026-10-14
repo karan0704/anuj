@@ -51,6 +51,6 @@ abstract class AnujDatabase : RoomDatabase() {
 
     companion object {
         const val FILE_NAME = "anuj.db"
-        const val VERSION = 11
+        const val VERSION = 12
     }
 }

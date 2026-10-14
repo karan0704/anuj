@@ -48,6 +48,7 @@ internal fun ReminderEntity.toDomain(): Reminder? {
         important = important,
         skippedDays = ReminderExtrasCodec.decodeDays(skippedDays),
         nagMinutesByTime = ReminderExtrasCodec.decodeGaps(nagMinutesByTime),
+        timerSeconds = timerSeconds?.takeIf { it > 0 },
         state = ReminderState(lastOccurrenceAt, lastFiredAt, nagsSent, snoozedUntil, answeredAt),
         stamps = stamps.toDomain(),
     )
@@ -68,6 +69,7 @@ internal fun Reminder.toEntity() = ReminderEntity(
     important = important,
     skippedDays = ReminderExtrasCodec.encodeDays(skippedDays),
     nagMinutesByTime = ReminderExtrasCodec.encodeGaps(nagMinutesByTime),
+    timerSeconds = timerSeconds,
     lastOccurrenceAt = state.lastOccurrenceAt,
     lastFiredAt = state.lastFiredAt,
     nagsSent = state.nagsSent,

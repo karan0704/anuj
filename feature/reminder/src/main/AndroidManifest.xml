@@ -33,6 +33,10 @@
             android:name=".platform.ReminderActionReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".timer.TimerReceiver"
+            android:exported="false" />
+
         <!-- Sets the next alarm again after anything that makes the phone forget or misplace it. -->
         <receiver
             android:name=".platform.ReminderRescheduleReceiver"
@@ -61,6 +65,16 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
             android:turnScreenOn="true" />
+
+        <!-- A reminder's timer on the whole screen, opened from its countdown. -->
+        <activity
+            android:name=".timer.TimerActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
     </application>
 
 </manifest>

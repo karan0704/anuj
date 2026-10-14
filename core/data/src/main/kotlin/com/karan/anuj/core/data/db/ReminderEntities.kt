@@ -57,6 +57,8 @@ data class ReminderEntity(
     @ColumnInfo(defaultValue = "0") val important: Boolean = false,
     @ColumnInfo(defaultValue = "") val skippedDays: String = "",
     @ColumnInfo(defaultValue = "") val nagMinutesByTime: String = "",
+    /** Added in version 12; a row from before it has no timer. */
+    val timerSeconds: Int? = null,
     val lastOccurrenceAt: Long? = null,
     val lastFiredAt: Long? = null,
     val nagsSent: Int = 0,

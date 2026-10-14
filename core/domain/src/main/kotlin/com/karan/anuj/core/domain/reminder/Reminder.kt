@@ -50,6 +50,8 @@ data class ReminderState(
  * limit, and its repeats do not stop at a count
  * @property skippedDays days on which it stays silent and then comes back by itself
  * @property nagMinutesByTime a repeat gap of its own for one of its clock times, where [nagging]'s gap does not suit
+ * @property timerSeconds how long the thing reminded of takes ("blink for 30 seconds"); its notification
+ * can then start a timer of that length. Null for a reminder that is only a nudge
  */
 data class Reminder(
     val id: ReminderId,
@@ -65,6 +67,7 @@ data class Reminder(
     val important: Boolean = false,
     val skippedDays: Set<LocalDate> = emptySet(),
     val nagMinutesByTime: Map<LocalTime, Int> = emptyMap(),
+    val timerSeconds: Int? = null,
     val state: ReminderState = ReminderState(),
     val stamps: RecordStamps,
 ) {
@@ -97,6 +100,9 @@ enum class ReminderEventKind {
     /** Not shown when it was due (quiet hours, calm mode, daily limit); waits for the next summary. */
     HELD,
     SNOOZED,
+
+    /** Its timer was started from the reminder; DONE follows when the timer runs out. */
+    STARTED,
     DONE,
 
     /** Moved to another day from the reminder. */
@@ -134,6 +140,7 @@ data class ReminderEvent(
  * @property isRepeat true when this is a repeat of one already shown
  * @property bring the task's steps not ticked yet: the things to have ready
  * @property snoozeMinutes the length of the one-tap snooze
+ * @property timerSeconds set when the reminder carries a timer, which the notification offers to start
  */
 data class ReminderNotice(
     val reminderId: ReminderId,
@@ -147,4 +154,5 @@ data class ReminderNotice(
     val isRepeat: Boolean = false,
     val bring: List<String> = emptyList(),
     val snoozeMinutes: Int,
+    val timerSeconds: Int? = null,
 )

@@ -366,6 +366,7 @@
     <string name="history_event_done">Done</string>
     <string name="history_event_moved">Moved to another day</string>
     <string name="history_event_summary">Summary shown</string>
+    <string name="history_event_started">Timer started</string>
     <string name="history_event_stopped">The phone stopped Anuj</string>
 
     <!-- Backup -->
