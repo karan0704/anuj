@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.DatePicker
@@ -266,7 +267,7 @@ fun DueSheet(
         Spacer(Modifier.height(RowGap))
         TimePick(time, onTimeChange, parts = dayParts)
         Spacer(Modifier.height(RowGap))
-        PrimaryButton(text = stringResource(R.string.task_ok), onClick = onDismiss)
+        PrimaryButton(text = stringResource(R.string.task_ok), icon = Icons.Filled.Check, onClick = onDismiss)
     }
 }
 
@@ -403,7 +404,7 @@ fun RepeatSheet(
             }
 
             Spacer(Modifier.height(RowGap))
-            PrimaryButton(text = stringResource(R.string.task_ok), onClick = onDismiss)
+            PrimaryButton(text = stringResource(R.string.task_ok), icon = Icons.Filled.Check, onClick = onDismiss)
         }
     }
 }
@@ -476,7 +477,7 @@ fun CarryOverSheet(
             })
 
             Spacer(Modifier.height(RowGap))
-            PrimaryButton(text = stringResource(R.string.task_ok), onClick = onDismiss)
+            PrimaryButton(text = stringResource(R.string.task_ok), icon = Icons.Filled.Check, onClick = onDismiss)
         }
     }
 
@@ -528,7 +529,7 @@ fun TextEditSheet(
                 .focusRequester(focus),
         )
         Spacer(Modifier.height(RowGap))
-        PrimaryButton(text = stringResource(R.string.task_save), onClick = save)
+        PrimaryButton(text = stringResource(R.string.task_save), icon = Icons.Filled.Check, onClick = save)
 
         /** Inside the sheet, so it runs once the field above is on screen and can take the focus. */
         LaunchedEffect(Unit) { focus.requestFocus() }

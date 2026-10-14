@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Spa
@@ -359,7 +360,7 @@ fun MeditationScreen(
                     )
                 }
                 PrimaryButton(
-                    text = stringResource(R.string.meditate_start),
+                    text = stringResource(R.string.meditate_start), icon = Icons.Filled.PlayArrow,
                     onClick = {
                         close()
                         session = Session.Sitting(kind, minutes)
@@ -386,7 +387,7 @@ fun MeditationScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 PrimaryButton(
-                    text = stringResource(R.string.meditate_start),
+                    text = stringResource(R.string.meditate_start), icon = Icons.Filled.PlayArrow,
                     onClick = {
                         close()
                         session = Session.Breathing(exercise, level)

@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
@@ -195,7 +197,7 @@ fun ReminderCheckScreen(
                 color = MaterialTheme.colorScheme.primary,
             )
             Spacer(Modifier.height(RowGap))
-            PrimaryButton(text = stringResource(R.string.test_send), onClick = { viewModel.sendTest(testTitle) })
+            PrimaryButton(text = stringResource(R.string.test_send), icon = Icons.AutoMirrored.Filled.Send, onClick = { viewModel.sendTest(testTitle) })
             Spacer(Modifier.height(GroupGap))
         }
     }
@@ -238,7 +240,7 @@ private fun CheckRow(item: HealthItem, onFix: () -> Unit) {
             }
         }
         if (!item.ok && item.fix != null) {
-            SecondaryButton(text = stringResource(R.string.check_fix), onClick = onFix, modifier = Modifier.fillMaxWidth(FIX_BUTTON_SHARE))
+            SecondaryButton(text = stringResource(R.string.check_fix), icon = Icons.Filled.Build, onClick = onFix, modifier = Modifier.fillMaxWidth(FIX_BUTTON_SHARE))
         }
     }
 }

@@ -16,8 +16,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
@@ -575,10 +577,10 @@ private fun StuckSheet(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(RowGap))
-        PrimaryButton(text = stringResource(R.string.today_stuck_break), onClick = onBreakDown)
+        PrimaryButton(text = stringResource(R.string.today_stuck_break), icon = Icons.AutoMirrored.Filled.List, onClick = onBreakDown)
         Spacer(Modifier.height(RowGap))
-        SecondaryButton(text = stringResource(R.string.today_stuck_reschedule), onClick = onReschedule)
+        SecondaryButton(text = stringResource(R.string.today_stuck_reschedule), icon = Icons.Filled.Event, onClick = onReschedule)
         Spacer(Modifier.height(RowGap))
-        SecondaryButton(text = stringResource(R.string.today_stuck_drop), onClick = onDrop)
+        SecondaryButton(text = stringResource(R.string.today_stuck_drop), icon = Icons.Filled.Delete, onClick = onDrop)
     }
 }

@@ -12,7 +12,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -377,7 +381,7 @@ private fun TrySheet(
             onSelect = { moment = it },
         )
         Spacer(Modifier.height(RowGap))
-        PrimaryButton(text = stringResource(R.string.places_try_run), onClick = { chosen?.let { onTry(it.id, moment) } })
+        PrimaryButton(text = stringResource(R.string.places_try_run), icon = Icons.Filled.PlayArrow, onClick = { chosen?.let { onTry(it.id, moment) } })
         if (tried != null) {
             Spacer(Modifier.height(RowGap))
             if (tried.isEmpty()) {
@@ -408,11 +412,11 @@ private fun NoticedRow(onSave: () -> Unit, onVisited: () -> Unit, onIgnore: () -
     ) {
         Text(stringResource(R.string.place_noticed_question), style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(RowGap))
-        PrimaryButton(text = stringResource(R.string.place_answer_save), onClick = onSave)
+        PrimaryButton(text = stringResource(R.string.place_answer_save), icon = Icons.Filled.Check, onClick = onSave)
         Spacer(Modifier.height(RowGap))
-        SecondaryButton(text = stringResource(R.string.place_answer_visited), onClick = onVisited)
+        SecondaryButton(text = stringResource(R.string.place_answer_visited), icon = Icons.Filled.LocationOn, onClick = onVisited)
         Spacer(Modifier.height(RowGap))
-        SecondaryButton(text = stringResource(R.string.place_answer_ignore), onClick = onIgnore)
+        SecondaryButton(text = stringResource(R.string.place_answer_ignore), icon = Icons.Filled.Close, onClick = onIgnore)
     }
 }
 
@@ -466,7 +470,7 @@ private fun PlaceSheet(
         }
         Spacer(Modifier.height(RowGap))
         PrimaryButton(
-            text = stringResource(R.string.place_save),
+            text = stringResource(R.string.place_save), icon = Icons.Filled.Check,
             onClick = {
                 onSave(name, home && kind == PlaceKind.SAVED, kind)
                 onDismiss()
@@ -475,7 +479,7 @@ private fun PlaceSheet(
         if (onRemove != null) {
             Spacer(Modifier.height(RowGap))
             SecondaryButton(
-                text = stringResource(R.string.place_remove),
+                text = stringResource(R.string.place_remove), icon = Icons.Filled.Delete,
                 onClick = {
                     onRemove()
                     onDismiss()

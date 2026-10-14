@@ -7,12 +7,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -73,6 +75,7 @@ fun PrimaryButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
     enabled: Boolean = true,
 ) {
     OnThumbSide(modifier) {
@@ -81,10 +84,23 @@ fun PrimaryButton(
             enabled = enabled,
             modifier = Modifier.defaultMinSize(minWidth = ButtonNarrowest, minHeight = ButtonHeight),
         ) {
-            Text(text, style = MaterialTheme.typography.labelLarge)
+            ButtonLabel(text, icon)
         }
     }
 }
+
+/** What a button says, after the icon that says the same at a glance. */
+@Composable
+private fun ButtonLabel(text: String, icon: ImageVector?) {
+    if (icon != null) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonIconSize))
+        Spacer(Modifier.width(ButtonIconGap))
+    }
+    Text(text, style = MaterialTheme.typography.labelLarge)
+}
+
+private val ButtonIconSize: Dp = 18.dp
+private val ButtonIconGap: Dp = 8.dp
 
 /** The quieter alternative next to a [PrimaryButton], such as "Not now". */
 @Composable
@@ -92,13 +108,14 @@ fun SecondaryButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
 ) {
     OnThumbSide(modifier) {
         OutlinedButton(
             onClick = onClick,
             modifier = Modifier.defaultMinSize(minWidth = ButtonNarrowest, minHeight = ButtonHeight),
         ) {
-            Text(text, style = MaterialTheme.typography.labelLarge)
+            ButtonLabel(text, icon)
         }
     }
 }

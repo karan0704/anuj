@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -151,7 +155,7 @@ fun RoutinePlayerScreen(
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(GroupGap))
-                PrimaryButton(text = stringResource(R.string.reminder_back), onClick = onBack)
+                PrimaryButton(text = stringResource(R.string.reminder_back), icon = Icons.AutoMirrored.Filled.ArrowBack, onClick = onBack)
             } else {
                 Text(
                     stringResource(R.string.routine_step_of, state.done + 1, state.total),
@@ -163,9 +167,9 @@ fun RoutinePlayerScreen(
                 Spacer(Modifier.height(RowGap))
                 StepTimer(step, state.next, state.warningMinutes)
                 Spacer(Modifier.height(GroupGap))
-                PrimaryButton(text = stringResource(R.string.routine_done_next), onClick = { viewModel.finish(step) })
+                PrimaryButton(text = stringResource(R.string.routine_done_next), icon = Icons.Filled.Check, onClick = { viewModel.finish(step) })
                 Spacer(Modifier.height(RowGap))
-                SecondaryButton(text = stringResource(R.string.routine_skip), onClick = { viewModel.skip(step) })
+                SecondaryButton(text = stringResource(R.string.routine_skip), icon = Icons.Filled.SkipNext, onClick = { viewModel.skip(step) })
             }
         }
     }

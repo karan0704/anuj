@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
@@ -195,7 +196,7 @@ fun FieldRow(
         modifier = modifier
             .fillMaxWidth()
             .fieldCard()
-            .heightIn(min = MinTouchTarget)
+            .heightIn(min = FieldHeight)
             .clickable(role = role, onClick = onClick)
             .padding(horizontal = ScreenPadding - CardEdge, vertical = RowGap),
         verticalAlignment = Alignment.CenterVertically,
@@ -221,6 +222,7 @@ fun FieldRow(
  * @param card false where the box is a line of a card drawn round it and other lines, and so draws none itself
  * @param lines how many lines it may grow to
  * @param end what stands at the end of the box: a button for the words, or a microphone
+ * @param icon set where the box stands among [FieldRow]s: it then has their icon, height and start, so the words line up with theirs
  */
 @Composable
 fun TypeBox(
@@ -231,16 +233,18 @@ fun TypeBox(
     modifier: Modifier = Modifier,
     card: Boolean = true,
     lines: Int = 1,
+    icon: ImageVector? = null,
     end: @Composable () -> Unit = {},
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .then(if (card) Modifier.fieldCard() else Modifier)
-            .heightIn(min = MinTouchTarget)
-            .padding(end = RowGap / 2),
+            .heightIn(min = if (icon != null) FieldHeight else MinTouchTarget)
+            .padding(start = if (icon != null) ScreenPadding - CardEdge else 0.dp, end = RowGap / 2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) IconBadge(icon)
         /** The field draws no outline or fill of its own: the card round it is its outline. */
         TextField(
             value = value,
@@ -256,11 +260,20 @@ fun TypeBox(
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
             ),
-            modifier = Modifier.weight(1f),
+            /** The field keeps a margin of its own inside; it is taken back so the words start where a field row's do. */
+            modifier = Modifier
+                .weight(1f)
+                .then(if (icon != null) Modifier.offset(x = RowGap - TextFieldInnerStart) else Modifier),
         )
         end()
     }
 }
+
+/** The height of a [FieldRow] with its name and value, which a [TypeBox] among them takes too. */
+private val FieldHeight: Dp = 64.dp
+
+/** How far a text field sets its words in from its own edge. */
+private val TextFieldInnerStart: Dp = 16.dp
 
 /**
  * A [TypeBox] that keeps its own words and has the one thing done with

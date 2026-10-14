@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalDrink
@@ -355,7 +356,7 @@ internal fun AddSheet(
                     .fillMaxWidth()
                     .focusRequester(focus),
             )
-            PrimaryButton(text = stringResource(R.string.track_save), onClick = { onSaid(typed) }, enabled = typed.isNotBlank())
+            PrimaryButton(text = stringResource(R.string.track_save), icon = Icons.Filled.Check, onClick = { onSaid(typed) }, enabled = typed.isNotBlank())
         }
     }
 }
@@ -377,7 +378,7 @@ internal fun GoalField(goal: Double, onSave: (String) -> Unit) {
             keyboardActions = KeyboardActions(onDone = { onSave(typed) }),
             modifier = Modifier.fillMaxWidth(),
         )
-        PrimaryButton(text = stringResource(R.string.track_save), onClick = { onSave(typed) }, enabled = typed.isNotBlank())
+        PrimaryButton(text = stringResource(R.string.track_save), icon = Icons.Filled.Check, onClick = { onSave(typed) }, enabled = typed.isNotBlank())
     }
 }
 

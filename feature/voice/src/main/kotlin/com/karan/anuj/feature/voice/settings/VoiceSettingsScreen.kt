@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -189,7 +192,7 @@ fun VoiceSettingsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(RowGap))
-            PrimaryButton(text = stringResource(R.string.voice_ok), onClick = close)
+            PrimaryButton(text = stringResource(R.string.voice_ok), icon = Icons.Filled.Check, onClick = close)
         }
         VoiceSheet.ITEMS -> NumberSheet(
             title = stringResource(R.string.voice_items),
@@ -232,7 +235,7 @@ private fun NumberSheet(
     AnujBottomSheet(onDismiss = onDismiss, title = title) {
         PickOne(options = options, selected = selected, label = label, onSelect = onSelect)
         Spacer(Modifier.height(RowGap))
-        PrimaryButton(text = stringResource(R.string.voice_ok), onClick = onDismiss)
+        PrimaryButton(text = stringResource(R.string.voice_ok), icon = Icons.Filled.Check, onClick = onDismiss)
     }
 }
 
@@ -251,7 +254,7 @@ private fun NameSheet(current: String, onSave: (String) -> Unit, onDismiss: () -
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(RowGap))
-        PrimaryButton(text = stringResource(R.string.voice_ok), onClick = { onSave(name) }, enabled = name.isNotBlank())
+        PrimaryButton(text = stringResource(R.string.voice_ok), icon = Icons.Filled.Check, onClick = { onSave(name) }, enabled = name.isNotBlank())
     }
 }
 
@@ -272,7 +275,7 @@ private fun TeachSheet(settings: VoiceSettings, viewModel: VoiceSettingsViewMode
         Text(stringResource(R.string.voice_teach_body, settings.wakeName), style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(RowGap))
         PrimaryButton(
-            text = stringResource(if (hearing) R.string.assistant_listening else R.string.voice_teach_say),
+            text = stringResource(if (hearing) R.string.assistant_listening else R.string.voice_teach_say), icon = Icons.Filled.Mic,
             onClick = {
                 if (viewModel.canUseMicrophone) viewModel.hearName() else askForMicrophone.launch(Manifest.permission.RECORD_AUDIO)
             },
@@ -286,6 +289,6 @@ private fun TeachSheet(settings: VoiceSettings, viewModel: VoiceSettingsViewMode
             TextButton(onClick = { viewModel.forgetLearntNames() }) { Text(stringResource(R.string.voice_teach_forget)) }
         }
         Spacer(Modifier.height(RowGap))
-        SecondaryButton(text = stringResource(R.string.voice_teach_done), onClick = onDismiss)
+        SecondaryButton(text = stringResource(R.string.voice_teach_done), icon = Icons.Filled.Check, onClick = onDismiss)
     }
 }

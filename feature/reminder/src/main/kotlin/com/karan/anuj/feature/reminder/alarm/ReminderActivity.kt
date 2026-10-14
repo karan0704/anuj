@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -227,7 +229,7 @@ private fun AnswerScreen(
         Spacer(Modifier.height(RowGap))
         Text(state.title.orEmpty(), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         Spacer(Modifier.height(GroupGap))
-        PrimaryButton(text = stringResource(R.string.action_done), onClick = onDone)
+        PrimaryButton(text = stringResource(R.string.action_done), icon = Icons.Filled.Check, onClick = onDone)
 
         Spacer(Modifier.height(RowGap))
         Column(horizontalAlignment = Alignment.Start) {
@@ -251,7 +253,7 @@ private fun AnswerScreen(
         }
         if (state.isTask) {
             Spacer(Modifier.height(RowGap))
-            SecondaryButton(text = stringResource(R.string.answer_tomorrow), onClick = onTomorrow)
+            SecondaryButton(text = stringResource(R.string.answer_tomorrow), icon = Icons.Filled.Event, onClick = onTomorrow)
         }
     }
 }

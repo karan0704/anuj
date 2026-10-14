@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,7 +59,7 @@ fun LockScreen(onUnlockRequested: () -> Unit) {
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(GroupGap))
-            PrimaryButton(text = stringResource(R.string.lock_unlock), onClick = onUnlockRequested)
+            PrimaryButton(text = stringResource(R.string.lock_unlock), icon = Icons.Filled.LockOpen, onClick = onUnlockRequested)
         }
     }
 }

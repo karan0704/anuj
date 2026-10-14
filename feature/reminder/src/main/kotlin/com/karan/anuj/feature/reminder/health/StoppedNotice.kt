@@ -3,6 +3,9 @@ package com.karan.anuj.feature.reminder.health
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,14 +84,14 @@ fun StoppedNotice(onOpenCheck: () -> Unit, viewModel: StoppedNoticeViewModel = h
             }
             Spacer(Modifier.height(RowGap))
             PrimaryButton(
-                text = stringResource(R.string.stopped_prevent),
+                text = stringResource(R.string.stopped_prevent), icon = Icons.Filled.Settings,
                 onClick = {
                     viewModel.dismiss()
                     onOpenCheck()
                 },
             )
             Spacer(Modifier.height(RowGap))
-            SecondaryButton(text = stringResource(R.string.reminder_ok), onClick = viewModel::dismiss)
+            SecondaryButton(text = stringResource(R.string.reminder_ok), icon = Icons.Filled.Check, onClick = viewModel::dismiss)
         }
     }
 }

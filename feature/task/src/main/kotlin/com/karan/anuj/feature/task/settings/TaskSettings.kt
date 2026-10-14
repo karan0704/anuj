@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -179,7 +180,7 @@ fun TaskSettingsRows(viewModel: TaskSettingsViewModel = hiltViewModel()) {
                 valueText = stringResource(R.string.carry_limit_value, prefs.carryLimit),
             )
             Spacer(Modifier.height(RowGap))
-            PrimaryButton(text = stringResource(R.string.task_ok), onClick = { sheet = TaskSettingSheet.NONE })
+            PrimaryButton(text = stringResource(R.string.task_ok), icon = Icons.Filled.Check, onClick = { sheet = TaskSettingSheet.NONE })
         }
         TaskSettingSheet.DAY_PARTS -> AnujBottomSheet(
             onDismiss = { sheet = TaskSettingSheet.NONE },
@@ -193,7 +194,7 @@ fun TaskSettingsRows(viewModel: TaskSettingsViewModel = hiltViewModel()) {
                 )
             }
             Spacer(Modifier.height(RowGap))
-            PrimaryButton(text = stringResource(R.string.task_ok), onClick = { sheet = TaskSettingSheet.NONE })
+            PrimaryButton(text = stringResource(R.string.task_ok), icon = Icons.Filled.Check, onClick = { sheet = TaskSettingSheet.NONE })
         }
         TaskSettingSheet.ESTIMATES -> AnujBottomSheet(
             onDismiss = { sheet = TaskSettingSheet.NONE },
@@ -206,7 +207,7 @@ fun TaskSettingsRows(viewModel: TaskSettingsViewModel = hiltViewModel()) {
                 onToggle = viewModel::toggleEstimateChoice,
             )
             Spacer(Modifier.height(RowGap))
-            PrimaryButton(text = stringResource(R.string.task_ok), onClick = { sheet = TaskSettingSheet.NONE })
+            PrimaryButton(text = stringResource(R.string.task_ok), icon = Icons.Filled.Check, onClick = { sheet = TaskSettingSheet.NONE })
         }
     }
 

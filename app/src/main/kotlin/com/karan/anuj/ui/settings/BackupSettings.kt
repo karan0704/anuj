@@ -9,8 +9,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Schedule
@@ -270,7 +273,7 @@ fun BackupSettingsRows(viewModel: BackupViewModel = hiltViewModel()) {
                 valueText = stringResource(R.string.backup_keep_value, settings.keepCount),
             )
             Spacer(Modifier.height(RowGap))
-            PrimaryButton(text = stringResource(R.string.backup_ok), onClick = { sheet = BackupSheet.NONE })
+            PrimaryButton(text = stringResource(R.string.backup_ok), icon = Icons.Filled.Check, onClick = { sheet = BackupSheet.NONE })
         }
     }
 
@@ -351,10 +354,10 @@ private fun PasswordSheet(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(RowGap))
-        PrimaryButton(text = saveLabel, onClick = { onSave(password) }, enabled = password.isNotEmpty())
+        PrimaryButton(text = saveLabel, icon = Icons.Filled.Lock, onClick = { onSave(password) }, enabled = password.isNotEmpty())
         if (removeLabel != null) {
             Spacer(Modifier.height(RowGap))
-            SecondaryButton(text = removeLabel, onClick = onRemove)
+            SecondaryButton(text = removeLabel, icon = Icons.Filled.LockOpen, onClick = onRemove)
         }
     }
 }

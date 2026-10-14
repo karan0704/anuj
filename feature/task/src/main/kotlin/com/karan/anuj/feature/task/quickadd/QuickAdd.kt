@@ -1,11 +1,20 @@
 package com.karan.anuj.feature.task.quickadd
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
@@ -18,10 +27,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -35,13 +49,16 @@ import com.karan.anuj.core.domain.task.TaskDraft
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.task.TaskPreferencesUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
+import com.karan.anuj.core.ui.components.ChoiceLineHeight
 import com.karan.anuj.core.ui.components.ChoiceRow
+import com.karan.anuj.core.ui.components.IconBadge
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.core.ui.components.PickField
 import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.TypeBox
+import com.karan.anuj.core.ui.components.fieldCard
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.Day
 import com.karan.anuj.feature.task.common.DayField
@@ -225,10 +242,11 @@ fun QuickAddSheet(
             hint = stringResource(R.string.quick_add_name),
             onDone = { add(name) },
             modifier = Modifier.focusRequester(focus),
+            icon = Icons.Filled.Edit,
             /** Say the name instead of typing it. */
             end = { LocalVoiceInput.current { spoken -> name = spoken } },
         )
-        Spacer(Modifier.height(RowGap))
+        /** The name and the fields under it are cards of one width and one gap, so the sheet reads as one form. */
         when (kind) {
             /**
              * Three fields, each opening a short list: the day, the time and the
@@ -247,31 +265,46 @@ fun QuickAddSheet(
                     icon = Icons.Filled.Flag,
                 )
             }
-            AddKind.ROUTINE -> PickOne(
+            AddKind.ROUTINE -> PickField(
+                title = stringResource(R.string.detail_repeat),
                 options = Rhythm.entries,
                 selected = rhythm,
                 label = { stringResource(it.label) },
                 onSelect = { rhythm = it },
+                icon = Icons.Filled.Refresh,
             )
         }
 
         /** A name used before is a one-off task being added again, so it is not offered for a routine. */
         if (suggestions.isNotEmpty() && kind == AddKind.TASK) {
-            Spacer(Modifier.height(RowGap))
-            Text(stringResource(R.string.quick_add_suggestions), style = MaterialTheme.typography.titleSmall)
-            /** The newest few only: each is a line to tap, and a long list would push the button under the keyboard. */
-            suggestions.take(SUGGESTIONS_SHOWN).forEach { suggestion ->
-                ChoiceRow(
-                    title = suggestion,
-                    leading = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    onClick = { add(suggestion) },
+            /** The newest few only, as lines of one card under the fields: a long list would push the button under the keyboard. */
+            Column(Modifier.fillMaxWidth().fieldCard()) {
+                Text(
+                    stringResource(R.string.quick_add_suggestions),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = SuggestionStart, top = RowGap),
                 )
+                suggestions.take(SUGGESTIONS_SHOWN).forEach { suggestion ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(RowGap),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = ChoiceLineHeight)
+                            .clickable(role = Role.Button) { add(suggestion) }
+                            .padding(horizontal = SuggestionStart),
+                    ) {
+                        IconBadge(Icons.Filled.History)
+                        Text(suggestion, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
         }
 
         Spacer(Modifier.height(RowGap))
         PrimaryButton(
-            text = stringResource(if (kind == AddKind.ROUTINE) R.string.quick_add_routine_button else R.string.quick_add_button),
+            text = stringResource(if (kind == AddKind.ROUTINE) R.string.quick_add_routine_button else R.string.quick_add_button), icon = Icons.Filled.Add,
             onClick = { add(name) },
             enabled = name.isNotBlank(),
         )
@@ -279,3 +312,6 @@ fun QuickAddSheet(
         LaunchedEffect(Unit) { focus.requestFocus() }
     }
 }
+
+/** Where a field row's icon starts inside its card, so a suggestion's icon stands under theirs. */
+private val SuggestionStart: Dp = 12.dp

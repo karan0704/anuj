@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -122,12 +125,12 @@ fun TemplateOnboardingStep(
         }
         Spacer(Modifier.height(RowGap))
         PrimaryButton(
-            text = stringResource(R.string.templates_add),
+            text = stringResource(R.string.templates_add), icon = Icons.Filled.Add,
             onClick = { viewModel.add(selected, finish) },
             enabled = selected.isNotEmpty(),
         )
         Spacer(Modifier.height(RowGap))
-        SecondaryButton(text = stringResource(R.string.templates_skip), onClick = finish)
+        SecondaryButton(text = stringResource(R.string.templates_skip), icon = Icons.Filled.Close, onClick = finish)
     }
 }
 
@@ -143,7 +146,7 @@ fun TemplateSheet(
         TemplateChips(selected, toggle)
         Spacer(Modifier.height(RowGap))
         PrimaryButton(
-            text = stringResource(R.string.templates_add),
+            text = stringResource(R.string.templates_add), icon = Icons.Filled.Add,
             onClick = { viewModel.add(selected, onDismiss) },
             enabled = selected.isNotEmpty(),
         )

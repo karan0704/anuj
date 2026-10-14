@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -343,7 +344,7 @@ private fun ChipSheet(title: String, onDismiss: () -> Unit, content: @Composable
     AnujBottomSheet(onDismiss = onDismiss, title = title) {
         content()
         Spacer(Modifier.height(RowGap))
-        PrimaryButton(text = stringResource(R.string.reminder_ok), onClick = onDismiss)
+        PrimaryButton(text = stringResource(R.string.reminder_ok), icon = Icons.Filled.Check, onClick = onDismiss)
     }
 }
 
@@ -415,7 +416,7 @@ private fun CategorySheet(
                 )
             }
             Spacer(Modifier.height(RowGap))
-            PrimaryButton(text = stringResource(R.string.reminder_ok), onClick = onDismiss)
+            PrimaryButton(text = stringResource(R.string.reminder_ok), icon = Icons.Filled.Check, onClick = onDismiss)
         }
     }
 }

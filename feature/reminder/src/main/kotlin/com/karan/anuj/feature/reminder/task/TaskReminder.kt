@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -142,7 +143,7 @@ fun TaskReminderField(taskId: TaskId, hasDay: Boolean) {
                     )
                 }
                 Spacer(Modifier.height(RowGap))
-                PrimaryButton(text = stringResource(R.string.reminder_ok), onClick = { open = false })
+                PrimaryButton(text = stringResource(R.string.reminder_ok), icon = Icons.Filled.Check, onClick = { open = false })
             }
         }
     }

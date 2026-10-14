@@ -165,9 +165,9 @@ fun TagsSheet(
                 }
             }
             Spacer(Modifier.height(RowGap))
-            SecondaryButton(text = stringResource(if (changing != null) R.string.task_save else R.string.task_add), onClick = create)
+            SecondaryButton(text = stringResource(if (changing != null) R.string.task_save else R.string.task_add), icon = Icons.Filled.Check, onClick = create)
             Spacer(Modifier.height(RowGap))
-            PrimaryButton(text = stringResource(R.string.task_ok), onClick = onDismiss)
+            PrimaryButton(text = stringResource(R.string.task_ok), icon = Icons.Filled.Check, onClick = onDismiss)
         }
     }
 }

@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -222,14 +225,14 @@ private fun ClipSheet(
                 Text(clip.text, style = MaterialTheme.typography.bodyLarge)
             }
             PrimaryButton(
-                text = stringResource(R.string.action_copy),
+                text = stringResource(R.string.action_copy), icon = Icons.Filled.ContentCopy,
                 onClick = {
                     onCopy()
                     closeKeepingTitle()
                 },
             )
             SecondaryButton(
-                text = stringResource(R.string.kept_delete),
+                text = stringResource(R.string.kept_delete), icon = Icons.Filled.Delete,
                 onClick = {
                     onDelete()
                     onClose()

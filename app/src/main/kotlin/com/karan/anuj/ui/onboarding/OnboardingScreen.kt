@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Icon
@@ -169,10 +171,10 @@ private fun StepLayout(
             )
         }
         Spacer(Modifier.height(RowGap))
-        PrimaryButton(text = primaryText, onClick = onPrimary)
+        PrimaryButton(text = primaryText, icon = Icons.AutoMirrored.Filled.ArrowForward, onClick = onPrimary)
         if (secondaryText != null) {
             Spacer(Modifier.height(RowGap))
-            SecondaryButton(text = secondaryText, onClick = onSecondary)
+            SecondaryButton(text = secondaryText, icon = Icons.Filled.Close, onClick = onSecondary)
         }
     }
 }

@@ -7,6 +7,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -170,19 +175,19 @@ fun AssistantSheet(
         Answer(state)
         Spacer(Modifier.height(RowGap))
         PrimaryButton(
-            text = stringResource(if (state.listening) R.string.assistant_stop else R.string.assistant_tap_to_talk),
+            text = stringResource(if (state.listening) R.string.assistant_stop else R.string.assistant_tap_to_talk), icon = if (state.listening) Icons.Filled.Stop else Icons.Filled.Mic,
             onClick = talk,
         )
         val reply = state.reply
         if (reply?.undo != null && !state.busy) {
             Spacer(Modifier.height(RowGap))
-            SecondaryButton(text = stringResource(R.string.voice_undo), onClick = viewModel::undo)
+            SecondaryButton(text = stringResource(R.string.voice_undo), icon = Icons.AutoMirrored.Filled.Undo, onClick = viewModel::undo)
         }
         val about = reply?.openTask
         if (about != null && !state.busy) {
             Spacer(Modifier.height(RowGap))
             SecondaryButton(
-                text = stringResource(R.string.assistant_open_task),
+                text = stringResource(R.string.assistant_open_task), icon = Icons.AutoMirrored.Filled.OpenInNew,
                 onClick = {
                     onDismiss()
                     onOpenTask(about)
@@ -192,7 +197,7 @@ fun AssistantSheet(
         if (state.failure == SpeechFailure.NO_PERMISSION) {
             Spacer(Modifier.height(RowGap))
             SecondaryButton(
-                text = stringResource(R.string.assistant_allow),
+                text = stringResource(R.string.assistant_allow), icon = Icons.Filled.Mic,
                 onClick = { askForMicrophone.launch(Manifest.permission.RECORD_AUDIO) },
             )
         }
