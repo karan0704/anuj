@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -68,6 +70,7 @@ import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.core.ui.components.fieldCard
 import com.karan.anuj.feature.task.R
 import java.time.LocalDate
+import java.time.LocalTime
 
 /** How far each level of the tree is pushed in. */
 private val IndentStep: Dp = 20.dp
@@ -84,10 +87,26 @@ private val KindMarkSize: Dp = 14.dp
  * Where a row stands on the day's timeline, which decides how much of the
  * line is drawn through it: none above the first, none below the last.
  */
-data class TimelineSpot(val first: Boolean, val last: Boolean)
+data class TimelineSpot(
+    val first: Boolean,
+    val last: Boolean,
+    /** How long the task takes; the row is drawn taller the longer it is. */
+    val minutes: Int? = null,
+    /** Set while the task is under way: how far down the row "now" is drawn. */
+    val nowAt: Float? = null,
+)
 
 private val TimelineMark: Dp = 14.dp
 private val TimelineStroke: Dp = 2.dp
+private val NowDot: Dp = 4.dp
+private val NowRowHeight: Dp = 28.dp
+
+/** A minute of a task's length on the timeline, and the tallest a row may grow, so a long task does not fill the screen. */
+private val TimelineMinute: Dp = 1.5.dp
+private val TimelineTallest: Dp = 240.dp
+
+private fun lengthHeight(minutes: Int?): Dp =
+    if (minutes == null) MinTouchTarget else (TimelineMinute * minutes).coerceIn(MinTouchTarget, TimelineTallest)
 
 /** The tick box and the timeline mark take the same room, so a name starts at the same place in either kind of row. */
 private val TickRoom: Dp = 48.dp
@@ -193,7 +212,7 @@ private fun HeldRow(
                     Modifier.fieldCard()
                 },
             )
-            .heightIn(min = if (isStep) StepRowHeight else MinTouchTarget)
+            .heightIn(min = if (isStep) StepRowHeight else lengthHeight(timeline?.minutes))
             .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onHold)
             .drawBehind {
@@ -203,6 +222,12 @@ private fun HeldRow(
                     val gap = TimelineMark.toPx()
                     if (!timeline.first) drawLine(line, Offset(x, 0f), Offset(x, size.height / 2 - gap), TimelineStroke.toPx())
                     if (!timeline.last) drawLine(line, Offset(x, size.height / 2 + gap), Offset(x, size.height), TimelineStroke.toPx())
+                    /** While the task is under way, "now" crosses it at the point the day has reached. */
+                    timeline.nowAt?.let { fraction ->
+                        val y = size.height * fraction
+                        drawLine(mark, Offset(x, y), Offset(size.width, y), TimelineStroke.toPx())
+                        drawCircle(mark, radius = NowDot.toPx(), center = Offset(x, y))
+                    }
                 }
             }
             .padding(start = if (isStep) 0.dp else start, end = ChipSpacing),
@@ -281,9 +306,49 @@ private fun HeldRow(
         /** On the timeline the time stands at the right, where the eye runs down the times of the day. */
         val time = task.dueTime
         if (timeline != null && time != null) {
-            Text(timeLabel(time), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = ChipSpacing))
+            /** With a length, the end time sits under the start, so the row reads as a block of the day. */
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = ChipSpacing)) {
+                Text(timeLabel(time), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                timeline.minutes?.let { minutes ->
+                    Text(timeLabel(time.plusMinutes(minutes.toLong())), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
         trailing?.invoke()
+    }
+}
+
+/**
+ * "Now" as a line of its own on the timeline, between the task just past
+ * and the next one. It hangs on the same line as the rows' marks, so the
+ * eye reads it as a point on the day.
+ */
+@Composable
+fun TimelineNow(time: LocalTime, first: Boolean, last: Boolean, modifier: Modifier = Modifier) {
+    val line = MaterialTheme.colorScheme.outlineVariant
+    val now = MaterialTheme.colorScheme.primary
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = NowRowHeight)
+            .drawBehind {
+                val x = (FieldCardInset + TickRoom / 2).toPx()
+                val y = size.height / 2
+                if (!first) drawLine(line, Offset(x, 0f), Offset(x, y), TimelineStroke.toPx())
+                if (!last) drawLine(line, Offset(x, y), Offset(x, size.height), TimelineStroke.toPx())
+                drawCircle(now, radius = NowDot.toPx(), center = Offset(x, y))
+            }
+            .padding(start = FieldCardInset + TickRoom, end = FieldCardInset),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.timeline_now, timeLabel(time)), style = MaterialTheme.typography.labelMedium, color = now)
+        Spacer(Modifier.width(ChipSpacing))
+        Box(
+            Modifier
+                .weight(1f)
+                .height(TimelineStroke)
+                .background(now),
+        )
     }
 }
 
@@ -297,7 +362,8 @@ private fun taskDetailsLine(task: Task, today: LocalDate, progress: ChildProgres
         if (task.repetition != null) add(repetitionLabel(task.repetition, task.daysOff))
         if (progress != null && progress.total > 0) add(stringResource(R.string.task_progress, progress.done, progress.total))
         if (task.priority != Priority.NONE) add(priorityLabel(task.priority))
-        task.estimatedMinutes?.let { add(estimateLabel(it)) }
+        /** On the timeline the length already shows as the row's height and its end time. */
+        if (withDay) task.estimatedMinutes?.let { add(estimateLabel(it)) }
         if (task.carryCount > 0) add(stringResource(R.string.task_carried, task.carryCount))
     }
     return parts.joinToString(" · ")

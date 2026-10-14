@@ -65,18 +65,23 @@ import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.SmallAction
+import com.karan.anuj.core.ui.components.rememberNow
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.DatePickDialog
 import com.karan.anuj.feature.task.common.Day
 import com.karan.anuj.feature.task.common.DayClock
+import com.karan.anuj.feature.task.common.NowMark
 import com.karan.anuj.feature.task.common.SelectionBar
 import com.karan.anuj.feature.task.common.SwipeActions
 import com.karan.anuj.feature.task.common.TaskActions
 import com.karan.anuj.feature.task.common.TaskActionsViewModel
 import com.karan.anuj.feature.task.common.TaskRow
 import com.karan.anuj.feature.task.common.TaskSelection
+import com.karan.anuj.feature.task.common.TimeSlot
+import com.karan.anuj.feature.task.common.TimelineNow
 import com.karan.anuj.feature.task.common.TimelineSpot
 import com.karan.anuj.feature.task.common.UndoSnackbars
+import com.karan.anuj.feature.task.common.placeNow
 import com.karan.anuj.feature.task.quickadd.QuickAddSheet
 import com.karan.anuj.feature.task.search.SearchViewModel
 import com.karan.anuj.feature.task.tree.rememberLaterTasks
@@ -150,6 +155,7 @@ fun TasksScreen(
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val today = state.day.date
+    val now = rememberNow().toLocalTime()
     var overlay by rememberSaveable { mutableStateOf(TodayOverlay.NONE) }
     var overlayTaskId by rememberSaveable { mutableStateOf<String?>(null) }
     var showDone by rememberSaveable { mutableStateOf(false) }
@@ -285,7 +291,24 @@ fun TasksScreen(
                     }
                     later.stepsOf(this, item.task.id)
                 }
-                timed.forEachIndexed { index, item -> dueRow(item, TimelineSpot(first = index == 0, last = index == timed.lastIndex)) }
+                /** "Now" crosses the task under way, or stands as its own line between the tasks before and after it. */
+                val nowMark = placeNow(timed.map { TimeSlot(it.task.dueTime!!, it.task.estimatedMinutes) }, now)
+                val nowBefore = (nowMark as? NowMark.Before)?.index
+                val nowInside = nowMark as? NowMark.Inside
+                val nowLine: LazyListScope.() -> Unit = {
+                    item(key = "now") { TimelineNow(now, first = nowBefore == 0, last = nowBefore == timed.size) }
+                }
+                timed.forEachIndexed { index, item ->
+                    if (index == nowBefore) nowLine()
+                    val spot = TimelineSpot(
+                        first = index == 0 && nowBefore != 0,
+                        last = index == timed.lastIndex && nowBefore != timed.size,
+                        minutes = item.task.estimatedMinutes,
+                        nowAt = nowInside?.takeIf { it.index == index }?.fraction,
+                    )
+                    dueRow(item, spot)
+                }
+                if (timed.isNotEmpty() && nowBefore == timed.size) nowLine()
                 if (timed.isNotEmpty() && anyTime.isNotEmpty()) {
                     item(key = "any-time-title") { SectionTitle(stringResource(R.string.today_any_time)) }
                 }

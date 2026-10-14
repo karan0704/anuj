@@ -20,7 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -31,33 +30,15 @@ import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
+import com.karan.anuj.core.ui.components.rememberNow
 import com.karan.anuj.feature.reminder.today.rememberTodaysReminders
 import com.karan.anuj.feature.task.today.TasksScreen
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlinx.coroutines.delay
 
 private val TimeFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 private val DateFormat = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)
-
-/**
- * The current time, refreshed exactly when the minute changes rather than on
- * a fixed tick, so the clock is never up to a minute behind and the screen
- * is not redrawn every second for nothing.
- */
-@Composable
-private fun rememberNow(): LocalDateTime {
-    val now by produceState(initialValue = LocalDateTime.now()) {
-        while (true) {
-            val current = LocalDateTime.now()
-            value = current
-            val millisIntoMinute = current.second * 1_000L + current.nano / 1_000_000L
-            delay(60_000L - millisIntoMinute)
-        }
-    }
-    return now
-}
 
 /** The places the home screen and its menu lead to. One callback each, so the screen knows nothing of routes. */
 class HomeLinks(

@@ -7,14 +7,36 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 private val ClockFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 
 /** "6:30 pm": how a clock time is written everywhere in the app. */
 fun clockLabel(time: LocalTime): String = time.format(ClockFormat).lowercase(Locale.ENGLISH)
+
+/**
+ * The current time, refreshed exactly when the minute changes rather than on
+ * a fixed tick, so a clock on screen is never up to a minute behind and the
+ * screen is not redrawn every second for nothing.
+ */
+@Composable
+fun rememberNow(): LocalDateTime {
+    val now by produceState(initialValue = LocalDateTime.now()) {
+        while (true) {
+            val current = LocalDateTime.now()
+            value = current
+            val millisIntoMinute = current.second * 1_000L + current.nano / 1_000_000L
+            delay(60_000L - millisIntoMinute)
+        }
+    }
+    return now
+}
 
 /**
  * The clock a time is picked on, so no time is ever typed. Shared by every

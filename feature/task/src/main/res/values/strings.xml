@@ -61,6 +61,7 @@
     <string name="today_decide_title">Not done on their day</string>
     <string name="today_due_title_left">Today · %1$d left</string>
     <string name="today_any_time">Any time</string>
+    <string name="timeline_now">Now · %1$s</string>
     <string name="today_look_title">Show today as</string>
     <string name="today_look_timeline">A timeline</string>
     <string name="today_look_list">A list</string>
