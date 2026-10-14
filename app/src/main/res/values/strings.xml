@@ -83,6 +83,12 @@
     <string name="watch_title_starting">Starting to count</string>
     <string name="watch_title_steps">%1$s / %2$s steps</string>
     <string name="watch_text_steps">%1$s km</string>
+    <string name="watch_text_steps_water">%1$s km  ·  %2$d of %3$d glasses</string>
+    <string name="water_drank">Drank a glass</string>
+    <string name="nudge_channel">Water and walking</string>
+    <string name="nudge_water">Time for a glass of water</string>
+    <string name="nudge_walk">You have sat for an hour. Walk for a few minutes</string>
+    <string name="nudge_water_then_walk">Drink a glass of water, then walk for a few minutes</string>
     <string name="watch_title_sleep">Watching for sleep</string>
     <string name="sleep_channel">Sleep question</string>
     <string name="sleep_question_title">Were you asleep?</string>

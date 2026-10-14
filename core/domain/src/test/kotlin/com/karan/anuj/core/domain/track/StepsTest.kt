@@ -145,4 +145,19 @@ class StepsTest {
     private companion object {
         const val MILLIS_PER_DAY = 86_400_000L
     }
+
+    @Test
+    fun `a glance at the clock in the night does not end a sleep`() {
+        val hour = 3_600_000L
+        val changes = listOf(
+            ScreenChange(0, on = false),
+            ScreenChange(6 * hour, on = true),
+            ScreenChange(6 * hour + 2_000, on = false),
+            ScreenChange(6 * hour + 10 * 60_000, on = true),
+        )
+
+        val nights = restStretches(changes, fromMillis = 0, untilMillis = 7 * hour, minimumHours = 3.0)
+
+        assertEquals(listOf(RestStretch(0, 6 * hour + 10 * 60_000)), nights)
+    }
 }

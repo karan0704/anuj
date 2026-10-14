@@ -89,6 +89,19 @@
             android:exported="false" />
 
         <receiver
+            android:name=".steps.WaterReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".steps.WatchStartReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".widget.AddTaskWidget"
             android:exported="false"
             android:label="@string/widget_add_task">
