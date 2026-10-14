@@ -51,6 +51,7 @@ import com.karan.anuj.core.domain.task.TaskPreferencesUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceLineHeight
 import com.karan.anuj.core.ui.components.ChoiceRow
+import com.karan.anuj.core.ui.components.FieldGroup
 import com.karan.anuj.core.ui.components.IconBadge
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.core.ui.components.PickField
@@ -253,18 +254,30 @@ fun QuickAddSheet(
              * priority are what a task is most often given as it is made, and as
              * fields they fit above the keyboard where wheels would not.
              */
-            AddKind.TASK -> {
-                DayField(date = date, today = today, onChange = { dateDay = it?.toEpochDay() })
-                TimeField(time = time, onChange = { picked -> timeMinute = picked?.let { it.hour * MINUTES_IN_HOUR + it.minute } }, parts = dayParts)
-                PickField(
-                    title = stringResource(R.string.detail_priority),
-                    options = Priority.entries,
-                    selected = priority,
-                    label = { priorityLabel(it) },
-                    onSelect = { priority = it },
-                    icon = Icons.Filled.Flag,
-                )
-            }
+            AddKind.TASK -> FieldGroup(
+                lines = listOf(
+                    { DayField(date = date, today = today, onChange = { dateDay = it?.toEpochDay() }, card = false) },
+                    {
+                        TimeField(
+                            time = time,
+                            onChange = { picked -> timeMinute = picked?.let { it.hour * MINUTES_IN_HOUR + it.minute } },
+                            parts = dayParts,
+                            card = false,
+                        )
+                    },
+                    {
+                        PickField(
+                            title = stringResource(R.string.detail_priority),
+                            options = Priority.entries,
+                            selected = priority,
+                            label = { priorityLabel(it) },
+                            onSelect = { priority = it },
+                            icon = Icons.Filled.Flag,
+                            card = false,
+                        )
+                    },
+                ),
+            )
             AddKind.ROUTINE -> PickField(
                 title = stringResource(R.string.detail_repeat),
                 options = Rhythm.entries,

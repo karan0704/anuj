@@ -171,7 +171,7 @@ private fun dayChoices(date: LocalDate?, today: LocalDate, allowNoDate: Boolean)
  * for a wheel. The last line of the list leads to the calendar.
  */
 @Composable
-fun DayField(date: LocalDate?, today: LocalDate, onChange: (LocalDate?) -> Unit, modifier: Modifier = Modifier) {
+fun DayField(date: LocalDate?, today: LocalDate, onChange: (LocalDate?) -> Unit, modifier: Modifier = Modifier, card: Boolean = true) {
     var showCalendar by rememberSaveable { mutableStateOf(false) }
     val calendar = DayChoice(null, stringResource(R.string.task_pick_date))
     val choices = dayChoices(date, today, allowNoDate = true)
@@ -183,6 +183,7 @@ fun DayField(date: LocalDate?, today: LocalDate, onChange: (LocalDate?) -> Unit,
         onSelect = { if (it == calendar) showCalendar = true else onChange(it.date) },
         modifier = modifier,
         icon = Icons.Filled.Event,
+        card = card,
     )
     if (showCalendar) {
         DatePickDialog(initial = date ?: today, onPicked = onChange, onDismiss = { showCalendar = false })
@@ -204,7 +205,7 @@ private fun timeChoices(time: LocalTime?, parts: DayParts): List<TimeChoice> {
 
 /** The time as one field that opens a short list, in the same way as [DayField]; the last line leads to the clock. */
 @Composable
-fun TimeField(time: LocalTime?, onChange: (LocalTime?) -> Unit, modifier: Modifier = Modifier, parts: DayParts = DayParts()) {
+fun TimeField(time: LocalTime?, onChange: (LocalTime?) -> Unit, modifier: Modifier = Modifier, parts: DayParts = DayParts(), card: Boolean = true) {
     var showClock by rememberSaveable { mutableStateOf(false) }
     val clock = TimeChoice(null, stringResource(R.string.task_pick_time))
     val choices = timeChoices(time, parts)
@@ -216,6 +217,7 @@ fun TimeField(time: LocalTime?, onChange: (LocalTime?) -> Unit, modifier: Modifi
         onSelect = { if (it == clock) showClock = true else onChange(it.time) },
         modifier = modifier,
         icon = Icons.Filled.Schedule,
+        card = card,
     )
     if (showClock) {
         TimePickDialog(initial = time ?: parts.morning, onPicked = onChange, onDismiss = { showClock = false })

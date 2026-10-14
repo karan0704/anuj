@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -139,8 +140,10 @@ fun Modifier.fieldCard(): Modifier {
      */
     val light = MaterialTheme.colorScheme.background.luminance() > HALF_BRIGHT
     val colour = if (light) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = CARD_TINT)
+    /** A sheet already keeps its own margin, so a card in it stands at that margin, in line with the sheet's title and button. */
+    val edge = if (LocalInSheet.current) 0.dp else CardEdge
     return this
-        .padding(horizontal = CardEdge, vertical = CardGap)
+        .padding(horizontal = edge, vertical = CardGap)
         .shadow(if (light) CardShadow else 0.dp, CardShape, ambientColor = ShadowColour, spotColor = ShadowColour)
         .clip(CardShape)
         .background(colour)
@@ -191,11 +194,12 @@ fun FieldRow(
     valueFirst: Boolean = false,
     icon: ImageVector? = null,
     role: Role? = null,
+    card: Boolean = true,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .fieldCard()
+            .then(if (card) Modifier.fieldCard() else Modifier)
             .heightIn(min = FieldHeight)
             .clickable(role = role, onClick = onClick)
             .padding(horizontal = ScreenPadding - CardEdge, vertical = RowGap),
@@ -415,3 +419,22 @@ fun SwitchRow(
         Switch(checked = checked, onCheckedChange = null, modifier = Modifier.scale(SWITCH_SCALE))
     }
 }
+
+/**
+ * Several [FieldRow]s as lines of one card, with a thin rule between them
+ * that starts where their words start. Fields that belong together (a
+ * day, a time, a priority) then read as one block instead of a stack.
+ * Each line is drawn with `card = false`.
+ */
+@Composable
+fun FieldGroup(modifier: Modifier = Modifier, lines: List<@Composable () -> Unit>) {
+    Column(modifier.fillMaxWidth().fieldCard()) {
+        lines.forEachIndexed { index, line ->
+            if (index > 0) HorizontalDivider(modifier = Modifier.padding(start = GroupRuleStart), color = MaterialTheme.colorScheme.outlineVariant)
+            line()
+        }
+    }
+}
+
+/** Where the words of a field line start: its padding, its icon and the gap after it. */
+private val GroupRuleStart: Dp = ScreenPadding - CardEdge + BadgeSize + RowGap

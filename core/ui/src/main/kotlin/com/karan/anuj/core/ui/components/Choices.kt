@@ -263,9 +263,10 @@ fun <T> PickField(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    card: Boolean = true,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
-    FieldRow(label = title, value = label(selected), onClick = { open = true }, modifier = modifier, icon = icon, role = Role.DropdownList)
+    FieldRow(label = title, value = label(selected), onClick = { open = true }, modifier = modifier, icon = icon, role = Role.DropdownList, card = card)
     if (open) {
         AnujPopup(onDismiss = { open = false }, title = title) {
             options.forEach { option ->
