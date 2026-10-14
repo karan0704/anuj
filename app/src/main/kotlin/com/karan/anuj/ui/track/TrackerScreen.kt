@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
@@ -69,6 +70,7 @@ import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.DockAction
 import com.karan.anuj.core.ui.components.GroupGap
+import com.karan.anuj.core.ui.components.IconBadge
 import com.karan.anuj.core.ui.components.LocalOneHand
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.core.ui.components.OneHandList
@@ -77,8 +79,10 @@ import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.SwitchRow
+import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.core.ui.components.WeekBars
 import com.karan.anuj.core.ui.components.WeekStrip
+import com.karan.anuj.core.ui.components.fieldCard
 import com.karan.anuj.steps.StepCountWorker
 import com.karan.anuj.steps.WatchService
 import java.time.Instant
@@ -382,18 +386,39 @@ internal fun GoalField(goal: Double, onSave: (String) -> Unit) {
     }
 }
 
-/** One thing recorded on the day, with the time, and a way to take it back if it was a slip. */
+/**
+ * One thing recorded on the day, as a card: the tracker's icon, what was
+ * recorded in large type, and when under it, with a way to take it back if
+ * it was a slip. A stretch of sleep carries its two times as its note, and
+ * those stand under the hours in place of the moment it was saved.
+ */
 @Composable
 internal fun EntryLine(entry: TrackEntry, words: TrackerWords, onDelete: () -> Unit) {
     val time = Instant.ofEpochMilli(entry.at).atZone(ZoneId.systemDefault()).format(EntryTimeFormat)
-
-    /** An amount that came with a note (a stretch of sleep with its two times) shows both. */
     val amount = entry.amount?.let { pluralStringResource(words.unit, it.toInt(), AmountFormat.format(it)) }
-    val what = listOfNotNull(amount, entry.text.takeIf { it.isNotBlank() }).joinToString("  ·  ")
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = ScreenPadding, end = RowGap)) {
-        Text("$time  ·  $what", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+    val note = entry.text.takeIf { it.isNotBlank() }
+    val main = amount ?: note.orEmpty()
+    val detail = if (amount != null && note != null) note else time
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RowGap),
+        modifier = Modifier
+            .fillMaxWidth()
+            .fieldCard()
+            .heightIn(min = EntryHeight)
+            .padding(start = EntryInset),
+    ) {
+        IconBadge(words.icon)
+        Column(modifier = Modifier.weight(1f).padding(vertical = RowGap), verticalArrangement = Arrangement.spacedBy(TextGap)) {
+            Text(main, style = MaterialTheme.typography.titleMedium)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         IconButton(onClick = onDelete) {
-            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.track_remove, what))
+            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.track_remove, listOfNotNull(amount, note).joinToString(", ")))
         }
     }
 }
+
+/** A record card is the height of a field card, and its icon stands where a field's does. */
+private val EntryHeight = 64.dp
+private val EntryInset = 12.dp

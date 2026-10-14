@@ -91,7 +91,7 @@
     <string name="nudge_water_then_walk">Drink a glass of water, then walk for a few minutes</string>
     <string name="watch_title_sleep">Watching for sleep</string>
     <string name="sleep_channel">Sleep question</string>
-    <string name="sleep_question_title">Were you asleep?</string>
+    <string name="sleep_question_title">Did you sleep while the phone was not in use?</string>
     <string name="sleep_question_body">%1$s  ·  %2$s h</string>
     <string name="sleep_ask">Ask me when the phone has rested</string>
     <string name="sleep_ask_detail">After 3 hours or more untouched, night or day, Anuj asks if you were asleep.</string>
