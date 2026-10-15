@@ -191,6 +191,7 @@ private fun TextCursor.asValue() = TextFieldValue(text, TextRange(start, end))
  *
  * @param onHide puts the pad away; without it the Hide key is not shown
  * @param undo the screen's undo and redo; without it those keys are not shown
+ * @param topRow keys of the screen's own put above the pad's rows, made with [PadKey] so they look and feel the same
  * @param corner what goes in the places of the last row no key takes, such as a microphone
  */
 @Composable
@@ -200,6 +201,7 @@ fun EditKeys(
     modifier: Modifier = Modifier,
     onHide: (() -> Unit)? = null,
     undo: UndoKeys? = null,
+    topRow: (@Composable RowScope.() -> Unit)? = null,
     corner: @Composable () -> Unit = {},
 ) {
     val clipboard = LocalClipboardManager.current
@@ -298,6 +300,7 @@ fun EditKeys(
             modifier = Modifier.padding(horizontal = PadSide, vertical = KeyGap),
             verticalArrangement = Arrangement.spacedBy(KeyGap),
         ) {
+            topRow?.let { keys -> Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KeyGap), content = keys) }
             KeyRows.forEachIndexed { index, row ->
                 val shown = row.filter {
                     when (it) {
@@ -313,7 +316,16 @@ fun EditKeys(
                             EditKey.REDO -> undo?.canRedo == true
                             else -> true
                         }
-                        Key(key, on = key == EditKey.SELECT && anchor != null, usable = usable) { press(key) }
+                        val on = key == EditKey.SELECT && anchor != null
+                        KeyFace(
+                            icon = key.icon,
+                            face = key.face?.let { stringResource(it) },
+                            spoken = stringResource(if (on) R.string.key_select_on_name else key.spoken),
+                            strong = key.moves,
+                            repeats = key.repeats,
+                            on = on,
+                            usable = usable,
+                        ) { press(key) }
                     }
                     if (index == KeyRows.lastIndex && shown.size < KEYS_IN_A_ROW) {
                         Box(
@@ -328,15 +340,35 @@ fun EditKeys(
 }
 
 /**
- * One key. It acts the moment it is pressed, with a light tap felt in the
- * hand; a key that [EditKey.repeats] keeps acting while held.
+ * A key of the screen's own, in the pad's row above its editing keys: the
+ * same size, colour, press feedback and feel as every other key.
  *
- * @param on true for the Select key while it is on: it is drawn in the strong colour, so it is seen that moving now selects
+ * @param on true while what the key turns on is on (bold under the cursor, a checklist): drawn in the strong colour
+ */
+@Composable
+fun RowScope.PadKey(icon: ImageVector, label: String, on: Boolean = false, onPress: () -> Unit) {
+    KeyFace(icon = icon, face = null, spoken = label, strong = false, repeats = false, on = on, usable = true, onPress = onPress)
+}
+
+/**
+ * One key. It acts the moment it is pressed, with a light tap felt in the
+ * hand; a key that [repeats] keeps acting while held.
+ *
+ * @param strong true for the arrows, drawn in the stronger colour so the cross they form stands out
+ * @param on true for a key that is on (Select while selecting): it is drawn in the strong colour
  * @param usable false for a key with nothing to do now (Undo with nothing to undo): it is drawn faint and does nothing
  */
 @Composable
-private fun RowScope.Key(key: EditKey, on: Boolean, usable: Boolean, onPress: () -> Unit) {
-    val spoken = stringResource(if (on) R.string.key_select_on_name else key.spoken)
+private fun RowScope.KeyFace(
+    icon: ImageVector?,
+    face: String?,
+    spoken: String,
+    strong: Boolean,
+    repeats: Boolean,
+    on: Boolean,
+    usable: Boolean,
+    onPress: () -> Unit,
+) {
     val haptics = LocalHapticFeedback.current
     val act by rememberUpdatedState {
         if (usable) {
@@ -353,7 +385,7 @@ private fun RowScope.Key(key: EditKey, on: Boolean, usable: Boolean, onPress: ()
         shape = KeyShape,
         color = when {
             on -> MaterialTheme.colorScheme.primary
-            key.moves -> MaterialTheme.colorScheme.primaryContainer
+            strong -> MaterialTheme.colorScheme.primaryContainer
             else -> MaterialTheme.colorScheme.secondaryContainer
         },
         modifier = Modifier
@@ -366,13 +398,13 @@ private fun RowScope.Key(key: EditKey, on: Boolean, usable: Boolean, onPress: ()
             }
             .clip(KeyShape)
             .indication(presses, ripple())
-            .pointerInput(key) {
+            .pointerInput(repeats) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val press = PressInteraction.Press(down.position)
                     presses.tryEmit(press)
                     act()
-                    if (!key.repeats) {
+                    if (!repeats) {
                         val up = waitForUpOrCancellation()
                         presses.tryEmit(if (up != null) PressInteraction.Release(press) else PressInteraction.Cancel(press))
                         return@awaitEachGesture
@@ -395,11 +427,11 @@ private fun RowScope.Key(key: EditKey, on: Boolean, usable: Boolean, onPress: ()
             },
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(IconToWords, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-            key.icon?.let { Icon(it, contentDescription = null) }
-            key.face?.let {
+            icon?.let { Icon(it, contentDescription = null) }
+            face?.let {
                 Text(
-                    stringResource(it),
-                    style = if (key.icon != null) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
+                    it,
+                    style = if (icon != null) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                 )
             }

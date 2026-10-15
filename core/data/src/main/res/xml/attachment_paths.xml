@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The only folder the file provider may share from. Must match AttachmentDirectory.FOLDER. -->
+<!--
+    The folders the file provider may share from: a task's photos (must match
+    AttachmentDirectory.FOLDER), and a note sent as a picture or PDF (must match
+    NoteExport.FOLDER, a folder in the cache that holds only the latest file).
+-->
 <paths>
     <files-path name="attachments" path="attachments/" />
+    <cache-path name="shared" path="shared/" />
 </paths>

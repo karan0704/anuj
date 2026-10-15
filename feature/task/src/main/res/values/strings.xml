@@ -102,6 +102,23 @@
     <string name="notes_delete">Delete this note</string>
     <string name="notes_task_made">Task added for today</string>
     <string name="notes_share">Share this note</string>
+    <string name="notes_share_text">As text</string>
+    <string name="notes_share_picture">As a picture</string>
+    <string name="notes_share_pdf">As a PDF</string>
+    <string name="notes_bold">Bold</string>
+    <string name="notes_italic">Italic</string>
+    <string name="notes_heading">Heading</string>
+    <string name="notes_bullets">Bulleted list</string>
+    <string name="notes_numbers">Numbered list</string>
+    <string name="notes_checklist_on">Show tick boxes</string>
+    <string name="notes_checklist_off">Hide tick boxes</string>
+    <string name="notes_add_item">List item</string>
+    <string name="notes_item_hint">List item</string>
+    <string name="notes_remove_item">Remove this item</string>
+    <plurals name="notes_ticked">
+        <item quantity="one">%1$d ticked item</item>
+        <item quantity="other">%1$d ticked items</item>
+    </plurals>
     <string name="notes_find">Find in note</string>
     <string name="notes_find_hint">Find in this note</string>
     <string name="notes_find_none">None</string>

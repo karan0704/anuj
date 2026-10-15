@@ -1,5 +1,18 @@
 package com.karan.anuj.feature.task.notes
 
+import com.karan.anuj.core.ui.components.PadKey
+import com.karan.anuj.core.domain.note.NoteText
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.material.icons.filled.Title
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.FormatItalic
+import androidx.compose.material.icons.filled.FormatBold
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import kotlin.math.abs
 import com.karan.anuj.core.ui.components.fieldCard
 import com.karan.anuj.core.ui.components.UndoKeys
@@ -300,6 +313,9 @@ private fun TextFieldValue.withSpoken(spoken: String): TextFieldValue {
     return TextFieldValue(after.text, TextRange(after.end))
 }
 
+/** How faint the marks of formatting are drawn, so the words read first. */
+private const val FAINT_MARK = 0.45f
+
 /** Room kept around the cursor's line when it is brought into view: a line above and below, so it never sits at the very edge. */
 private val CursorRoom = 48.dp
 
@@ -378,6 +394,36 @@ private fun findLinks(text: String): List<FoundLink> {
     return found.sortedBy { it.range.first }
 }
 
+/** What a stretch of the text is drawn as: bold, italic, a heading, or a mark that is shown faint. */
+private enum class MarkKind { BOLD, ITALIC, HEADING, MARK }
+
+private class Marked(val range: IntRange, val kind: MarkKind)
+
+private val BoldPattern = Regex("\\*\\*(.+?)\\*\\*")
+private val ItalicPattern = Regex("(?<![\\w*])_(.+?)_(?![\\w])")
+private val HEADING_SIZE = 1.3.em
+
+/** The styled stretches of [text]: the words between the marks get the style, the marks themselves are drawn faint. */
+private fun findMarks(text: String): List<Marked> {
+    val found = mutableListOf<Marked>()
+    fun wrapped(pattern: Regex, kind: MarkKind, mark: Int) = pattern.findAll(text).forEach { m ->
+        found += Marked(m.range.first until m.range.first + mark, MarkKind.MARK)
+        found += Marked(m.range.first + mark..m.range.last - mark, kind)
+        found += Marked(m.range.last - mark + 1..m.range.last, MarkKind.MARK)
+    }
+    wrapped(BoldPattern, MarkKind.BOLD, NoteText.BOLD.length)
+    wrapped(ItalicPattern, MarkKind.ITALIC, NoteText.ITALIC.length)
+    var lineStart = 0
+    text.split('\n').forEach { line ->
+        if (line.startsWith(NoteText.HEADING) && line.length > NoteText.HEADING.length) {
+            found += Marked(lineStart until lineStart + NoteText.HEADING.length, MarkKind.MARK)
+            found += Marked(lineStart + NoteText.HEADING.length until lineStart + line.length, MarkKind.HEADING)
+        }
+        lineStart += line.length + 1
+    }
+    return found.filter { !it.range.isEmpty() }
+}
+
 /**
  * How the note's text is drawn while it is written: links underlined in the
  * main colour, and the words being looked for marked, the current one more
@@ -390,9 +436,19 @@ private class NoteLook(
     private val link: SpanStyle,
     private val match: SpanStyle,
     private val currentMatch: SpanStyle,
+    private val faint: SpanStyle,
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val styled = AnnotatedString.Builder(text)
+        findMarks(text.text).forEach { marked ->
+            val style = when (marked.kind) {
+                MarkKind.BOLD -> SpanStyle(fontWeight = FontWeight.Bold)
+                MarkKind.ITALIC -> SpanStyle(fontStyle = FontStyle.Italic)
+                MarkKind.HEADING -> SpanStyle(fontWeight = FontWeight.Bold, fontSize = HEADING_SIZE)
+                MarkKind.MARK -> faint
+            }
+            styled.addStyle(style, marked.range.first, marked.range.last + 1)
+        }
         links.filter { it.range.last < text.length }.forEach { styled.addStyle(link, it.range.first, it.range.last + 1) }
         matches.forEachIndexed { index, range ->
             if (range.last < text.length) styled.addStyle(if (index == current) currentMatch else match, range.first, range.last + 1)
@@ -521,7 +577,14 @@ private fun NoteEditor(
         }
         title = it
     }
-    val setBody: (TextFieldValue) -> Unit = {
+    val setBody: (TextFieldValue) -> Unit = { typed ->
+        /** Enter on a list line goes on with the list, or ends it on an empty item, as in every editor. */
+        val continued = if (typed.selection.collapsed && typed.text.length == body.text.length + 1) {
+            NoteText.continueList(body.text, typed.text, typed.selection.start)?.let { TextFieldValue(it.text, TextRange(it.end)) }
+        } else {
+            null
+        }
+        val it = continued ?: typed
         if (it.text != body.text) {
             step(title to body, it.text.length - body.text.length, endsLine = it.text.count { c -> c == '\n' } != body.text.count { c -> c == '\n' })
             onEdit(title.text, it.text)
@@ -563,6 +626,43 @@ private fun NoteEditor(
     val linkHere = links.firstOrNull { body.selection.collapsed && body.selection.start in it.range.first..it.range.last + 1 }
     val count = remember(body.text) { TextCount.of(body.text) }
 
+    /**
+     * A checklist note shows one row per item. The item being written keeps
+     * its own cursor in [itemValue]; the others are drawn from the text.
+     * Every change is written back to the note's text, which stays the one record.
+     */
+    val checklist = NoteText.isChecklist(body.text)
+    val items = if (checklist) NoteText.items(body.text) else emptyList()
+    var item by remember { mutableStateOf<Int?>(null) }
+    var itemValue by remember { mutableStateOf(TextFieldValue()) }
+    var itemWanted by remember { mutableStateOf<Int?>(null) }
+    var sharing by rememberSaveable { mutableStateOf(false) }
+    val setItems: (List<NoteText.CheckItem>, Int?) -> Unit = { list, focus ->
+        setBody(fieldValue(NoteText.write(list)))
+        if (focus == null) item = null else itemWanted = focus
+    }
+
+    /** Enter in an item splits it, the words after the cursor going to a new item below. */
+    val changeItem: (Int, TextFieldValue) -> Unit = { index, value ->
+        val current = items.getOrNull(index)
+        if (current != null) {
+            if ('\n' in value.text) {
+                val before = value.text.substringBefore('\n')
+                val after = value.text.substringAfter('\n').replace('\n', ' ')
+                val list = items.toMutableList()
+                list[index] = current.copy(text = before)
+                list.add(index + 1, NoteText.CheckItem(after, current.done))
+                itemValue = TextFieldValue(after, TextRange(0))
+                setItems(list, index + 1)
+            } else {
+                itemValue = value
+                if (value.text != current.text) {
+                    setBody(fieldValue(NoteText.write(items.mapIndexed { i, it -> if (i == index) it.copy(text = value.text) else it })))
+                }
+            }
+        }
+    }
+
     /** Whether the pad of editing keys is out. Back closes find, then puts the pad away, before it leaves the note; the keyboard closes before any of these, by Android itself. */
     var keysShown by rememberSaveable { mutableStateOf(true) }
     BackHandler {
@@ -600,6 +700,7 @@ private fun NoteEditor(
         link = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline),
         match = SpanStyle(background = MaterialTheme.colorScheme.tertiaryContainer),
         currentMatch = SpanStyle(background = MaterialTheme.colorScheme.tertiary, color = MaterialTheme.colorScheme.onTertiary),
+        faint = SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = FAINT_MARK)),
     )
 
     /** A swipe right anywhere on the note goes back to the list, unless the text took it (a selection handle). */
@@ -672,6 +773,7 @@ private fun NoteEditor(
                                     if (it.isFocused) {
                                         part = NotePart.TITLE
                                         titleWanted = false
+                                        item = null
                                     }
                                 },
                         )
@@ -691,20 +793,45 @@ private fun NoteEditor(
                         )
                     }
                 }
-                PlainField(
-                    value = body,
-                    onValueChange = setBody,
-                    hint = stringResource(R.string.notes_field_text),
-                    style = MaterialTheme.typography.bodyLarge,
-                    look = look,
-                    onTextLayout = { bodyLayout = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = TextBoxLeast)
-                        .padding(horizontal = ScreenPadding, vertical = RowGap / 2)
-                        .bringIntoViewRequester(cursorView)
-                        .onFocusChanged { if (it.isFocused) part = NotePart.TEXT },
-                )
+                if (checklist) {
+                    ChecklistRows(
+                        items = items,
+                        focused = item,
+                        focusedValue = itemValue,
+                        focusWanted = itemWanted,
+                        onFocusDone = { itemWanted = null },
+                        onFocus = { index ->
+                            part = NotePart.TEXT
+                            item = index
+                            itemValue = fieldValue(items[index].text)
+                        },
+                        onChange = changeItem,
+                        onToggle = { index -> setItems(items.mapIndexed { i, it -> if (i == index) it.copy(done = !it.done) else it }, null) },
+                        onRemove = { index ->
+                            val left = items.filterIndexed { i, _ -> i != index }.ifEmpty { listOf(NoteText.CheckItem("", false)) }
+                            setItems(left, (index - 1).coerceAtLeast(0))
+                        },
+                        onAdd = {
+                            val open = items.count { !it.done }
+                            setItems(items + NoteText.CheckItem("", false), open)
+                        },
+                    )
+                } else {
+                    PlainField(
+                        value = body,
+                        onValueChange = setBody,
+                        hint = stringResource(R.string.notes_field_text),
+                        style = MaterialTheme.typography.bodyLarge,
+                        look = look,
+                        onTextLayout = { bodyLayout = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = TextBoxLeast)
+                            .padding(horizontal = ScreenPadding, vertical = RowGap / 2)
+                            .bringIntoViewRequester(cursorView)
+                            .onFocusChanged { if (it.isFocused) part = NotePart.TEXT },
+                    )
+                }
             }
             if (labelNames.isNotEmpty()) {
                 Text(
@@ -737,14 +864,80 @@ private fun NoteEditor(
                 })
             }
             if (keysShown) {
+                val onItem = checklist && part == NotePart.TEXT && item != null
+                val padValue = when {
+                    part == NotePart.TITLE -> title
+                    onItem -> itemValue
+                    else -> body
+                }
+                val padChange: (TextFieldValue) -> Unit = { value ->
+                    val index = item
+                    when {
+                        part == NotePart.TITLE -> setTitle(value)
+                        onItem && index != null -> changeItem(index, value)
+                        else -> setBody(value)
+                    }
+                }
+                val format: (TextCursor.() -> TextCursor) -> Unit = { change ->
+                    val after = TextCursor(padValue.text, padValue.selection.start, padValue.selection.end).change()
+                    padChange(TextFieldValue(after.text, TextRange(after.start, after.end)))
+                }
                 EditKeys(
-                    value = if (part == NotePart.TITLE) title else body,
-                    onChange = { if (part == NotePart.TITLE) setTitle(it) else setBody(it) },
+                    value = padValue,
+                    onChange = padChange,
                     modifier = Modifier.fillMaxWidth(),
                     onHide = { keysShown = false },
                     undo = undoKeys,
+                    topRow = if (part == NotePart.TITLE) {
+                        null
+                    } else {
+                        {
+                            PadKey(Icons.Filled.FormatBold, stringResource(R.string.notes_bold)) { format { NoteText.toggleWrap(this, NoteText.BOLD) } }
+                            PadKey(Icons.Filled.FormatItalic, stringResource(R.string.notes_italic)) { format { NoteText.toggleWrap(this, NoteText.ITALIC) } }
+                            if (!checklist) {
+                                PadKey(Icons.Filled.Title, stringResource(R.string.notes_heading)) {
+                                    format { NoteText.toggleLines(this, NoteText.LinePrefix.HEADING_LINE) }
+                                }
+                                PadKey(Icons.AutoMirrored.Filled.FormatListBulleted, stringResource(R.string.notes_bullets)) {
+                                    format { NoteText.toggleLines(this, NoteText.LinePrefix.BULLET_LINE) }
+                                }
+                                PadKey(Icons.Filled.FormatListNumbered, stringResource(R.string.notes_numbers)) {
+                                    format { NoteText.toggleLines(this, NoteText.LinePrefix.NUMBERED_LINE) }
+                                }
+                            }
+                            PadKey(
+                                Icons.Filled.CheckBox,
+                                stringResource(if (checklist) R.string.notes_checklist_off else R.string.notes_checklist_on),
+                                on = checklist,
+                            ) {
+                                item = null
+                                val next = if (checklist) NoteText.fromChecklist(body.text) else NoteText.toChecklist(body.text)
+                                setBody(fieldValue(next))
+                                if (!checklist) itemWanted = 0
+                            }
+                        }
+                    },
                 )
             }
+        }
+    }
+
+    if (sharing) {
+        val close = { sharing = false }
+        val pictureColour = notePictureColour(state.colorIndex)
+        AnujPopup(onDismiss = close, title = stringResource(R.string.notes_share)) {
+            ActionLine(text = stringResource(R.string.notes_share_text), icon = Icons.Filled.Share, onClick = {
+                close()
+                menu.onShare(title.text, body.text)
+            })
+            ActionLine(text = stringResource(R.string.notes_share_picture), icon = Icons.Filled.Image, onClick = {
+                close()
+                NoteExport.sharePicture(context, title.text, body.text, pictureColour)
+            })
+            ActionLine(text = stringResource(R.string.notes_share_pdf), icon = Icons.Filled.PictureAsPdf, onClick = {
+                close()
+                NoteExport.sharePdf(context, title.text, body.text)
+            })
         }
     }
 
@@ -770,7 +963,7 @@ private fun NoteEditor(
             )
             ActionLine(text = stringResource(R.string.notes_share), icon = Icons.Filled.Share, onClick = {
                 close()
-                menu.onShare(title.text, body.text)
+                sharing = true
             })
             ActionLine(text = stringResource(R.string.notes_to_task), icon = Icons.Filled.Check, onClick = {
                 close()

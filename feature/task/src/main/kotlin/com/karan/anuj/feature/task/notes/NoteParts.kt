@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -69,6 +70,13 @@ fun noteTint(colorIndex: Int?, base: Color): Color {
     val dark = MaterialTheme.colorScheme.background.luminance() < HALF_BRIGHT
     return lerp(base, TagPalette.colorOf(colorIndex), if (dark) TINT_ON_DARK else TINT_ON_LIGHT)
 }
+
+/**
+ * The colour a note is drawn on when sent as a picture: always the light
+ * form, since the picture is read in other apps on any background.
+ */
+fun notePictureColour(colorIndex: Int?): Int =
+    if (colorIndex == null) Color.White.toArgb() else lerp(Color.White, TagPalette.colorOf(colorIndex), TINT_ON_LIGHT).toArgb()
 
 /**
  * The choice of a note's colour: "no colour" first, then the palette, as
