@@ -59,4 +59,24 @@ class TextCursorTest {
         assertEquals("buy bread\ncall mum", pasted.text)
         assertEquals(9, pasted.end)
     }
+
+    @Test
+    fun `a moving key stretches the selection from the anchor`() {
+        val anchored = TextCursor(text, 4)
+        val toLineEnd = anchored.extendedBy { it.lineEnd() }
+        assertEquals("milk", toLineEnd.selected)
+        val nextLine = toLineEnd.extendedBy { it.down() }
+        assertEquals(4, nextLine.start)
+        assertEquals("milk\ncall mum", nextLine.selected)
+        val back = nextLine.extendedBy { it.wordLeft() }
+        assertEquals("milk\ncall ", back.selected)
+    }
+
+    @Test
+    fun `stretching back past the anchor selects the other way`() {
+        val back = TextCursor(text, 4).extendedBy { it.wordLeft() }
+        assertEquals(4, back.start)
+        assertEquals(0, back.end)
+        assertEquals("buy ", back.selected)
+    }
 }

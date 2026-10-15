@@ -59,6 +59,14 @@ data class TextCursor(val text: String, val start: Int, val end: Int = start) {
 
     fun selectAll(): TextCursor = copy(start = 0, end = text.length)
 
+    /**
+     * Stretches the selection with a moving key: [start] stays where it is
+     * (the anchor) and [end] goes where [move] would take a plain cursor
+     * standing at [end]. This is the Select key's way of choosing several
+     * words or lines.
+     */
+    fun extendedBy(move: (TextCursor) -> TextCursor): TextCursor = copy(end = move(TextCursor(text, end)).end)
+
     /** Removes the selection, or else the one character before the cursor. */
     fun deleteChar(): TextCursor = if (hasSelection) replaceSelection("") else removed(max(end - 1, 0), end)
 

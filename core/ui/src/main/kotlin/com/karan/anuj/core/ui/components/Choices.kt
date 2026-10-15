@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -196,6 +197,45 @@ private fun PickLine(
             modifier = Modifier.weight(1f),
         )
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * A choice of exactly one among several behind an icon in a bar, for a
+ * choice that changes how a page is shown (the order of a list) and so does
+ * not need a line of its own on the page. The icon opens the same popup as
+ * [PickOne].
+ *
+ * @param title what is being chosen; read out for the icon and shown on the popup
+ */
+@Composable
+fun <T> PickOneIcon(
+    icon: ImageVector,
+    title: String,
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) { Icon(icon, contentDescription = title) }
+    if (open) {
+        AnujPopup(onDismiss = { open = false }, title = title) {
+            options.forEach { option ->
+                PopupLine(
+                    label(option),
+                    chosen = option == selected,
+                    modifier = Modifier.selectable(
+                        selected = option == selected,
+                        role = Role.RadioButton,
+                        onClick = {
+                            onSelect(option)
+                            open = false
+                        },
+                    ),
+                )
+            }
+        }
     }
 }
 

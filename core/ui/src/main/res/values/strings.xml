@@ -31,4 +31,9 @@
     <string name="key_delete_char_name">Delete one letter</string>
     <string name="key_delete_word">⌫W</string>
     <string name="key_delete_word_name">Delete one word</string>
+    <string name="key_select">Select</string>
+    <string name="key_select_name">Select from here, then move the cursor</string>
+    <string name="key_select_on_name">Stop selecting</string>
+    <string name="key_hide">Hide</string>
+    <string name="key_hide_name">Hide the editing keys</string>
 </resources>

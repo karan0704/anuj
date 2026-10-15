@@ -56,27 +56,40 @@ private val BackMark: Dp = 44.dp
  * task still gets every swipe that begins on the row.
  *
  * @param enabled false on a screen that has nowhere to go back to, such as a tab
+ * @param fromAnywhere true on a screen with nothing of its own to swipe sideways, such as a note: a swipe
+ * right that begins anywhere goes back, after the screen's own parts (a text selection handle) have had
+ * the chance to take it
  */
 @Composable
-fun SwipeBack(enabled: Boolean, onBack: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun SwipeBack(
+    enabled: Boolean,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    fromAnywhere: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     val progress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val back by rememberUpdatedState(onBack)
 
+    /** From the edge the swipe is taken before anything inside sees it; from anywhere, only what nothing inside took. */
+    val pass = if (fromAnywhere) PointerEventPass.Main else PointerEventPass.Initial
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .pointerInput(enabled) {
+            .pointerInput(enabled, fromAnywhere) {
                 if (!enabled) return@pointerInput
                 val edge = EdgeWidth.toPx()
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    if (down.position.x > edge) return@awaitEachGesture
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = pass)
+                    if (!fromAnywhere && down.position.x > edge) return@awaitEachGesture
                     var dragged = 0f
                     var taken = false
                     while (true) {
-                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                        val change = awaitPointerEvent(pass).changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) break
+                        if (!taken && change.isConsumed) break
                         val moved = change.positionChange()
                         dragged += moved.x
                         /** It becomes a back swipe once it has clearly moved sideways; an up-and-down drag at the edge is still a scroll. */

@@ -1,5 +1,6 @@
 package com.karan.anuj.feature.task.common
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -466,6 +467,7 @@ fun SwipeActions(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
+                    .clip(SwipeShape)
                     .background(MaterialTheme.colorScheme.secondaryContainer)
                     .padding(horizontal = ScreenPadding)
                     .clearAndSetSemantics {},
@@ -477,6 +479,9 @@ fun SwipeActions(
             }
         },
     ) {
-        Surface(color = MaterialTheme.colorScheme.background) { content() }
+        Surface(color = MaterialTheme.colorScheme.background, shape = SwipeShape) { content() }
     }
 }
+
+/** What shows behind a row while it is swiped, and the row sliding over it, have the soft corners of a card, never a square. */
+private val SwipeShape = RoundedCornerShape(16.dp)

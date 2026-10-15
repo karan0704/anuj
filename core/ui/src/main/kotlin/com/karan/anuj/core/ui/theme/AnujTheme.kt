@@ -1,5 +1,8 @@
 package com.karan.anuj.core.ui.theme
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Shapes
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalRippleConfiguration
@@ -648,7 +651,21 @@ fun AnujTheme(
     CompositionLocalProvider(LocalDensity provides scaledDensity, LocalRippleConfiguration provides null) {
         MaterialTheme(
             colorScheme = if (darkTheme) palette.dark else palette.light,
+            shapes = SoftShapes,
             content = content,
         )
     }
 }
+
+/**
+ * No square corners anywhere. Material's own corners start at 4 dp (text
+ * boxes, the message at the bottom, drop-down menus), which reads as a
+ * square; every size here is soft, in steps up to the large sheets.
+ */
+private val SoftShapes = Shapes(
+    extraSmall = RoundedCornerShape(12.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)

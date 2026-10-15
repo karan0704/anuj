@@ -4,7 +4,16 @@ import android.content.Intent
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
@@ -16,9 +25,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.FloatingActionButton
@@ -43,6 +54,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -71,9 +87,10 @@ import com.karan.anuj.core.ui.components.EditKeys
 import com.karan.anuj.core.ui.components.LocalOneHand
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.core.ui.components.OneHandList
-import com.karan.anuj.core.ui.components.PickOne
+import com.karan.anuj.core.ui.components.PickOneIcon
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
+import com.karan.anuj.core.ui.components.SwipeBack
 import com.karan.anuj.core.ui.components.ThumbBar
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.WriteScope
@@ -141,18 +158,19 @@ fun NotesScreen(
                 openLabel = stringResource(R.string.notes_search),
                 closeLabel = stringResource(R.string.search_close),
             ),
-            actions = actions,
-            bottomSpace = AddButtonClearance,
-        ) {
-            item(key = "order") {
-                PickOne(
+            actions = {
+                PickOneIcon(
+                    icon = Icons.AutoMirrored.Filled.Sort,
+                    title = stringResource(R.string.notes_order),
                     options = NoteOrder.entries,
                     selected = state.order,
                     label = { stringResource(if (it == NoteOrder.NEWEST) R.string.notes_order_newest else R.string.notes_order_name) },
                     onSelect = viewModel::order,
-                    modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap / 2),
                 )
-            }
+                actions?.invoke(this)
+            },
+            bottomSpace = AddButtonClearance,
+        ) {
             if (state.notes.isEmpty()) {
                 item(key = "empty") {
                     Text(
@@ -307,6 +325,44 @@ private fun TextFieldValue.withSpoken(spoken: String): TextFieldValue {
     return TextFieldValue(after.text, TextRange(after.end))
 }
 
+/** Room kept around the cursor's line when it is brought into view: the box's own inner margin and label, and a little more. */
+private val CursorRoom = 48.dp
+
+/** The text box is at least this tall, so a short note still offers a large place to tap. */
+private val TextBoxLeast = 240.dp
+
+/**
+ * A place to write with nothing drawn around it: no box and no line, even
+ * while it is being written in, as in a notes app. [hint] shows in grey
+ * while it is empty.
+ */
+@Composable
+private fun PlainField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    hint: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = false,
+    onTextLayout: (TextLayoutResult) -> Unit = {},
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        singleLine = singleLine,
+        onTextLayout = onTextLayout,
+        modifier = modifier,
+        decorationBox = { field ->
+            Box {
+                if (value.text.isEmpty()) Text(hint, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                field()
+            }
+        },
+    )
+}
+
 private fun fieldValue(text: String) = TextFieldValue(text, TextRange(text.length))
 
 /**
@@ -359,6 +415,7 @@ fun NoteEditorScreen(snackbar: SnackbarHostState, onClose: () -> Unit, viewModel
  * written the title folds down to a single line, so the text has the room;
  * tapping that line opens the title again.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NoteEditor(
     note: KeptNote?,
@@ -389,8 +446,32 @@ private fun NoteEditor(
         if (it.text != body.text) onEdit(title.text, it.text)
         body = it
     }
-    BackHandler(onBack = onClose)
+    /** Whether the pad of editing keys is out. Back puts it away before it leaves the note; the keyboard closes before either, by Android itself. */
+    var keysShown by rememberSaveable { mutableStateOf(true) }
+    BackHandler { if (keysShown) keysShown = false else onClose() }
+    val speak: (String) -> Unit = { spoken ->
+        if (part == NotePart.TITLE) setTitle(title.withSpoken(spoken)) else setBody(body.withSpoken("$spoken "))
+    }
 
+    /**
+     * The title and text scroll together, and the text box grows with its
+     * words. Whenever the cursor moves, or the keyboard or the pad takes room,
+     * the cursor's line is brought into view, so it is never left behind them.
+     */
+    val scroll = rememberScrollState()
+    val cursorView = remember { BringIntoViewRequester() }
+    var bodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val density = LocalDensity.current
+    val keyboard = WindowInsets.ime.getBottom(density)
+    LaunchedEffect(body.selection, keyboard, keysShown, bodyLayout, part) {
+        val layout = bodyLayout ?: return@LaunchedEffect
+        if (part != NotePart.TEXT) return@LaunchedEffect
+        val end = body.selection.end.coerceIn(0, layout.layoutInput.text.length)
+        cursorView.bringIntoView(layout.getCursorRect(end).inflate(with(density) { CursorRoom.toPx() }))
+    }
+
+    /** A swipe right anywhere on the note goes back to the list, unless the text took it (a selection handle). */
+    SwipeBack(enabled = true, onBack = onClose, fromAnywhere = true) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -402,6 +483,12 @@ private fun NoteEditor(
             title = stringResource(R.string.notes_one),
             onBack = onClose,
             actions = {
+                if (!keysShown) {
+                    LocalVoiceInput.current(speak)
+                    IconButton(onClick = { keysShown = true }) {
+                        Icon(Icons.Filled.Keyboard, contentDescription = stringResource(R.string.notes_show_keys))
+                    }
+                }
                 IconButton(onClick = onPin) {
                     Icon(
                         Icons.Filled.PushPin,
@@ -420,12 +507,14 @@ private fun NoteEditor(
                 }
             },
         )
+        Column(modifier = Modifier.weight(1f).verticalScroll(scroll)) {
         AnimatedContent(targetState = part == NotePart.TITLE || titleWanted, label = "title") { unfolded ->
             if (unfolded) {
-                OutlinedTextField(
+                PlainField(
                     value = title,
                     onValueChange = setTitle,
-                    label = { Text(stringResource(R.string.notes_field_title)) },
+                    hint = stringResource(R.string.notes_field_title),
+                    style = MaterialTheme.typography.titleLarge,
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -453,16 +542,20 @@ private fun NoteEditor(
                 )
             }
         }
-        OutlinedTextField(
+        PlainField(
             value = body,
             onValueChange = setBody,
-            label = { Text(stringResource(R.string.notes_field_text)) },
+            hint = stringResource(R.string.notes_field_text),
+            style = MaterialTheme.typography.bodyLarge,
+            onTextLayout = { bodyLayout = it },
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
+                .heightIn(min = TextBoxLeast)
                 .padding(horizontal = ScreenPadding, vertical = RowGap / 2)
+                .bringIntoViewRequester(cursorView)
                 .onFocusChanged { if (it.isFocused) part = NotePart.TEXT },
         )
+        }
         if (editedAt != null) {
             Text(
                 text = stringResource(
@@ -474,15 +567,15 @@ private fun NoteEditor(
                 modifier = Modifier.padding(horizontal = ScreenPadding),
             )
         }
-        EditKeys(
-            value = if (part == NotePart.TITLE) title else body,
-            onChange = { if (part == NotePart.TITLE) setTitle(it) else setBody(it) },
-            modifier = Modifier.fillMaxWidth(),
-            corner = {
-                LocalVoiceInput.current { spoken ->
-                    if (part == NotePart.TITLE) setTitle(title.withSpoken(spoken)) else setBody(body.withSpoken("$spoken "))
-                }
-            },
-        )
+        if (keysShown) {
+            EditKeys(
+                value = if (part == NotePart.TITLE) title else body,
+                onChange = { if (part == NotePart.TITLE) setTitle(it) else setBody(it) },
+                modifier = Modifier.fillMaxWidth(),
+                onHide = { keysShown = false },
+                corner = { LocalVoiceInput.current(speak) },
+            )
+        }
+    }
     }
 }
