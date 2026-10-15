@@ -7,29 +7,22 @@
     <string name="side_menu_open">Open the side menu</string>
 
     <!-- Editing keys: what is printed on each, and what it is called -->
-    <string name="key_line_start">|←</string>
-    <string name="key_line_start_name">Start of line</string>
-    <string name="key_word_left">←W</string>
+    <string name="key_text_start_name">Start of the note</string>
+    <string name="key_text_end_name">End of the note</string>
     <string name="key_word_left_name">Back one word</string>
-    <string name="key_left">←</string>
-    <string name="key_left_name">Back one letter</string>
-    <string name="key_right">→</string>
-    <string name="key_right_name">Forward one letter</string>
-    <string name="key_word_right">W→</string>
     <string name="key_word_right_name">Forward one word</string>
-    <string name="key_line_end">→|</string>
-    <string name="key_line_end_name">End of line</string>
-    <string name="key_up">↑</string>
+    <string name="key_left_name">Back one letter</string>
+    <string name="key_right_name">Forward one letter</string>
     <string name="key_up_name">Up one line</string>
-    <string name="key_down">↓</string>
     <string name="key_down_name">Down one line</string>
-    <string name="key_select_word">Word</string>
     <string name="key_select_all">All</string>
+    <string name="key_select_all_name">Select all, or press again to unselect</string>
     <string name="key_copy">Copy</string>
+    <string name="key_cut">Cut</string>
     <string name="key_paste">Paste</string>
-    <string name="key_delete_char">⌫</string>
+    <string name="key_copied">Copied</string>
     <string name="key_delete_char_name">Delete one letter</string>
-    <string name="key_delete_word">⌫W</string>
+    <string name="key_word_mark">W</string>
     <string name="key_delete_word_name">Delete one word</string>
     <string name="key_select">Select</string>
     <string name="key_select_name">Select from here, then move the cursor</string>

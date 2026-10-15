@@ -29,27 +29,36 @@ data class TextCursor(val text: String, val start: Int, val end: Int = start) {
 
     fun wordRight(): TextCursor = at(wordEndAfter(to))
 
-    /** To the same place along the line above; on the first line, to its start. */
-    fun up(): TextCursor {
+    /** How far along its line [position] is. */
+    fun columnOf(position: Int): Int = position - (text.lastIndexOf('\n', position - 1) + 1)
+
+    /**
+     * To [goal] places along the line above, or its end when it is shorter;
+     * on the first line, to the start. Keys pressed one after another pass
+     * the same [goal], so going through a short line does not lose the
+     * column, as in any editor.
+     */
+    fun up(goal: Int = columnOf(from)): TextCursor {
         val line = text.lastIndexOf('\n', from - 1) + 1
         if (line == 0) return at(0)
         val lineAbove = text.lastIndexOf('\n', line - 2) + 1
-        return at(lineAbove + min(from - line, line - 1 - lineAbove))
+        return at(lineAbove + min(goal, line - 1 - lineAbove))
     }
 
-    /** To the same place along the line below; on the last line, to its end. */
-    fun down(): TextCursor {
+    /** To [goal] places along the line below, or its end when it is shorter; on the last line, to the end. */
+    fun down(goal: Int = columnOf(to)): TextCursor {
         val lineEnd = text.indexOf('\n', to)
         if (lineEnd < 0) return at(text.length)
-        val along = to - (text.lastIndexOf('\n', to - 1) + 1)
         val lineBelow = lineEnd + 1
         val lineBelowEnd = text.indexOf('\n', lineBelow).takeIf { it >= 0 } ?: text.length
-        return at(min(lineBelow + along, lineBelowEnd))
+        return at(min(lineBelow + goal, lineBelowEnd))
     }
 
-    fun lineStart(): TextCursor = at(text.lastIndexOf('\n', from - 1) + 1)
+    /** To the very start of the text (Ctrl+Home). */
+    fun textStart(): TextCursor = at(0)
 
-    fun lineEnd(): TextCursor = at(text.indexOf('\n', to).takeIf { it >= 0 } ?: text.length)
+    /** To the very end of the text (Ctrl+End). */
+    fun textEnd(): TextCursor = at(text.length)
 
     /** The word the cursor is in or beside. */
     fun selectWord(): TextCursor {

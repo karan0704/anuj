@@ -37,6 +37,9 @@ dependencies {
     api(libs.androidx.compose.foundation)
     api(libs.androidx.compose.material3)
     api(libs.androidx.compose.material.icons.core)
+
+    /** The editing keys draw their arrows as icons, which sit centred where arrow characters do not. */
+    implementation(libs.androidx.compose.material.icons.extended)
     api(libs.androidx.compose.ui.tooling.preview)
     debugApi(libs.androidx.compose.ui.tooling)
 

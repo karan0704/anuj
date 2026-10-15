@@ -23,10 +23,19 @@ class TextCursorTest {
     }
 
     @Test
-    fun `start and end stay on the line the cursor is on`() {
-        assertEquals(9, TextCursor(text, 12).lineStart().end)
-        assertEquals(8, TextCursor(text, 2).lineEnd().end)
-        assertEquals(text.length, TextCursor(text, 12).lineEnd().end)
+    fun `start and end go to the ends of the whole text`() {
+        assertEquals(0, TextCursor(text, 12).textStart().end)
+        assertEquals(text.length, TextCursor(text, 2).textEnd().end)
+    }
+
+    @Test
+    fun `up and down keep the column through a shorter line`() {
+        val lines = "a long line\nab\nanother long"
+        val start = TextCursor(lines, 8)
+        val goal = start.columnOf(start.end)
+        val onShort = start.down(goal)
+        assertEquals(14, onShort.end)
+        assertEquals("the column comes back on the long line", 15 + 8, onShort.down(goal).end)
     }
 
     @Test
@@ -63,7 +72,7 @@ class TextCursorTest {
     @Test
     fun `a moving key stretches the selection from the anchor`() {
         val anchored = TextCursor(text, 4)
-        val toLineEnd = anchored.extendedBy { it.lineEnd() }
+        val toLineEnd = anchored.extendedBy { it.wordRight() }
         assertEquals("milk", toLineEnd.selected)
         val nextLine = toLineEnd.extendedBy { it.down() }
         assertEquals(4, nextLine.start)
