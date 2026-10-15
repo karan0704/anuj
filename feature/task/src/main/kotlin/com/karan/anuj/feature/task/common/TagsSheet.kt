@@ -59,6 +59,7 @@ import com.karan.anuj.feature.task.R
  * needs words, and its colour is chosen from swatches.
  *
  * @param onCreate makes a tag and puts it on the task
+ * @param title what the sheet is headed; notes call the same tags labels
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -70,6 +71,7 @@ fun TagsSheet(
     onChangeTag: (tag: Tag, name: String, colorIndex: Int) -> Unit,
     onRemoveTag: (Tag) -> Unit,
     onDismiss: () -> Unit,
+    title: String = stringResource(R.string.tags_title),
 ) {
     var removing by rememberSaveable { mutableStateOf(false) }
     var newName by rememberSaveable { mutableStateOf("") }
@@ -85,7 +87,7 @@ fun TagsSheet(
         }
     }
 
-    AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.tags_title)) {
+    AnujBottomSheet(onDismiss = onDismiss, title = title) {
         Column(modifier = Modifier.withinThumbReach().glideScroll()) {
             /** A line per tag: its colour, its name, and a box to tick it on the task, or a cross while tags are being removed. */
             allTags.forEach { tag ->

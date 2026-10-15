@@ -87,7 +87,8 @@
     <string name="notes_one">Note</string>
     <string name="notes_search">Search notes</string>
     <string name="notes_none_found">No note has those words.</string>
-    <string name="notes_order_newest">Newest first</string>
+    <string name="notes_order_edited">Last edited</string>
+    <string name="notes_order_created">Date created</string>
     <string name="notes_order_name">A to Z</string>
     <string name="notes_pin">Keep at the top</string>
     <string name="notes_unpin">Stop keeping at the top</string>
@@ -101,6 +102,42 @@
     <string name="notes_delete">Delete this note</string>
     <string name="notes_task_made">Task added for today</string>
     <string name="notes_share">Share this note</string>
+    <string name="notes_colour">Colour</string>
+    <string name="notes_colour_none">No colour</string>
+    <string name="notes_colour_number">Colour %1$d</string>
+    <string name="notes_labels">Labels</string>
+    <string name="notes_more">More</string>
+    <string name="notes_archive">Archive</string>
+    <string name="notes_unarchive">Bring back from the archive</string>
+    <string name="notes_archive_title">Archive</string>
+    <string name="notes_archived_one">Note archived</string>
+    <string name="notes_unarchived_one">Note brought back</string>
+    <string name="notes_archive_empty">No archived notes.</string>
+    <string name="notes_archived_filter">Archived notes</string>
+    <string name="notes_show_list">Show as a list</string>
+    <string name="notes_show_grid">Show as a grid</string>
+    <string name="notes_filter">Filter notes</string>
+    <string name="notes_filter_clear">Clear the filter</string>
+    <string name="notes_none_filtered">No note matches the filter.</string>
+    <string name="notes_showing">Showing: %1$s</string>
+    <string name="notes_selection_close">End the selection</string>
+    <string name="notes_select_all">Select all</string>
+    <plurals name="notes_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <plurals name="notes_archived">
+        <item quantity="one">%1$d note archived</item>
+        <item quantity="other">%1$d notes archived</item>
+    </plurals>
+    <plurals name="notes_unarchived">
+        <item quantity="one">%1$d note brought back</item>
+        <item quantity="other">%1$d notes brought back</item>
+    </plurals>
+    <plurals name="notes_deleted_many">
+        <item quantity="one">%1$d note deleted</item>
+        <item quantity="other">%1$d notes deleted</item>
+    </plurals>
     <string name="notes_order">Order of notes</string>
     <string name="notes_show_keys">Show the editing keys</string>
     <string name="notes_deleted">Note deleted</string>

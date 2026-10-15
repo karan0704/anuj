@@ -12,6 +12,7 @@ import com.karan.anuj.core.data.db.TagDao
 import com.karan.anuj.core.data.db.TaskDao
 import com.karan.anuj.core.data.history.RoomChangeHistoryRepository
 import com.karan.anuj.core.data.note.KeptNoteDao
+import com.karan.anuj.core.data.note.DataStoreNotePreferencesRepository
 import com.karan.anuj.core.data.note.RoomKeptNoteRepository
 import com.karan.anuj.core.data.place.DataStorePlaceSettingsRepository
 import com.karan.anuj.core.data.place.RoomPlaceRepository
@@ -31,6 +32,7 @@ import com.karan.anuj.core.data.track.TrackDao
 import com.karan.anuj.core.data.voice.DataStoreVoiceSettingsRepository
 import com.karan.anuj.core.domain.history.ChangeHistoryRepository
 import com.karan.anuj.core.domain.note.KeptNoteRepository
+import com.karan.anuj.core.domain.note.NotePreferencesRepository
 import com.karan.anuj.core.domain.place.PlaceRepository
 import com.karan.anuj.core.domain.place.PlaceSettingsRepository
 import com.karan.anuj.core.domain.reminder.ReminderRepository
@@ -117,6 +119,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindKeptNoteRepository(impl: RoomKeptNoteRepository): KeptNoteRepository
+
+    @Binds
+    abstract fun bindNotePreferencesRepository(impl: DataStoreNotePreferencesRepository): NotePreferencesRepository
 
     @Binds
     abstract fun bindTrackRepository(impl: RoomTrackRepository): TrackRepository

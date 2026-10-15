@@ -425,7 +425,7 @@ fun AnujApp(
                             )
                         }
                         composable(TopLevelDestination.NOTES.route) {
-                            NotesScreen(onOpen = openNote, actions = { AppMenuButton(menuLinks) })
+                            NotesScreen(snackbar = snackbar, onOpen = openNote, actions = { AppMenuButton(menuLinks) })
                         }
                         composable(TopLevelDestination.REMINDERS.route) {
                             StandingRemindersScreen(

@@ -1,23 +1,42 @@
 package com.karan.anuj.core.data.note
 
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
+import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import com.karan.anuj.core.data.db.StampColumns
+import com.karan.anuj.core.data.db.TagEntity
 import com.karan.anuj.core.data.di.IoDispatcher
 import com.karan.anuj.core.domain.note.KeptNote
 import com.karan.anuj.core.domain.note.KeptNoteRepository
 import com.karan.anuj.core.domain.note.NoteId
+import com.karan.anuj.core.domain.note.NoteOrder
+import com.karan.anuj.core.domain.note.NotePreferences
+import com.karan.anuj.core.domain.note.NotePreferencesRepository
+import com.karan.anuj.core.domain.task.TagId
 import com.karan.anuj.core.domain.task.TaskId
 import dagger.Lazy
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -38,24 +57,77 @@ data class KeptNoteEntity(
     val text: String = "",
     val taskId: String? = null,
     @ColumnInfo(defaultValue = "0") val pinned: Boolean = false,
+    val colorIndex: Int? = null,
+    val archivedAt: Long? = null,
     @Embedded val stamps: StampColumns,
 )
 
+/**
+ * Which labels a note carries; the labels are the tags of tasks. Like
+ * `task_tag`, these rows are replaced as a set and carry no created /
+ * updated / deleted columns of their own.
+ */
+@Serializable
+@Entity(
+    tableName = "kept_note_tag",
+    primaryKeys = ["noteId", "tagId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = KeptNoteEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["noteId"],
+            onDelete = ForeignKey.CASCADE,
+            deferred = true,
+        ),
+        ForeignKey(
+            entity = TagEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["tagId"],
+            onDelete = ForeignKey.CASCADE,
+            deferred = true,
+        ),
+    ],
+    indices = [Index("tagId")],
+)
+data class KeptNoteTagEntity(
+    val noteId: String,
+    val tagId: String,
+)
+
 @Dao
-interface KeptNoteDao {
+abstract class KeptNoteDao {
     @Query("SELECT * FROM kept_note WHERE deletedAt IS NULL ORDER BY updatedAt DESC")
-    fun observe(): Flow<List<KeptNoteEntity>>
+    abstract fun observe(): Flow<List<KeptNoteEntity>>
+
+    @Query("SELECT * FROM kept_note_tag")
+    abstract fun observeLabels(): Flow<List<KeptNoteTagEntity>>
 
     @Query("SELECT * FROM kept_note WHERE id = :id")
-    suspend fun get(id: String): KeptNoteEntity?
+    abstract suspend fun get(id: String): KeptNoteEntity?
+
+    @Query("SELECT tagId FROM kept_note_tag WHERE noteId = :id")
+    abstract suspend fun labelsOf(id: String): List<String>
 
     @Upsert
-    suspend fun upsert(note: KeptNoteEntity)
+    abstract suspend fun upsert(note: KeptNoteEntity)
+
+    @Query("DELETE FROM kept_note_tag WHERE noteId = :id")
+    abstract suspend fun clearLabels(id: String)
+
+    @Insert
+    abstract suspend fun insertLabels(rows: List<KeptNoteTagEntity>)
+
+    @Transaction
+    open suspend fun replaceLabels(id: String, tagIds: Collection<String>) {
+        clearLabels(id)
+        insertLabels(tagIds.map { KeptNoteTagEntity(id, it) })
+    }
 }
 
-private fun KeptNoteEntity.toDomain() = KeptNote(NoteId(id), title, text, taskId?.let(::TaskId), pinned, stamps.toDomain())
+private fun KeptNoteEntity.toDomain(labels: Set<TagId>) =
+    KeptNote(NoteId(id), title, text, taskId?.let(::TaskId), pinned, colorIndex, archivedAt, labels, stamps.toDomain())
 
-private fun KeptNote.toEntity() = KeptNoteEntity(id.value, title, text, taskId?.value, pinned, StampColumns.from(stamps))
+private fun KeptNote.toEntity() = KeptNoteEntity(id.value, title, text, taskId?.value, pinned, colorIndex, archivedAt, StampColumns.from(stamps))
 
 /** The DAO is taken lazily and only touched on the IO dispatcher, because the first use opens the encrypted database. */
 class RoomKeptNoteRepository @Inject constructor(
@@ -63,10 +135,52 @@ class RoomKeptNoteRepository @Inject constructor(
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : KeptNoteRepository {
 
-    override fun observe(): Flow<List<KeptNote>> =
-        flow { emitAll(dao.get().observe().map { rows -> rows.map { it.toDomain() } }) }.flowOn(io)
+    override fun observe(): Flow<List<KeptNote>> = flow {
+        val notes = dao.get().observe()
+        val labels = dao.get().observeLabels().map { rows -> rows.groupBy({ it.noteId }, { TagId(it.tagId) }) }
+        emitAll(combine(notes, labels) { rows, byNote -> rows.map { it.toDomain(byNote[it.id].orEmpty().toSet()) } })
+    }.flowOn(io)
 
-    override suspend fun get(id: NoteId): KeptNote? = withContext(io) { dao.get().get(id.value)?.toDomain() }
+    override suspend fun get(id: NoteId): KeptNote? = withContext(io) {
+        dao.get().get(id.value)?.toDomain(dao.get().labelsOf(id.value).map(::TagId).toSet())
+    }
 
     override suspend fun save(note: KeptNote) = withContext(io) { dao.get().upsert(note.toEntity()) }
+
+    override suspend fun setLabels(id: NoteId, labels: Set<TagId>) = withContext(io) {
+        dao.get().replaceLabels(id.value, labels.map { it.value })
+    }
+}
+
+private val Context.notePreferencesStore: DataStore<Preferences> by preferencesDataStore(name = "note_preferences")
+
+/** How the Notes tab was last left, in a small file of its own. */
+@Singleton
+class DataStoreNotePreferencesRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
+) : NotePreferencesRepository {
+
+    override val preferences: Flow<NotePreferences> = context.notePreferencesStore.data
+        .map { prefs ->
+            val defaults = NotePreferences()
+            NotePreferences(
+                /** Stored by name; a name this version does not know falls back to the default. */
+                order = NoteOrder.entries.firstOrNull { it.name == prefs[ORDER] } ?: defaults.order,
+                grid = prefs[GRID] ?: defaults.grid,
+            )
+        }
+        .distinctUntilChanged()
+
+    override suspend fun setOrder(order: NoteOrder) {
+        context.notePreferencesStore.edit { it[ORDER] = order.name }
+    }
+
+    override suspend fun setGrid(grid: Boolean) {
+        context.notePreferencesStore.edit { it[GRID] = grid }
+    }
+
+    private companion object {
+        val ORDER = stringPreferencesKey("order")
+        val GRID = booleanPreferencesKey("grid")
+    }
 }

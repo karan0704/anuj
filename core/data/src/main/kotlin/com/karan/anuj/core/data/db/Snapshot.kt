@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import com.karan.anuj.core.data.note.KeptNoteEntity
+import com.karan.anuj.core.data.note.KeptNoteTagEntity
 import com.karan.anuj.core.data.track.TrackEntryEntity
 import java.io.InputStream
 import java.io.OutputStream
@@ -40,6 +41,7 @@ data class DatabaseSnapshot(
     val screenClips: List<ScreenClipEntity> = emptyList(),
     val clipActions: List<ClipActionEntity> = emptyList(),
     val keptNotes: List<KeptNoteEntity> = emptyList(),
+    val keptNoteTags: List<KeptNoteTagEntity> = emptyList(),
     val trackEntries: List<TrackEntryEntity> = emptyList(),
 )
 
@@ -114,6 +116,9 @@ abstract class SnapshotDao {
     @Query("SELECT * FROM kept_note")
     abstract suspend fun keptNotes(): List<KeptNoteEntity>
 
+    @Query("SELECT * FROM kept_note_tag")
+    abstract suspend fun keptNoteTags(): List<KeptNoteTagEntity>
+
     @Query("SELECT * FROM track_entry")
     abstract suspend fun trackEntries(): List<TrackEntryEntity>
 
@@ -146,6 +151,8 @@ abstract class SnapshotDao {
     @Insert abstract suspend fun insertClipActions(rows: List<ClipActionEntity>)
 
     @Insert abstract suspend fun insertKeptNotes(rows: List<KeptNoteEntity>)
+
+    @Insert abstract suspend fun insertKeptNoteTags(rows: List<KeptNoteTagEntity>)
 
     @Insert abstract suspend fun insertTrackEntries(rows: List<TrackEntryEntity>)
 
@@ -198,6 +205,7 @@ abstract class SnapshotDao {
         screenClips = screenClips(),
         clipActions = clipActions(),
         keptNotes = keptNotes(),
+        keptNoteTags = keptNoteTags(),
         trackEntries = trackEntries(),
     )
 
@@ -211,7 +219,7 @@ abstract class SnapshotDao {
      * hang off nothing, so they are cleared by name; so are places, which
      * take their visits and their ties to tasks with them, and the text
      * kept from other screens with its buttons, the notes that stand
-     * on their own, and the daily records of tracked things.
+     * on their own (with their labels), and the daily records of tracked things.
      */
     @Transaction
     open suspend fun replaceWith(snapshot: DatabaseSnapshot) {
@@ -241,6 +249,7 @@ abstract class SnapshotDao {
         insertScreenClips(snapshot.screenClips)
         insertClipActions(snapshot.clipActions)
         insertKeptNotes(snapshot.keptNotes)
+        insertKeptNoteTags(snapshot.keptNoteTags)
         insertTrackEntries(snapshot.trackEntries)
     }
 }

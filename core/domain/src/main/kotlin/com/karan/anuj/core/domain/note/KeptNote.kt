@@ -3,6 +3,7 @@ package com.karan.anuj.core.domain.note
 import com.karan.anuj.core.domain.record.RecordStamps
 import com.karan.anuj.core.domain.task.CreateTaskUseCase
 import com.karan.anuj.core.domain.task.IdGenerator
+import com.karan.anuj.core.domain.task.TagId
 import com.karan.anuj.core.domain.task.TaskDraft
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.time.TimeSource
@@ -20,6 +21,9 @@ value class NoteId(val value: String)
  * @property title what it is listed under; the first line of the text when none was given
  * @property taskId the task made from this note, once one has been
  * @property pinned kept at the top of the list
+ * @property colorIndex a place in the tag palette, drawn as a soft tint behind the note; null for no colour
+ * @property archivedAt when it was put away; an archived note is kept but not listed with the others
+ * @property labels the labels it carries; they are the same labels as the tags on tasks
  */
 data class KeptNote(
     val id: NoteId,
@@ -27,42 +31,91 @@ data class KeptNote(
     val text: String,
     val taskId: TaskId? = null,
     val pinned: Boolean = false,
+    val colorIndex: Int? = null,
+    val archivedAt: Long? = null,
+    val labels: Set<TagId> = emptySet(),
     val stamps: RecordStamps,
 ) {
     /** What the list shows for it: its title, or failing that the first line that says something. */
     val heading: String get() = title.ifBlank { text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty() }.trim()
+
+    val isArchived: Boolean get() = archivedAt != null
 }
 
 /** How the notes under the pinned ones are arranged. */
-enum class NoteOrder { NEWEST, NAME }
+enum class NoteOrder { EDITED, CREATED, NAME }
 
 /**
- * The notes to show: those containing [query] in their title or text (all
- * of them when it is blank), pinned ones first, the rest by [order].
+ * Which notes are shown. Empty sets mean no limit; a note passes when it
+ * carries any one of [labels] and has any one of [colours].
+ *
+ * @property archived true to show the archived notes instead of the others
  */
-fun List<KeptNote>.arranged(query: String, order: NoteOrder): List<KeptNote> {
+data class NoteFilter(
+    val labels: Set<TagId> = emptySet(),
+    val colours: Set<Int> = emptySet(),
+    val archived: Boolean = false,
+) {
+    val isEmpty: Boolean get() = labels.isEmpty() && colours.isEmpty() && !archived
+
+    fun passes(note: KeptNote): Boolean =
+        note.isArchived == archived &&
+            (labels.isEmpty() || note.labels.any { it in labels }) &&
+            (colours.isEmpty() || note.colorIndex in colours)
+}
+
+/**
+ * The notes to show: those passing [filter] and containing [query] in their
+ * title or text (all of them when it is blank), pinned ones first, the rest
+ * by [order].
+ */
+fun List<KeptNote>.arranged(query: String, order: NoteOrder, filter: NoteFilter = NoteFilter()): List<KeptNote> {
     val wanted = query.trim()
-    val found = if (wanted.isEmpty()) {
-        this
-    } else {
-        filter {
-            it.title.contains(wanted, ignoreCase = true) || it.text.contains(wanted, ignoreCase = true)
-        }
+    val found = filter { note ->
+        filter.passes(note) &&
+            (wanted.isEmpty() || note.title.contains(wanted, ignoreCase = true) || note.text.contains(wanted, ignoreCase = true))
     }
     val byOrder: Comparator<KeptNote> = when (order) {
-        NoteOrder.NEWEST -> compareByDescending { it.stamps.updatedAt }
+        NoteOrder.EDITED -> compareByDescending { it.stamps.updatedAt }
+        NoteOrder.CREATED -> compareByDescending { it.stamps.createdAt }
         NoteOrder.NAME -> compareBy { it.heading.lowercase() }
     }
     return found.sortedWith(compareByDescending<KeptNote> { it.pinned }.then(byOrder))
 }
 
+/**
+ * How the Notes tab was last left: its order, and cards in a grid or rows
+ * in a list. The grid is the default, as in the notes apps.
+ */
+data class NotePreferences(val order: NoteOrder = NoteOrder.EDITED, val grid: Boolean = true)
+
+interface NotePreferencesRepository {
+    val preferences: Flow<NotePreferences>
+
+    suspend fun setOrder(order: NoteOrder)
+
+    suspend fun setGrid(grid: Boolean)
+}
+
+class NotePreferencesUseCase @Inject constructor(private val repository: NotePreferencesRepository) {
+    fun observe(): Flow<NotePreferences> = repository.preferences
+
+    suspend fun setOrder(order: NoteOrder) = repository.setOrder(order)
+
+    suspend fun setGrid(grid: Boolean) = repository.setGrid(grid)
+}
+
 interface KeptNoteRepository {
-    /** Notes that are not deleted, the most recently changed first. */
+    /** Notes that are not deleted, with their labels, the most recently changed first. */
     fun observe(): Flow<List<KeptNote>>
 
     suspend fun get(id: NoteId): KeptNote?
 
+    /** Stores the note's own fields; its labels are stored by [setLabels]. */
     suspend fun save(note: KeptNote)
+
+    /** Replaces the whole set of labels the note carries. */
+    suspend fun setLabels(id: NoteId, labels: Set<TagId>)
 }
 
 class ObserveNotesUseCase @Inject constructor(private val notes: KeptNoteRepository) {
@@ -102,33 +155,46 @@ class SaveNoteUseCase @Inject constructor(
     }
 }
 
-class DeleteNoteUseCase @Inject constructor(
+/**
+ * Changes made to several notes at once, from a selection, or to one from
+ * its own screen. Pinning, colour, labels and archiving are not edits of the
+ * words, so a note keeps its place among the last edited.
+ */
+class ChangeNotesUseCase @Inject constructor(
     private val notes: KeptNoteRepository,
     private val time: TimeSource,
 ) {
-    /** The row stays in the database, marked deleted, like every other record. */
-    suspend operator fun invoke(id: NoteId) {
-        val note = notes.get(id) ?: return
-        notes.save(note.copy(stamps = note.stamps.deleted(time.nowMillis())))
-    }
-}
+    /** The rows stay in the database, marked deleted, like every other record. */
+    suspend fun delete(ids: Collection<NoteId>) = each(ids) { it.copy(stamps = it.stamps.deleted(time.nowMillis())) }
 
-class RestoreNoteUseCase @Inject constructor(
-    private val notes: KeptNoteRepository,
-    private val time: TimeSource,
-) {
-    /** Brings back a note deleted a moment ago, for the Undo that follows a delete. */
-    suspend operator fun invoke(id: NoteId) {
-        val note = notes.get(id) ?: return
-        if (note.stamps.isDeleted) notes.save(note.copy(stamps = note.stamps.restored(time.nowMillis())))
+    /** Brings back notes deleted a moment ago, for the Undo that follows a delete. */
+    suspend fun restore(ids: Collection<NoteId>) = each(ids) {
+        if (it.stamps.isDeleted) it.copy(stamps = it.stamps.restored(time.nowMillis())) else it
     }
-}
 
-class PinNoteUseCase @Inject constructor(private val notes: KeptNoteRepository) {
-    /** Pinning is not an edit of the note, so its place among the newest does not change. */
-    suspend operator fun invoke(id: NoteId, pinned: Boolean) {
-        val note = notes.get(id) ?: return
-        if (note.pinned != pinned) notes.save(note.copy(pinned = pinned))
+    suspend fun pin(ids: Collection<NoteId>, pinned: Boolean) = each(ids) { it.copy(pinned = pinned) }
+
+    suspend fun colour(ids: Collection<NoteId>, colorIndex: Int?) = each(ids) { it.copy(colorIndex = colorIndex) }
+
+    suspend fun archive(ids: Collection<NoteId>, archived: Boolean) = each(ids) {
+        it.copy(archivedAt = if (archived) it.archivedAt ?: time.nowMillis() else null)
+    }
+
+    /** Puts [label] on every note in [ids], or takes it off every one. */
+    suspend fun label(ids: Collection<NoteId>, label: TagId, on: Boolean) {
+        ids.forEach { id ->
+            val note = notes.get(id) ?: return@forEach
+            val changed = if (on) note.labels + label else note.labels - label
+            if (changed != note.labels) notes.setLabels(id, changed)
+        }
+    }
+
+    private suspend fun each(ids: Collection<NoteId>, change: (KeptNote) -> KeptNote) {
+        ids.forEach { id ->
+            val note = notes.get(id) ?: return@forEach
+            val changed = change(note)
+            if (changed != note) notes.save(changed)
+        }
     }
 }
 

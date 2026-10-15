@@ -109,7 +109,8 @@ val GroupGap: Dp = 20.dp
 
 /** How far a row's card is set in from the screen's edge; the text inside still lines up at [ScreenPadding]. */
 private val CardEdge: Dp = 12.dp
-private val CardShape = RoundedCornerShape(16.dp)
+/** The corner of every card; a screen that draws its own card (a note in a grid) uses it so all cards match. */
+val CardShape = RoundedCornerShape(16.dp)
 
 /** How far a card stands in from the edge of its row, for anything that must be drawn in line with what is inside a card but outside it. */
 val FieldCardInset: Dp = CardEdge

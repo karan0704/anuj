@@ -116,9 +116,26 @@ object Migrations {
         }
     }
 
+    /** A note's colour, its archiving, and the labels it carries (the tags of tasks). */
+    val FROM_12_TO_13 = object : Migration(12, 13) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            VERSION_13_STATEMENTS.forEach(db::execSQL)
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         FROM_1_TO_2, FROM_2_TO_3, FROM_3_TO_4, FROM_4_TO_5, FROM_5_TO_6, FROM_6_TO_7, FROM_7_TO_8, FROM_8_TO_9, FROM_9_TO_10,
-        FROM_10_TO_11, FROM_11_TO_12,
+        FROM_10_TO_11, FROM_11_TO_12, FROM_12_TO_13,
+    )
+
+    private val VERSION_13_STATEMENTS = listOf(
+        "ALTER TABLE `kept_note` ADD COLUMN `colorIndex` INTEGER",
+        "ALTER TABLE `kept_note` ADD COLUMN `archivedAt` INTEGER",
+        "CREATE TABLE IF NOT EXISTS `kept_note_tag` (`noteId` TEXT NOT NULL, `tagId` TEXT NOT NULL, " +
+            "PRIMARY KEY(`noteId`, `tagId`), " +
+            "FOREIGN KEY(`noteId`) REFERENCES `kept_note`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED, " +
+            "FOREIGN KEY(`tagId`) REFERENCES `tag`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED)",
+        "CREATE INDEX IF NOT EXISTS `index_kept_note_tag_tagId` ON `kept_note_tag` (`tagId`)",
     )
 
     private val VERSION_11_STATEMENTS = listOf(
