@@ -5,9 +5,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.automirrored.filled.StickyNote2
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
@@ -46,7 +46,7 @@ class HomeLinks(
     val settings: () -> Unit,
     val guide: () -> Unit,
     val screenText: () -> Unit,
-    val notes: () -> Unit,
+    val inbox: () -> Unit,
     val track: () -> Unit,
     val agenda: () -> Unit,
 )
@@ -57,7 +57,7 @@ class MenuLinks(
     val settings: () -> Unit,
     val guide: () -> Unit,
     val screenText: () -> Unit,
-    val notes: () -> Unit,
+    val inbox: () -> Unit,
     val track: () -> Unit,
     val agenda: () -> Unit,
 )
@@ -82,7 +82,7 @@ fun HomeScreen(
         header = { Clock() },
         todayRows = { reminders.rows(this) },
         todayRowsEmpty = reminders.isEmpty,
-        menuLines = { close -> AppMenuLines(close, MenuLinks(links.trash, links.settings, links.guide, links.screenText, links.notes, links.track, links.agenda)) },
+        menuLines = { close -> AppMenuLines(close, MenuLinks(links.trash, links.settings, links.guide, links.screenText, links.inbox, links.track, links.agenda)) },
     )
 }
 
@@ -105,11 +105,11 @@ fun AppMenuLines(close: () -> Unit, links: MenuLinks) {
         },
     )
     ChoiceRow(
-        title = stringResource(R.string.menu_notes),
-        leading = { Icon(Icons.AutoMirrored.Filled.StickyNote2, contentDescription = null) },
+        title = stringResource(R.string.nav_inbox),
+        leading = { Icon(Icons.Filled.Inbox, contentDescription = null) },
         onClick = {
             close()
-            links.notes()
+            links.inbox()
         },
     )
     ChoiceRow(

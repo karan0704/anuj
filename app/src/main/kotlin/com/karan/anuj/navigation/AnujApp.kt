@@ -27,9 +27,9 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.TextSnippet
@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.Modifier
+import com.karan.anuj.core.domain.note.NoteId
 import com.karan.anuj.core.domain.voice.VoiceSettingsUseCase
 import com.karan.anuj.core.domain.voice.VoiceSettings
 import kotlinx.coroutines.flow.stateIn
@@ -130,6 +131,8 @@ import com.karan.anuj.feature.screentext.kept.ScreenTextScreen
 import com.karan.anuj.feature.task.detail.TaskDetailScreen
 import com.karan.anuj.feature.task.detail.TaskDetailViewModel
 import com.karan.anuj.feature.task.inbox.InboxScreen
+import com.karan.anuj.feature.task.notes.NoteEditorScreen
+import com.karan.anuj.feature.task.notes.NoteEditorViewModel
 import com.karan.anuj.feature.task.notes.NotesScreen
 import com.karan.anuj.feature.task.quickadd.AddSheet
 import com.karan.anuj.feature.task.search.TrashScreen
@@ -170,7 +173,7 @@ private enum class TopLevelDestination(
 ) {
     DASHBOARD("dashboard", R.string.nav_home, Icons.Filled.Home),
     HOME("home", R.string.nav_tasks, Icons.AutoMirrored.Filled.List),
-    INBOX("inbox", R.string.nav_inbox, Icons.Filled.MailOutline),
+    NOTES("notes", R.string.menu_notes, Icons.AutoMirrored.Filled.StickyNote2),
     REMINDERS("reminders", R.string.nav_reminders, Icons.Filled.Notifications),
 }
 
@@ -185,7 +188,13 @@ private object Routes {
     const val SETTINGS = "settings"
     const val GUIDE = "guide"
     const val SCREEN_TEXT = "screen-text"
-    const val NOTES = "notes"
+    const val INBOX = "inbox"
+    private const val NOTE = "note"
+    const val NOTE_PATTERN = "$NOTE?${NoteEditorViewModel.NOTE_ID_ARG}={${NoteEditorViewModel.NOTE_ID_ARG}}"
+
+    /** A note's own screen; null opens a new note. */
+    fun note(id: NoteId?) = if (id == null) NOTE else "$NOTE?${NoteEditorViewModel.NOTE_ID_ARG}=${id.value}"
+
     const val TRACK = "track"
     const val TRACKER_ARG = "tracker"
     const val TRACKER_PATTERN = "$TRACK/{$TRACKER_ARG}?${TrackViewModel.DAY_ARG}={${TrackViewModel.DAY_ARG}}"
@@ -242,7 +251,8 @@ fun AnujApp(
     val openSettings = { navController.navigate(Routes.SETTINGS) }
     val openGuide = { navController.navigate(Routes.GUIDE) }
     val openScreenText = { navController.navigate(Routes.SCREEN_TEXT) }
-    val openNotes = { navController.navigate(Routes.NOTES) }
+    val openInbox = { navController.navigate(Routes.INBOX) }
+    val openNote: (NoteId?) -> Unit = { navController.navigate(Routes.note(it)) }
     val openTrack = { navController.navigate(Routes.TRACK) }
     val openAgenda = { navController.navigate(Routes.AGENDA) }
     val openMeditation = { navController.navigate(Routes.MEDITATION) }
@@ -267,7 +277,7 @@ fun AnujApp(
         }
     }
     val menuLinks =
-        MenuLinks(trash = openTrash, settings = openSettings, guide = openGuide, screenText = openScreenText, notes = openNotes, track = openTrack, agenda = openAgenda)
+        MenuLinks(trash = openTrash, settings = openSettings, guide = openGuide, screenText = openScreenText, inbox = openInbox, track = openTrack, agenda = openAgenda)
 
     LifecycleStartEffect(Unit) {
         onForeground()
@@ -310,13 +320,15 @@ fun AnujApp(
     }
 
     /**
-     * The side menu slides in over the app from the left. It is opened by
-     * the three-line button of a tab's bar and not by a swipe, since a swipe
-     * across a task finishes the task; once open it can be swiped shut.
+     * The side menu slides in over the app from the left. On a tab it is
+     * opened by the three-line button or by swiping right; a row that takes
+     * swipes of its own (a task swiped to finish it) gets the swipe first.
+     * On a pushed screen a swipe from the edge goes back instead, so there
+     * the menu only closes by a swipe.
      */
     ModalNavigationDrawer(
         drawerState = drawer,
-        gesturesEnabled = drawer.isOpen,
+        gesturesEnabled = onTab || drawer.isOpen,
         drawerContent = {
             /** The menu lies outside the shell's providers, so it is handed the one resting place itself. */
             CompositionLocalProvider(LocalThumbRest provides thumbRest) {
@@ -325,7 +337,7 @@ fun AnujApp(
                     opening = drawer.targetValue == DrawerValue.Open,
                     places = listOf(
                         SideLine(Icons.Filled.Event, R.string.agenda_title, openAgenda),
-                        SideLine(Icons.AutoMirrored.Filled.StickyNote2, R.string.menu_notes, openNotes),
+                        SideLine(Icons.Filled.Inbox, R.string.nav_inbox, openInbox),
                         SideLine(Icons.Filled.Insights, R.string.track_title, openTrack),
                         SideLine(Icons.Filled.SelfImprovement, R.string.track_meditation, openMeditation),
                         SideLine(Icons.Filled.TextSnippet, R.string.menu_screen_text, openScreenText),
@@ -389,8 +401,8 @@ fun AnujApp(
                                     tasks = { navController.switchTab(TopLevelDestination.HOME.route) },
                                     tracker = openTracker,
                                     track = openTrack,
-                                    inbox = { navController.switchTab(TopLevelDestination.INBOX.route) },
-                                    notes = openNotes,
+                                    inbox = openInbox,
+                                    notes = { navController.switchTab(TopLevelDestination.NOTES.route) },
                                     agenda = openAgenda,
                                 ),
                                 actions = { AppMenuButton(menuLinks) },
@@ -406,23 +418,14 @@ fun AnujApp(
                                     settings = openSettings,
                                     guide = openGuide,
                                     screenText = openScreenText,
-                                    notes = openNotes,
+                                    inbox = openInbox,
                                     track = openTrack,
                                     agenda = openAgenda,
                                 ),
                             )
                         }
-                        composable(TopLevelDestination.INBOX.route) {
-                            val reminderMaker: MakeReminderViewModel = hiltViewModel()
-                            InboxScreen(
-                                snackbar = snackbar,
-                                onOpenTask = openTask,
-                                onRemind = { title ->
-                                    reminderMaker.make(title)
-                                    navController.switchTab(TopLevelDestination.REMINDERS.route)
-                                },
-                                actions = { AppMenuButton(menuLinks) },
-                            )
+                        composable(TopLevelDestination.NOTES.route) {
+                            NotesScreen(onOpen = openNote, actions = { AppMenuButton(menuLinks) })
                         }
                         composable(TopLevelDestination.REMINDERS.route) {
                             StandingRemindersScreen(
@@ -459,8 +462,28 @@ fun AnujApp(
                                 onOpenMeditation = openMeditation,
                             )
                         }
-                        composable(Routes.NOTES) {
-                            NotesScreen(snackbar = snackbar, onBack = navController::popBackStack)
+                        composable(Routes.INBOX) {
+                            val reminderMaker: MakeReminderViewModel = hiltViewModel()
+                            InboxScreen(
+                                snackbar = snackbar,
+                                onOpenTask = openTask,
+                                onRemind = { title ->
+                                    reminderMaker.make(title)
+                                    navController.switchTab(TopLevelDestination.REMINDERS.route)
+                                },
+                                onBack = navController::popBackStack,
+                            )
+                        }
+                        composable(
+                            route = Routes.NOTE_PATTERN,
+                            arguments = listOf(
+                                navArgument(NoteEditorViewModel.NOTE_ID_ARG) {
+                                    type = NavType.StringType
+                                    defaultValue = ""
+                                },
+                            ),
+                        ) {
+                            NoteEditorScreen(snackbar = snackbar, onClose = { navController.popBackStack() })
                         }
                         composable(Routes.SCREEN_TEXT) {
                             ScreenTextScreen(onBack = navController::popBackStack)
@@ -546,7 +569,7 @@ fun AnujApp(
                             leading = { Icon(Icons.AutoMirrored.Filled.StickyNote2, contentDescription = null) },
                             onClick = {
                                 close()
-                                openNotes()
+                                openNote(null)
                             },
                         )
                         ChoiceRow(

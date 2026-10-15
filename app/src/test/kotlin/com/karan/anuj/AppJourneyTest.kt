@@ -293,13 +293,23 @@ class AppJourneyTest {
         waitForText("Steps")
         tapLabel("Back")
 
-        // Inbox: a thought is caught without leaving the screen.
+        // Inbox: opened from the menu, a thought is caught without leaving the screen.
+        tapLabel("Menu")
         tapText("Inbox")
         waitForText("Inbox is empty")
         type("Call dentist")
         tapLabel("Save thought")
         waitForText("Call dentist")
         waitForNoText("Inbox is empty")
+        tapLabel("Back")
+
+        // Notes is a tab; a new note opens on a screen of its own.
+        tapText("Notes")
+        waitForText("No notes yet")
+        tapLabel("New note")
+        waitForText("Title")
+        tapLabel("Back")
+        waitForText("No notes yet")
 
         // Search finds it from the start of a word.
         tapText("Tasks")

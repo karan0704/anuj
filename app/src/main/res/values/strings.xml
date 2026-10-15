@@ -241,7 +241,7 @@
     </string-array>
     <string name="guide_inbox">Inbox</string>
     <string-array name="guide_inbox_steps">
-        <item>Open the Inbox tab and say or type a thought. Tap the save button. Nothing else is needed.</item>
+        <item>Open the menu, then Inbox, and say or type a thought. Tap the save button. Nothing else is needed.</item>
         <item>Later, tap Today on it to make it a task for today.</item>
         <item>Or tap Remind me to make it a reminder and set its times.</item>
         <item>Or tap the thought itself to give it another day.</item>

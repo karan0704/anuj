@@ -95,6 +95,7 @@ fun InboxScreen(
     onOpenTask: (TaskId) -> Unit,
     actions: (@Composable RowScope.() -> Unit)? = null,
     onRemind: ((String) -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
     viewModel: InboxViewModel = hiltViewModel(),
 ) {
     val thoughts by viewModel.thoughts.collectAsStateWithLifecycle()
@@ -106,6 +107,7 @@ fun InboxScreen(
         val list = thoughts
         OneHandList(
             title = stringResource(R.string.inbox_title),
+            onBack = onBack,
             actions = actions,
             /** The thought box is under the list, not over it, so no room has to be left for it. */
             modifier = Modifier.weight(1f),

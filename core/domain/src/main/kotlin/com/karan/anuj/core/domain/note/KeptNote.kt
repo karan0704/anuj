@@ -113,6 +113,17 @@ class DeleteNoteUseCase @Inject constructor(
     }
 }
 
+class RestoreNoteUseCase @Inject constructor(
+    private val notes: KeptNoteRepository,
+    private val time: TimeSource,
+) {
+    /** Brings back a note deleted a moment ago, for the Undo that follows a delete. */
+    suspend operator fun invoke(id: NoteId) {
+        val note = notes.get(id) ?: return
+        if (note.stamps.isDeleted) notes.save(note.copy(stamps = note.stamps.restored(time.nowMillis())))
+    }
+}
+
 class PinNoteUseCase @Inject constructor(private val notes: KeptNoteRepository) {
     /** Pinning is not an edit of the note, so its place among the newest does not change. */
     suspend operator fun invoke(id: NoteId, pinned: Boolean) {

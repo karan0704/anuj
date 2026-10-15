@@ -100,6 +100,10 @@
     <string name="notes_to_task">Make a task from this note</string>
     <string name="notes_delete">Delete this note</string>
     <string name="notes_task_made">Task added for today</string>
+    <string name="notes_share">Share this note</string>
+    <string name="notes_deleted">Note deleted</string>
+    <string name="notes_undo">Undo</string>
+    <string name="notes_edited">Edited %1$s</string>
     <plurals name="tasks_later_count">
         <item quantity="one">%d task</item>
         <item quantity="other">%d tasks</item>
