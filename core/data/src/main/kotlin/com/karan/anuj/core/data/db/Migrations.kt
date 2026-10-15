@@ -123,9 +123,24 @@ object Migrations {
         }
     }
 
+    /** Photos, drawings and recordings kept with a note. */
+    val FROM_13_TO_14 = object : Migration(13, 14) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            VERSION_14_STATEMENTS.forEach(db::execSQL)
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         FROM_1_TO_2, FROM_2_TO_3, FROM_3_TO_4, FROM_4_TO_5, FROM_5_TO_6, FROM_6_TO_7, FROM_7_TO_8, FROM_8_TO_9, FROM_9_TO_10,
-        FROM_10_TO_11, FROM_11_TO_12, FROM_12_TO_13,
+        FROM_10_TO_11, FROM_11_TO_12, FROM_12_TO_13, FROM_13_TO_14,
+    )
+
+    private val VERSION_14_STATEMENTS = listOf(
+        "CREATE TABLE IF NOT EXISTS `kept_note_attachment` (`id` TEXT NOT NULL, `noteId` TEXT NOT NULL, `kind` TEXT NOT NULL, " +
+            "`fileName` TEXT NOT NULL, `lengthMillis` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+            "`deletedAt` INTEGER, PRIMARY KEY(`id`), " +
+            "FOREIGN KEY(`noteId`) REFERENCES `kept_note`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED)",
+        "CREATE INDEX IF NOT EXISTS `index_kept_note_attachment_noteId` ON `kept_note_attachment` (`noteId`)",
     )
 
     private val VERSION_13_STATEMENTS = listOf(

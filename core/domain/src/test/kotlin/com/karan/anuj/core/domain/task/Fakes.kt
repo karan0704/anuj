@@ -123,7 +123,7 @@ class FakeAttachmentRepository : AttachmentRepository {
 class FakeFileStore : AttachmentFileStore {
     val deleted = mutableListOf<String>()
     override suspend fun importFrom(sourceUri: String): String = "imported.jpg"
-    override suspend fun reserveForCamera(): String = "camera.jpg"
+    override suspend fun reserve(extension: String): String = "camera.$extension"
     override fun shareableUriFor(fileName: String): String = "content://$fileName"
     override fun pathOf(fileName: String): String = "/files/$fileName"
     override suspend fun delete(fileNames: List<String>) {

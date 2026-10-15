@@ -91,7 +91,10 @@ interface AttachmentFileStore {
     suspend fun importFrom(sourceUri: String): String
 
     /** Reserves a new empty file for the camera to write into and returns its name. */
-    suspend fun reserveForCamera(): String
+    suspend fun reserveForCamera(): String = reserve("jpg")
+
+    /** Reserves a new empty file ending in [extension] (a drawing, a recording) and returns its name. */
+    suspend fun reserve(extension: String): String
 
     /** The address another app (the camera) can write a reserved file through. */
     fun shareableUriFor(fileName: String): String

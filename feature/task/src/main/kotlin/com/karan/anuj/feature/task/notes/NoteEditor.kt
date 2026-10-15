@@ -1,5 +1,22 @@
 package com.karan.anuj.feature.task.notes
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Dispatchers
+import java.io.File
+import com.karan.anuj.core.domain.note.NoteFileKind
+import com.karan.anuj.core.domain.note.NoteAttachmentsUseCase
+import com.karan.anuj.core.domain.note.NoteAttachment
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.graphics.Bitmap
+import android.content.ActivityNotFoundException
 import com.karan.anuj.core.ui.components.PadKey
 import com.karan.anuj.core.domain.note.NoteText
 import androidx.compose.ui.unit.em
@@ -172,16 +189,26 @@ data class NoteEditorState(
  */
 @HiltViewModel
 class NoteEditorViewModel @Inject constructor(
-    savedState: SavedStateHandle,
+    private val savedState: SavedStateHandle,
     private val getNote: GetNoteUseCase,
     private val saveNote: SaveNoteUseCase,
     private val change: ChangeNotesUseCase,
     private val makeTaskFromNote: MakeTaskFromNoteUseCase,
+    private val files: NoteAttachmentsUseCase,
     private val writes: WriteScope,
 ) : ViewModel() {
 
     /** The note's id once it has one; a new note gets it on its first save. */
     private var id: NoteId? = savedState.get<String>(NOTE_ID_ARG)?.takeIf { it.isNotEmpty() }?.let(::NoteId)
+    private val storedId = MutableStateFlow(id)
+
+    /** The note's photos, drawings and recordings; none until the note is stored. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val attachments: StateFlow<List<NoteAttachment>> = storedId
+        .flatMapLatest { stored -> stored?.let(files::observe) ?: flowOf(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun pathOf(fileName: String): String = files.pathOf(fileName)
 
     private val _state = MutableStateFlow(NoteEditorState())
     val state: StateFlow<NoteEditorState> = _state.asStateFlow()
@@ -227,10 +254,12 @@ class NoteEditorViewModel @Inject constructor(
         writes.launch { then(save()) }
     }
 
-    private suspend fun save(): NoteId? = saving.withLock {
-        val saved = saveNote(id, title, text) ?: return@withLock id
+    /** @param keepEmpty true to store a note with no words yet, because a file is being kept with it */
+    private suspend fun save(keepEmpty: Boolean = false): NoteId? = saving.withLock {
+        val saved = saveNote(id, title, text, keepEmpty) ?: return@withLock id
         val firstSave = id == null
         id = saved
+        storedId.value = saved
         if (firstSave) {
             val chosen = _state.value
             val ids = listOf(saved)
@@ -293,6 +322,58 @@ class NoteEditorViewModel @Inject constructor(
         }
     }
 
+    /** Keeps a picked picture with the note, storing the note first if it is new. */
+    fun addPicked(uri: String) {
+        writes.launch { save(keepEmpty = true)?.let { files.addPicked(it, uri) } }
+    }
+
+    /**
+     * Makes the empty file a camera or the recorder will fill, and hands over
+     * its name and address. The name is kept in the saved state, so a phone
+     * that stops the app while the camera is open still finds it after.
+     */
+    fun reserve(kind: NoteFileKind, then: (fileName: String, uri: String) -> Unit) {
+        writes.launch {
+            val (fileName, uri) = files.reserve(kind)
+            savedState[PENDING_FILE] = fileName
+            then(fileName, uri)
+        }
+    }
+
+    /** The camera or recorder is done: the file is kept with the note, or thrown away when nothing was made. */
+    fun finish(kind: NoteFileKind, kept: Boolean, lengthMillis: Long? = null) {
+        val fileName = savedState.get<String>(PENDING_FILE) ?: return
+        savedState[PENDING_FILE] = null
+        writes.launch {
+            val note = if (kept) save(keepEmpty = true) else id
+            if (note != null) files.finish(note, kind, fileName, kept, lengthMillis) else files.finish(NoteId(""), kind, fileName, kept = false)
+        }
+    }
+
+    /** Keeps a drawing: a new one with the note, or one drawn on again in place of the old. */
+    fun keepDrawing(picture: Bitmap, redrawing: NoteAttachment?) {
+        writes.launch {
+            val (fileName, _) = files.reserve(NoteFileKind.DRAWING)
+            withContext(Dispatchers.IO) {
+                File(files.pathOf(fileName)).outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, FULL_QUALITY, it) }
+            }
+            picture.recycle()
+            if (redrawing != null) {
+                files.redrawn(redrawing, fileName)
+            } else {
+                save(keepEmpty = true)?.let { files.finish(it, NoteFileKind.DRAWING, fileName, kept = true) }
+            }
+        }
+    }
+
+    /** Takes a file off the note, then [askUndo] shows the Undo message. */
+    fun removeAttachment(attachment: NoteAttachment, askUndo: suspend () -> Boolean) {
+        writes.launch {
+            files.remove(attachment)
+            if (askUndo()) files.restore(attachment)
+        }
+    }
+
     /** Makes a copy of the note, saving it first so the copy has every word, and hands over the copy's id. */
     fun duplicate(onMade: (NoteId) -> Unit) = saveNow { saved ->
         val copy = saved?.let { change.duplicate(it) } ?: return@saveNow
@@ -302,6 +383,8 @@ class NoteEditorViewModel @Inject constructor(
     companion object {
         const val NOTE_ID_ARG = "noteId"
         private const val SAVE_AFTER_MS = 800L
+        private const val PENDING_FILE = "pendingFile"
+        private const val FULL_QUALITY = 100
     }
 }
 
@@ -481,10 +564,32 @@ fun NoteEditorScreen(
     val undo = stringResource(R.string.notes_undo)
     var choosingColour by rememberSaveable { mutableStateOf(false) }
     var choosingLabels by rememberSaveable { mutableStateOf(false) }
+    val attachments by viewModel.attachments.collectAsStateWithLifecycle()
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var recordingInto by rememberSaveable { mutableStateOf<String?>(null) }
+    var drawing by rememberSaveable { mutableStateOf(false) }
+    var redrawingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var viewingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val removedMessage = stringResource(R.string.notes_file_removed)
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { viewModel.addPicked(it.toString()) } }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken -> viewModel.finish(NoteFileKind.PHOTO, taken) }
+    val removeFile: (NoteAttachment) -> Unit = { attachment ->
+        viewingId = null
+        viewModel.removeAttachment(attachment) {
+            snackbar.showSnackbar(removedMessage, undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed
+        }
+    }
 
     NoteEditor(
         note = state.loaded,
         state = state,
+        files = NoteFiles(
+            attachments = attachments,
+            pathOf = viewModel::pathOf,
+            onAdd = { adding = true },
+            onOpen = { viewingId = it.id },
+            onRemove = removeFile,
+        ),
         onEdit = viewModel::edit,
         onPin = viewModel::togglePin,
         onColour = { choosingColour = true },
@@ -520,9 +625,66 @@ fun NoteEditorScreen(
             onClose()
         },
     )
+    if (adding) {
+        AddToNoteSheet(
+            onTakePhoto = {
+                viewModel.reserve(NoteFileKind.PHOTO) { _, uri ->
+                    try {
+                        camera.launch(Uri.parse(uri))
+                    } catch (noCameraApp: ActivityNotFoundException) {
+                        /** No app can take a photo on this phone; the reserved file is given back. */
+                        viewModel.finish(NoteFileKind.PHOTO, kept = false)
+                    }
+                }
+            },
+            onChoosePhoto = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onDraw = {
+                redrawingId = null
+                drawing = true
+            },
+            onRecord = { viewModel.reserve(NoteFileKind.RECORDING) { fileName, _ -> recordingInto = viewModel.pathOf(fileName) } },
+            onDismiss = { adding = false },
+        )
+    }
+    recordingInto?.let { path ->
+        RecorderSheet(path = path) { kept, length ->
+            recordingInto = null
+            viewModel.finish(NoteFileKind.RECORDING, kept, length)
+        }
+    }
+    attachments.firstOrNull { it.id == viewingId }?.let { picture ->
+        PictureView(
+            picture = picture,
+            path = viewModel.pathOf(picture.fileName),
+            onRedraw = {
+                viewingId = null
+                redrawingId = picture.id
+                drawing = true
+            },
+            onRemove = { removeFile(picture) },
+            onDismiss = { viewingId = null },
+        )
+    }
+    if (drawing) {
+        val redrawing = attachments.firstOrNull { it.id == redrawingId }
+        DrawingPad(under = redrawing?.let { viewModel.pathOf(it.fileName) }) { picture ->
+            drawing = false
+            redrawingId = null
+            picture?.let { viewModel.keepDrawing(it, redrawing) }
+        }
+    }
     if (choosingColour) NoteColourSheet(selected = state.colorIndex, onPick = viewModel::colour, onDismiss = { choosingColour = false })
     if (choosingLabels) NoteLabelsSheet(selected = state.labels, onToggle = viewModel::label, onDismiss = { choosingLabels = false })
 }
+
+/** The note's photos, drawings and recordings, and what can be done with them, handed to the screen as one. */
+private class NoteFiles(
+    val attachments: List<NoteAttachment>,
+    val pathOf: (String) -> String,
+    val onAdd: () -> Unit,
+    val onOpen: (NoteAttachment) -> Unit,
+    val onRemove: (NoteAttachment) -> Unit,
+)
 
 /** The two parts of a note, held together as one step of the undo history. */
 private typealias NoteWords = Pair<TextFieldValue, TextFieldValue>
@@ -540,6 +702,7 @@ private typealias NoteWords = Pair<TextFieldValue, TextFieldValue>
 private fun NoteEditor(
     note: KeptNote?,
     state: NoteEditorState,
+    files: NoteFiles,
     onEdit: (title: String, text: String) -> Unit,
     onPin: () -> Unit,
     onColour: () -> Unit,
@@ -793,6 +956,9 @@ private fun NoteEditor(
                         )
                     }
                 }
+                if (files.attachments.isNotEmpty()) {
+                    NoteAttachmentStrip(attachments = files.attachments, pathOf = files.pathOf, onOpenPicture = files.onOpen, onRemove = files.onRemove)
+                }
                 if (checklist) {
                     ChecklistRows(
                         items = items,
@@ -905,6 +1071,7 @@ private fun NoteEditor(
                                     format { NoteText.toggleLines(this, NoteText.LinePrefix.NUMBERED_LINE) }
                                 }
                             }
+                            PadKey(Icons.Filled.AttachFile, stringResource(R.string.notes_add_to)) { files.onAdd() }
                             PadKey(
                                 Icons.Filled.CheckBox,
                                 stringResource(if (checklist) R.string.notes_checklist_off else R.string.notes_checklist_on),
@@ -944,6 +1111,10 @@ private fun NoteEditor(
     if (menuOpen) {
         val close = { menuOpen = false }
         AnujPopup(onDismiss = close) {
+            ActionLine(text = stringResource(R.string.notes_add_to), icon = Icons.Filled.AttachFile, onClick = {
+                close()
+                files.onAdd()
+            })
             ActionLine(text = stringResource(R.string.notes_find), icon = Icons.Filled.Search, onClick = {
                 close()
                 finding = ""

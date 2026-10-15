@@ -48,8 +48,8 @@ class FileAttachmentStore @Inject constructor(
         target.name
     }
 
-    override suspend fun reserveForCamera(): String = withContext(io) {
-        newFile().apply { createNewFile() }.name
+    override suspend fun reserve(extension: String): String = withContext(io) {
+        newFile(extension).apply { createNewFile() }.name
     }
 
     override fun shareableUriFor(fileName: String): String =
@@ -77,7 +77,7 @@ class FileAttachmentStore @Inject constructor(
     /** Beside the photo folder, not inside it, so a backup of the photo folder never picks these up. */
     private val heldFolder: File get() = File(context.filesDir, HELD_FOLDER).apply { mkdirs() }
 
-    private fun newFile() = File(directory.folder, "${ids.newId()}.jpg")
+    private fun newFile(extension: String = "jpg") = File(directory.folder, "${ids.newId()}.$extension")
 
     /** Only the last path segment is used, so a stored name can never point outside the attachment folder. */
     private fun fileOf(fileName: String) = File(directory.folder, File(fileName).name)

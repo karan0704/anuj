@@ -1,5 +1,6 @@
 package com.karan.anuj.core.domain.history
 
+import com.karan.anuj.core.domain.note.FakeNoteAttachmentRepository
 import com.karan.anuj.core.domain.note.NoteTrashUseCase
 import com.karan.anuj.core.domain.note.NoteId
 import com.karan.anuj.core.domain.note.KeptNote
@@ -28,7 +29,7 @@ class HouseKeepingTest {
     private val purge = PurgeTasksUseCase(world.tasks, world.attachments, world.files, world.settings)
     private val notes = FakeKeptNoteRepository()
     private val houseKeeping =
-        HouseKeepingUseCase(world.settings, world.tasks, purge, world.history, reminders, places, world.files, NoteTrashUseCase(notes), world.clock)
+        HouseKeepingUseCase(world.settings, world.tasks, purge, world.history, reminders, places, world.files, NoteTrashUseCase(notes, FakeNoteAttachmentRepository(), world.files), world.clock)
 
     private fun days(count: Int) = count * 24L * 60 * 60 * 1_000
 

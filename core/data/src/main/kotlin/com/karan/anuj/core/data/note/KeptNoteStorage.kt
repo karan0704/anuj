@@ -22,6 +22,9 @@ import com.karan.anuj.core.data.db.StampColumns
 import com.karan.anuj.core.data.db.TagEntity
 import com.karan.anuj.core.data.di.IoDispatcher
 import com.karan.anuj.core.domain.note.KeptNote
+import com.karan.anuj.core.domain.note.NoteAttachment
+import com.karan.anuj.core.domain.note.NoteAttachmentRepository
+import com.karan.anuj.core.domain.note.NoteFileKind
 import com.karan.anuj.core.domain.note.KeptNoteRepository
 import com.karan.anuj.core.domain.note.NoteId
 import com.karan.anuj.core.domain.note.NoteOrder
@@ -94,8 +97,41 @@ data class KeptNoteTagEntity(
     val tagId: String,
 )
 
+/** A photo, drawing or recording kept with a note; the file itself is in the attachment folder. */
+@Serializable
+@Entity(
+    tableName = "kept_note_attachment",
+    foreignKeys = [
+        ForeignKey(
+            entity = KeptNoteEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["noteId"],
+            onDelete = ForeignKey.CASCADE,
+            deferred = true,
+        ),
+    ],
+    indices = [Index("noteId")],
+)
+data class KeptNoteAttachmentEntity(
+    @PrimaryKey val id: String,
+    val noteId: String,
+    val kind: String,
+    val fileName: String,
+    val lengthMillis: Long? = null,
+    @Embedded val stamps: StampColumns,
+)
+
 @Dao
 abstract class KeptNoteDao {
+    @Query("SELECT * FROM kept_note_attachment WHERE noteId = :noteId AND deletedAt IS NULL ORDER BY createdAt")
+    abstract fun observeAttachments(noteId: String): Flow<List<KeptNoteAttachmentEntity>>
+
+    @Query("SELECT * FROM kept_note_attachment WHERE noteId IN (:noteIds)")
+    abstract suspend fun attachmentsOf(noteIds: List<String>): List<KeptNoteAttachmentEntity>
+
+    @Upsert
+    abstract suspend fun upsertAttachment(row: KeptNoteAttachmentEntity)
+
     @Query("SELECT * FROM kept_note WHERE deletedAt IS NULL ORDER BY updatedAt DESC")
     abstract fun observe(): Flow<List<KeptNoteEntity>>
 
@@ -170,6 +206,34 @@ class RoomKeptNoteRepository @Inject constructor(
     override suspend fun deleteForever(ids: Collection<NoteId>) = withContext(io) {
         if (ids.isNotEmpty()) dao.get().deleteForever(ids.map { it.value })
     }
+}
+
+private fun KeptNoteAttachmentEntity.toDomain() = NoteAttachment(
+    id = id,
+    noteId = NoteId(noteId),
+    /** A kind this version does not know is shown as a photo rather than lost. */
+    kind = NoteFileKind.entries.firstOrNull { it.name == kind } ?: NoteFileKind.PHOTO,
+    fileName = fileName,
+    lengthMillis = lengthMillis,
+    stamps = stamps.toDomain(),
+)
+
+private fun NoteAttachment.toEntity() =
+    KeptNoteAttachmentEntity(id, noteId.value, kind.name, fileName, lengthMillis, StampColumns.from(stamps))
+
+class RoomNoteAttachmentRepository @Inject constructor(
+    private val dao: Lazy<KeptNoteDao>,
+    @IoDispatcher private val io: CoroutineDispatcher,
+) : NoteAttachmentRepository {
+
+    override fun observe(noteId: NoteId): Flow<List<NoteAttachment>> =
+        flow { emitAll(dao.get().observeAttachments(noteId.value).map { rows -> rows.map { it.toDomain() } }) }.flowOn(io)
+
+    override suspend fun allOf(noteIds: Collection<NoteId>): List<NoteAttachment> = withContext(io) {
+        dao.get().attachmentsOf(noteIds.map { it.value }).map { it.toDomain() }
+    }
+
+    override suspend fun save(attachment: NoteAttachment) = withContext(io) { dao.get().upsertAttachment(attachment.toEntity()) }
 }
 
 private val Context.notePreferencesStore: DataStore<Preferences> by preferencesDataStore(name = "note_preferences")

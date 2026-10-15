@@ -1,6 +1,7 @@
 package com.karan.anuj.core.domain.note
 
 import com.karan.anuj.core.domain.record.RecordStamps
+import com.karan.anuj.core.domain.task.AttachmentFileStore
 import com.karan.anuj.core.domain.task.CreateTaskUseCase
 import com.karan.anuj.core.domain.task.IdGenerator
 import com.karan.anuj.core.domain.task.TagId
@@ -131,16 +132,26 @@ interface KeptNoteRepository {
  * note stays here until the user empties the trash, or until the days
  * chosen in Settings, Storage have passed (by default, never).
  */
-class NoteTrashUseCase @Inject constructor(private val notes: KeptNoteRepository) {
+class NoteTrashUseCase @Inject constructor(
+    private val notes: KeptNoteRepository,
+    private val attachments: NoteAttachmentRepository,
+    private val files: AttachmentFileStore,
+) {
     fun observe(): Flow<List<KeptNote>> = notes.observeTrash()
 
-    suspend fun deleteForever(ids: Collection<NoteId>) = notes.deleteForever(ids)
+    /** The notes go for good, and with them their photos, drawings and recordings on disk. */
+    suspend fun deleteForever(ids: Collection<NoteId>) {
+        if (ids.isEmpty()) return
+        val kept = attachments.allOf(ids).map { it.fileName }
+        notes.deleteForever(ids)
+        if (kept.isNotEmpty()) files.delete(kept)
+    }
 
-    suspend fun empty() = notes.deleteForever(notes.getTrash().map { it.id })
+    suspend fun empty() = deleteForever(notes.getTrash().map { it.id })
 
     /** Removes for good the notes deleted before [cutoff]. */
     suspend fun emptyDeletedBefore(cutoff: Long) =
-        notes.deleteForever(notes.getTrash().filter { (it.stamps.deletedAt ?: cutoff) < cutoff }.map { it.id })
+        deleteForever(notes.getTrash().filter { (it.stamps.deletedAt ?: cutoff) < cutoff }.map { it.id })
 }
 
 class ObserveNotesUseCase @Inject constructor(private val notes: KeptNoteRepository) {
@@ -162,13 +173,14 @@ class SaveNoteUseCase @Inject constructor(
      * behind.
      *
      * @param id the note being edited, or null for a new one
+     * @param keepEmpty true to store a new note with no words, because a photo or drawing is being kept with it
      * @return the id it is stored under, or null when nothing was stored
      */
-    suspend operator fun invoke(id: NoteId?, title: String, text: String): NoteId? {
+    suspend operator fun invoke(id: NoteId?, title: String, text: String, keepEmpty: Boolean = false): NoteId? {
         val now = time.nowMillis()
         val existing = id?.let { notes.get(it) }
         if (existing == null) {
-            if (title.isBlank() && text.isBlank()) return null
+            if (title.isBlank() && text.isBlank() && !keepEmpty) return null
             val created = KeptNote(NoteId(ids.newId()), title.trim(), text, stamps = RecordStamps.created(now))
             notes.save(created)
             return created.id
