@@ -426,4 +426,6 @@
     <string name="text_normal">Normal</string>
     <string name="text_large">Large</string>
     <string name="text_extra_large">Extra large</string>
+    <string name="shortcut_new_note">New note</string>
+    <string name="shortcut_new_note_long">Write a new note</string>
 </resources>

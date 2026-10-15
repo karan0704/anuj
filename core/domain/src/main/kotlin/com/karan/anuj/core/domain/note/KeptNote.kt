@@ -116,6 +116,31 @@ interface KeptNoteRepository {
 
     /** Replaces the whole set of labels the note carries. */
     suspend fun setLabels(id: NoteId, labels: Set<TagId>)
+
+    /** Notes in the trash, the most recently deleted first. */
+    fun observeTrash(): Flow<List<KeptNote>>
+
+    suspend fun getTrash(): List<KeptNote>
+
+    /** Removes notes for good, with their labels. Only ever on the user's word, or by the trash setting they chose. */
+    suspend fun deleteForever(ids: Collection<NoteId>)
+}
+
+/**
+ * Notes in the trash: listed, brought back, or removed for good. A deleted
+ * note stays here until the user empties the trash, or until the days
+ * chosen in Settings, Storage have passed (by default, never).
+ */
+class NoteTrashUseCase @Inject constructor(private val notes: KeptNoteRepository) {
+    fun observe(): Flow<List<KeptNote>> = notes.observeTrash()
+
+    suspend fun deleteForever(ids: Collection<NoteId>) = notes.deleteForever(ids)
+
+    suspend fun empty() = notes.deleteForever(notes.getTrash().map { it.id })
+
+    /** Removes for good the notes deleted before [cutoff]. */
+    suspend fun emptyDeletedBefore(cutoff: Long) =
+        notes.deleteForever(notes.getTrash().filter { (it.stamps.deletedAt ?: cutoff) < cutoff }.map { it.id })
 }
 
 class ObserveNotesUseCase @Inject constructor(private val notes: KeptNoteRepository) {
@@ -162,6 +187,7 @@ class SaveNoteUseCase @Inject constructor(
  */
 class ChangeNotesUseCase @Inject constructor(
     private val notes: KeptNoteRepository,
+    private val ids: IdGenerator,
     private val time: TimeSource,
 ) {
     /** The rows stay in the database, marked deleted, like every other record. */
@@ -178,6 +204,20 @@ class ChangeNotesUseCase @Inject constructor(
 
     suspend fun archive(ids: Collection<NoteId>, archived: Boolean) = each(ids) {
         it.copy(archivedAt = if (archived) it.archivedAt ?: time.nowMillis() else null)
+    }
+
+    /**
+     * A copy of the note: the same words, colour and labels, made now, not
+     * pinned and not archived. The copy keeps no tie to a task.
+     *
+     * @return the copy's id, or null when the note is gone
+     */
+    suspend fun duplicate(id: NoteId): NoteId? {
+        val note = notes.get(id) ?: return null
+        val copy = note.copy(id = NoteId(ids.newId()), taskId = null, pinned = false, archivedAt = null, stamps = RecordStamps.created(time.nowMillis()))
+        notes.save(copy)
+        if (note.labels.isNotEmpty()) notes.setLabels(copy.id, note.labels)
+        return copy.id
     }
 
     /** Puts [label] on every note in [ids], or takes it off every one. */

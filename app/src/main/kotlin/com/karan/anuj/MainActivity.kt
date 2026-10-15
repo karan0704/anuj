@@ -1,5 +1,6 @@
 package com.karan.anuj
 
+import com.karan.anuj.notes.NoteRequest
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -63,11 +64,15 @@ class MainActivity : FragmentActivity() {
     /** The task a tapped reminder asked to open, until the app has opened it. */
     private var taskToOpen by mutableStateOf<String?>(null)
 
+    /** A note asked for by the shortcut, the tile or a share from another app, until the app has opened it. */
+    private var noteRequest by mutableStateOf<NoteRequest?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         /** Only on a fresh start: after a rotation the same intent is delivered again and must not reopen the task. */
         if (savedInstanceState == null) taskToOpen = intent.getStringExtra(ReminderLinks.EXTRA_TASK_ID)
+        if (savedInstanceState == null) noteRequest = NoteRequest.from(intent)
         if (savedInstanceState == null) takeSleepingSince(intent)
 
         val asBuilt = isBuiltAs(BuildConfig.TEST_COPY_SIGNED_BY)
@@ -137,6 +142,8 @@ class MainActivity : FragmentActivity() {
                                 onForeground = viewModel::onForeground,
                                 taskToOpen = taskToOpen,
                                 onTaskOpened = { taskToOpen = null },
+                                noteRequest = noteRequest,
+                                onNoteRequestHandled = { noteRequest = null },
                                 copyEndsOn = copy.lastDay.takeIf { copy.endsSoon(copyDay) },
                             )
                         }
@@ -150,6 +157,7 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         taskToOpen = intent.getStringExtra(ReminderLinks.EXTRA_TASK_ID)
+        NoteRequest.from(intent)?.let { noteRequest = it }
         takeSleepingSince(intent)
     }
 

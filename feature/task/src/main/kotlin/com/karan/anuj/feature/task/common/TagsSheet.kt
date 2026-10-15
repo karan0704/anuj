@@ -1,5 +1,7 @@
 package com.karan.anuj.feature.task.common
 
+import com.karan.anuj.core.ui.components.PressShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -99,7 +101,7 @@ fun TagsSheet(
                         .fillMaxWidth()
                         .heightIn(min = ChoiceLineHeight)
                         .then(
-                            if (removing) Modifier else Modifier.toggleable(value = on, role = Role.Checkbox, onValueChange = { onToggle(tag.id) }),
+                            if (removing) Modifier else Modifier.clip(PressShape).toggleable(value = on, role = Role.Checkbox, onValueChange = { onToggle(tag.id) }),
                         ),
                 ) {
                     TagDot(tag.colorIndex)

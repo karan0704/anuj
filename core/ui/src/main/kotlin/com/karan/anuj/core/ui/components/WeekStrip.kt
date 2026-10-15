@@ -1,5 +1,6 @@
 package com.karan.anuj.core.ui.components
 
+import com.karan.anuj.core.ui.components.PressShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -72,6 +73,7 @@ fun WeekStrip(days: List<LocalDate>, picked: LocalDate, onPick: (LocalDate) -> U
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = MinTouchTarget)
+                    .clip(PressShape)
                     .selectable(selected = isPicked, role = Role.Tab, onClick = { onPick(day) })
                     .semantics { contentDescription = day.format(SpokenDayFormat) },
             ) {

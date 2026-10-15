@@ -1,0 +1,29 @@
+ 1. Undo / redo while writing. The most basic one, and it's missing.
+  2. Checklists. Tick boxes inside a note. Ticked items move to the bottom.
+  3. Formatting (rich text). Bold, italic, headings, bullet and numbered lists.
+  4. Links you can tap (autolink). Web addresses, phone numbers and emails inside a note open when tapped.
+  5. Photos in a note.
+  6. Voice recording in a note (audio note). Keeps the recording, not only the dictated text.
+  7. Drawing or handwriting.
+  8. Find in a note, with the matches highlighted.
+  9. Word and character count.
+
+ Safety
+
+  17. Deleted notes in Trash, with Restore. Emptied only by you, or by a setting that is off by default.
+  18. Lock a note behind the app's PIN or your fingerprint.
+  19. Version history. See and bring back an earlier version of a note.
+  20. Duplicate a note.
+
+    Time
+
+  21. A reminder on a note, at a time or at a place.
+
+    Getting in and out
+
+  22. Receive shared text from other apps. Use "Share → Anuj" in any app to save the text as a new note (an ACTION_SEND intent filter). Not built.
+  23. Long-press the app icon → "New note" (app shortcut).
+  24. A home-screen widget (app widget) that shows notes or starts a new one.
+  25. A quick-settings tile (in the pull-down panel) for a new note.
+  26. Share as a picture or PDF, not only as text.
+  27. A voice command "new note…" (voice is paused until phase 10).

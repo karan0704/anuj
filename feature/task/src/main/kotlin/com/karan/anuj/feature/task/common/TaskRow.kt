@@ -1,5 +1,6 @@
 package com.karan.anuj.feature.task.common
 
+import com.karan.anuj.core.ui.components.PressShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -246,6 +247,7 @@ private fun HeldRow(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(TickRoom)
+                    .clip(CircleShape)
                     .toggleable(value = task.isDone, role = Role.Checkbox, onValueChange = { onToggleDone() })
                     .semantics { contentDescription = checkLabel },
             ) {

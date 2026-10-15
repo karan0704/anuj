@@ -1,5 +1,7 @@
 package com.karan.anuj.navigation
 
+import com.karan.anuj.notes.NoteRequest
+import com.karan.anuj.notes.SharedNoteViewModel
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -221,6 +223,8 @@ private object Routes {
  * @param taskToOpen the id of a task a tapped reminder asked for, or null
  * @param onTaskOpened called once that task's screen has been opened
  * @param copyEndsOn the last day of a test copy that is in its last days, so its user is told to take a backup; null otherwise
+ * @param noteRequest a note asked for from outside the app (shortcut, tile, a share), or null
+ * @param onNoteRequestHandled called once that note's screen has been opened
  */
 @Composable
 fun AnujApp(
@@ -230,6 +234,8 @@ fun AnujApp(
     taskToOpen: String? = null,
     onTaskOpened: () -> Unit = {},
     copyEndsOn: LocalDate? = null,
+    noteRequest: NoteRequest? = null,
+    onNoteRequestHandled: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -292,6 +298,18 @@ fun AnujApp(
             val answer = snackbar.showSnackbar(endsMessage, backupLabel, duration = SnackbarDuration.Indefinite, withDismissAction = true)
             if (answer == SnackbarResult.ActionPerformed) navController.navigate(SettingsSection.BACKUP.route)
         }
+    }
+
+    /** A note from outside opens over the Notes tab, so back from it lands on the list of notes. */
+    val sharedNotes: SharedNoteViewModel = hiltViewModel()
+    LaunchedEffect(noteRequest) {
+        val request = noteRequest ?: return@LaunchedEffect
+        navController.switchTab(TopLevelDestination.NOTES.route)
+        when (request) {
+            NoteRequest.New -> openNote(null)
+            is NoteRequest.Shared -> openNote(sharedNotes.keep(request))
+        }
+        onNoteRequestHandled()
     }
 
     LaunchedEffect(taskToOpen) {
@@ -483,7 +501,15 @@ fun AnujApp(
                                 },
                             ),
                         ) {
-                            NoteEditorScreen(snackbar = snackbar, onClose = { navController.popBackStack() })
+                            NoteEditorScreen(
+                                snackbar = snackbar,
+                                onClose = { navController.popBackStack() },
+                                /** The copy takes the place of the note it was made from, so back still leads to the list. */
+                                onOpenCopy = { copy ->
+                                    navController.popBackStack()
+                                    openNote(copy)
+                                },
+                            )
                         }
                         composable(Routes.SCREEN_TEXT) {
                             ScreenTextScreen(onBack = navController::popBackStack)

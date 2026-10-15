@@ -1,5 +1,7 @@
 package com.karan.anuj.feature.reminder.standing
 
+import com.karan.anuj.core.ui.components.PressShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -274,6 +276,7 @@ private fun StandingRow(reminder: Reminder, today: LocalDate, onOpen: () -> Unit
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = MinTouchTarget)
+            .clip(PressShape)
             .clickable(onClick = onOpen)
             .padding(horizontal = ScreenPadding, vertical = RowGap / 2),
         verticalAlignment = Alignment.CenterVertically,

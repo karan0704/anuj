@@ -102,6 +102,16 @@ abstract class KeptNoteDao {
     @Query("SELECT * FROM kept_note_tag")
     abstract fun observeLabels(): Flow<List<KeptNoteTagEntity>>
 
+    @Query("SELECT * FROM kept_note WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
+    abstract fun observeTrash(): Flow<List<KeptNoteEntity>>
+
+    @Query("SELECT * FROM kept_note WHERE deletedAt IS NOT NULL")
+    abstract suspend fun getTrash(): List<KeptNoteEntity>
+
+    /** Their label rows go with them, through the foreign key. */
+    @Query("DELETE FROM kept_note WHERE id IN (:ids)")
+    abstract suspend fun deleteForever(ids: List<String>)
+
     @Query("SELECT * FROM kept_note WHERE id = :id")
     abstract suspend fun get(id: String): KeptNoteEntity?
 
@@ -149,6 +159,16 @@ class RoomKeptNoteRepository @Inject constructor(
 
     override suspend fun setLabels(id: NoteId, labels: Set<TagId>) = withContext(io) {
         dao.get().replaceLabels(id.value, labels.map { it.value })
+    }
+
+    /** A note in the trash is shown by its words alone, so its labels are not read. */
+    override fun observeTrash(): Flow<List<KeptNote>> =
+        flow { emitAll(dao.get().observeTrash().map { rows -> rows.map { it.toDomain(emptySet()) } }) }.flowOn(io)
+
+    override suspend fun getTrash(): List<KeptNote> = withContext(io) { dao.get().getTrash().map { it.toDomain(emptySet()) } }
+
+    override suspend fun deleteForever(ids: Collection<NoteId>) = withContext(io) {
+        if (ids.isNotEmpty()) dao.get().deleteForever(ids.map { it.value })
     }
 }
 

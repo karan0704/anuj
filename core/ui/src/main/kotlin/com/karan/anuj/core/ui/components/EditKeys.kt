@@ -3,7 +3,12 @@ package com.karan.anuj.core.ui.components
 import android.os.Build
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +24,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowLeft
@@ -29,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -83,6 +92,18 @@ private const val FIRST_REPEAT_MILLIS = 400L
 
 /** Then this often while it stays held: about 16 steps a second. */
 private const val REPEAT_EVERY_MILLIS = 60L
+
+/** How small a key gets while pressed. */
+private const val PRESSED_SCALE = 0.92f
+
+/** How faint a key with nothing to do is drawn. */
+private const val UNUSABLE_ALPHA = 0.38f
+
+/**
+ * The screen's undo and redo, handed to the pad so they sit with the other
+ * editing keys. [canUndo] and [canRedo] say whether each has anything to do.
+ */
+class UndoKeys(val canUndo: Boolean, val canRedo: Boolean, val onUndo: () -> Unit, val onRedo: () -> Unit)
 
 /**
  * One editing key: what is drawn on it (an icon, words, or both), what it
@@ -129,6 +150,10 @@ private enum class EditKey(
     CUT(R.string.key_cut, face = R.string.key_cut),
     DOWN(R.string.key_down_name, icon = Icons.Filled.KeyboardArrowDown, moves = true),
 
+    /** Takes back the last change, and puts it back again. Shown only where the screen keeps a history. */
+    UNDO(R.string.key_undo_name, icon = Icons.AutoMirrored.Filled.Undo),
+    REDO(R.string.key_redo_name, icon = Icons.AutoMirrored.Filled.Redo),
+
     /** Puts the pad away. Shown only where the screen can bring it back. */
     HIDE(R.string.key_hide_name, face = R.string.key_hide),
 }
@@ -141,7 +166,7 @@ private enum class EditKey(
 private val KeyRows = listOf(
     listOf(EditKey.TEXT_START, EditKey.WORD_LEFT, EditKey.UP, EditKey.WORD_RIGHT, EditKey.TEXT_END, EditKey.DELETE_CHAR),
     listOf(EditKey.SELECT_ALL, EditKey.LEFT, EditKey.SELECT, EditKey.RIGHT, EditKey.COPY, EditKey.PASTE),
-    listOf(EditKey.DELETE_WORD, EditKey.CUT, EditKey.DOWN, EditKey.HIDE),
+    listOf(EditKey.DELETE_WORD, EditKey.CUT, EditKey.DOWN, EditKey.UNDO, EditKey.REDO, EditKey.HIDE),
 )
 private const val KEYS_IN_A_ROW = 6
 
@@ -165,7 +190,8 @@ private fun TextCursor.asValue() = TextFieldValue(text, TextRange(start, end))
  * * A moving key or a delete key held down keeps acting.
  *
  * @param onHide puts the pad away; without it the Hide key is not shown
- * @param corner what goes in the last place of the pad, such as a microphone
+ * @param undo the screen's undo and redo; without it those keys are not shown
+ * @param corner what goes in the places of the last row no key takes, such as a microphone
  */
 @Composable
 fun EditKeys(
@@ -173,6 +199,7 @@ fun EditKeys(
     onChange: (TextFieldValue) -> Unit,
     modifier: Modifier = Modifier,
     onHide: (() -> Unit)? = null,
+    undo: UndoKeys? = null,
     corner: @Composable () -> Unit = {},
 ) {
     val clipboard = LocalClipboardManager.current
@@ -239,6 +266,8 @@ fun EditKeys(
         when (key) {
             EditKey.SELECT -> anchor = if (fixed == null) now.end else null
             EditKey.HIDE -> onHide?.invoke()
+            EditKey.UNDO -> undo?.onUndo?.invoke()
+            EditKey.REDO -> undo?.onRedo?.invoke()
             EditKey.SELECT_ALL -> {
                 val all = value.text.isNotEmpty() && minOf(now.start, now.end) == 0 && maxOf(now.start, now.end) == value.text.length
                 val back = beforeAll
@@ -270,10 +299,23 @@ fun EditKeys(
             verticalArrangement = Arrangement.spacedBy(KeyGap),
         ) {
             KeyRows.forEachIndexed { index, row ->
-                val shown = row.filter { it != EditKey.HIDE || onHide != null }
+                val shown = row.filter {
+                    when (it) {
+                        EditKey.HIDE -> onHide != null
+                        EditKey.UNDO, EditKey.REDO -> undo != null
+                        else -> true
+                    }
+                }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KeyGap)) {
-                    shown.forEach { key -> Key(key, on = key == EditKey.SELECT && anchor != null) { press(key) } }
-                    if (index == KeyRows.lastIndex) {
+                    shown.forEach { key ->
+                        val usable = when (key) {
+                            EditKey.UNDO -> undo?.canUndo == true
+                            EditKey.REDO -> undo?.canRedo == true
+                            else -> true
+                        }
+                        Key(key, on = key == EditKey.SELECT && anchor != null, usable = usable) { press(key) }
+                    }
+                    if (index == KeyRows.lastIndex && shown.size < KEYS_IN_A_ROW) {
                         Box(
                             modifier = Modifier.weight((KEYS_IN_A_ROW - shown.size).toFloat()).height(KeyHeight),
                             contentAlignment = Alignment.Center,
@@ -290,15 +332,23 @@ fun EditKeys(
  * hand; a key that [EditKey.repeats] keeps acting while held.
  *
  * @param on true for the Select key while it is on: it is drawn in the strong colour, so it is seen that moving now selects
+ * @param usable false for a key with nothing to do now (Undo with nothing to undo): it is drawn faint and does nothing
  */
 @Composable
-private fun RowScope.Key(key: EditKey, on: Boolean, onPress: () -> Unit) {
+private fun RowScope.Key(key: EditKey, on: Boolean, usable: Boolean, onPress: () -> Unit) {
     val spoken = stringResource(if (on) R.string.key_select_on_name else key.spoken)
     val haptics = LocalHapticFeedback.current
     val act by rememberUpdatedState {
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        onPress()
+        if (usable) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onPress()
+        }
     }
+
+    /** A pressed key shows a ripple and sinks a little, as a keyboard key does, and stays sunk while it repeats. */
+    val presses = remember { MutableInteractionSource() }
+    val pressed by presses.collectIsPressedAsState()
+    val sink by animateFloatAsState(if (pressed) PRESSED_SCALE else 1f, label = "key press")
     Surface(
         shape = KeyShape,
         color = when {
@@ -309,13 +359,22 @@ private fun RowScope.Key(key: EditKey, on: Boolean, onPress: () -> Unit) {
         modifier = Modifier
             .weight(1f)
             .height(KeyHeight)
+            .graphicsLayer {
+                scaleX = sink
+                scaleY = sink
+                alpha = if (usable) 1f else UNUSABLE_ALPHA
+            }
             .clip(KeyShape)
+            .indication(presses, ripple())
             .pointerInput(key) {
                 awaitEachGesture {
-                    awaitFirstDown()
+                    val down = awaitFirstDown()
+                    val press = PressInteraction.Press(down.position)
+                    presses.tryEmit(press)
                     act()
                     if (!key.repeats) {
-                        waitForUpOrCancellation()
+                        val up = waitForUpOrCancellation()
+                        presses.tryEmit(if (up != null) PressInteraction.Release(press) else PressInteraction.Cancel(press))
                         return@awaitEachGesture
                     }
                     var wait = FIRST_REPEAT_MILLIS
@@ -323,6 +382,7 @@ private fun RowScope.Key(key: EditKey, on: Boolean, onPress: () -> Unit) {
                         act()
                         wait = REPEAT_EVERY_MILLIS
                     }
+                    presses.tryEmit(PressInteraction.Release(press))
                 }
             }
             .semantics {

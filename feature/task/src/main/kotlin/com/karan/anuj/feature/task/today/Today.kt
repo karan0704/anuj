@@ -1,5 +1,7 @@
 package com.karan.anuj.feature.task.today
 
+import com.karan.anuj.core.ui.components.PressShape
+import androidx.compose.ui.draw.clip
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -524,6 +526,7 @@ private fun DoneHeader(count: Int, expanded: Boolean, onToggle: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = MinTouchTarget)
+            .clip(PressShape)
             .clickable(onClick = onToggle)
             .padding(horizontal = ScreenPadding),
         verticalAlignment = Alignment.CenterVertically,
@@ -549,7 +552,7 @@ private fun DoneRow(entry: DoneEntry, onReopen: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .then(if (entry.taskId != null) Modifier.clickable(onClickLabel = reopenLabel, onClick = onReopen) else Modifier)
+            .then(if (entry.taskId != null) Modifier.clip(PressShape).clickable(onClickLabel = reopenLabel, onClick = onReopen) else Modifier)
             .padding(horizontal = ScreenPadding + 36.dp, vertical = RowGap / 2),
         verticalAlignment = Alignment.CenterVertically,
     ) {

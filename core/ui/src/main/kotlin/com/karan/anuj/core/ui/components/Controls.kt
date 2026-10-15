@@ -1,5 +1,6 @@
 package com.karan.anuj.core.ui.components
 
+import com.karan.anuj.core.ui.components.PressShape
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -294,7 +295,7 @@ private fun DockLine(action: DockAction, leftHand: Boolean, onClick: () -> Unit)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ChipSpacing),
-        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+        modifier = Modifier.clip(PressShape).clickable(role = Role.Button, onClick = onClick),
     ) {
         if (leftHand) {
             icon()

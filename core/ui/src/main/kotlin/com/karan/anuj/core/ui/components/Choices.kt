@@ -1,5 +1,6 @@
 package com.karan.anuj.core.ui.components
 
+import com.karan.anuj.core.ui.components.PressShape
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.Spring
@@ -225,7 +226,7 @@ fun <T> PickOneIcon(
                 PopupLine(
                     label(option),
                     chosen = option == selected,
-                    modifier = Modifier.selectable(
+                    modifier = Modifier.clip(PressShape).selectable(
                         selected = option == selected,
                         role = Role.RadioButton,
                         onClick = {
@@ -274,7 +275,7 @@ fun <T> PickOne(
                 PopupLine(
                     label(option),
                     chosen = option == selected,
-                    modifier = Modifier.selectable(
+                    modifier = Modifier.clip(PressShape).selectable(
                         selected = option == selected,
                         role = Role.RadioButton,
                         onClick = {
@@ -313,7 +314,7 @@ fun <T> PickField(
                 PopupLine(
                     label(option),
                     chosen = option == selected,
-                    modifier = Modifier.selectable(
+                    modifier = Modifier.clip(PressShape).selectable(
                         selected = option == selected,
                         role = Role.RadioButton,
                         onClick = {
@@ -349,7 +350,7 @@ fun <T> PickSeveral(
                 PopupLine(
                     label(option),
                     chosen = option in selected,
-                    modifier = Modifier.toggleable(value = option in selected, role = Role.Checkbox, onValueChange = { onToggle(option) }),
+                    modifier = Modifier.clip(PressShape).toggleable(value = option in selected, role = Role.Checkbox, onValueChange = { onToggle(option) }),
                     several = true,
                 )
             }
@@ -367,7 +368,7 @@ fun <T> PickSeveral(
                 PopupLine(
                     label(option),
                     chosen = option in selected,
-                    modifier = Modifier.toggleable(value = option in selected, role = Role.Checkbox, onValueChange = { onToggle(option) }),
+                    modifier = Modifier.clip(PressShape).toggleable(value = option in selected, role = Role.Checkbox, onValueChange = { onToggle(option) }),
                     several = true,
                 )
             }
@@ -461,6 +462,7 @@ fun <T> WheelPicker(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(WheelRowHeight)
+                        .clip(PressShape)
                         .selectable(selected = isChosen, role = Role.RadioButton, onClick = { onSelect(option) }),
                 ) {
                     Text(

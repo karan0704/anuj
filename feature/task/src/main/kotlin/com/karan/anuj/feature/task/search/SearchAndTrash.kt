@@ -1,5 +1,10 @@
 package com.karan.anuj.feature.task.search
 
+import com.karan.anuj.core.ui.components.SectionTitle
+import com.karan.anuj.core.domain.note.NoteTrashUseCase
+import com.karan.anuj.core.domain.note.NoteId
+import com.karan.anuj.core.domain.note.KeptNote
+import com.karan.anuj.core.domain.note.ChangeNotesUseCase
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -106,12 +111,26 @@ class TrashViewModel @Inject constructor(
     private val restoreTask: RestoreTaskUseCase,
     private val purgeTasks: PurgeTasksUseCase,
     private val emptyTrash: EmptyTrashUseCase,
+    private val noteTrash: NoteTrashUseCase,
+    private val changeNotes: ChangeNotesUseCase,
     private val writes: WriteScope,
 ) : ViewModel() {
 
     /** Null until the first read has come back, so the empty message is not flashed. */
     val trashed: StateFlow<List<Task>?> =
         observeTrash().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Deleted notes, listed under the tasks. */
+    val notes: StateFlow<List<KeptNote>> =
+        noteTrash.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun restoreNote(id: NoteId) {
+        writes.launch { changeNotes.restore(listOf(id)) }
+    }
+
+    fun deleteNoteForever(id: NoteId) {
+        writes.launch { noteTrash.deleteForever(listOf(id)) }
+    }
 
     fun restore(id: TaskId) {
         writes.launch { restoreTask(id) }
@@ -121,8 +140,12 @@ class TrashViewModel @Inject constructor(
         writes.launch { purgeTasks(listOf(id)) }
     }
 
+    /** Empties the whole trash: tasks and notes. */
     fun empty() {
-        writes.launch { emptyTrash() }
+        writes.launch {
+            emptyTrash()
+            noteTrash.empty()
+        }
     }
 }
 
@@ -136,6 +159,8 @@ fun TrashScreen(
     viewModel: TrashViewModel = hiltViewModel(),
 ) {
     val trashed by viewModel.trashed.collectAsStateWithLifecycle()
+    val notes by viewModel.notes.collectAsStateWithLifecycle()
+    var confirmingNote by rememberSaveable { mutableStateOf<String?>(null) }
 
     /** The id of the task waiting for "Delete forever?" to be answered; kept as text so it survives rotation. */
     var confirmingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -146,14 +171,14 @@ fun TrashScreen(
         title = stringResource(R.string.trash_title),
         onBack = onBack,
         actions = {
-            if (!list.isNullOrEmpty()) {
+            if (!list.isNullOrEmpty() || notes.isNotEmpty()) {
                 IconButton(onClick = { confirmingAll = true }) {
                     Icon(Icons.Filled.DeleteSweep, contentDescription = stringResource(R.string.trash_empty_all))
                 }
             }
         },
     ) {
-        if (list != null && list.isEmpty()) {
+        if (list != null && list.isEmpty() && notes.isEmpty()) {
             item(key = "trash_empty") {
                 Column(
                     modifier = Modifier
@@ -172,6 +197,9 @@ fun TrashScreen(
                 }
             }
         } else {
+            /** With both kinds in the trash, each list is headed; with one kind, no heading is needed. */
+            val headed = !list.isNullOrEmpty() && notes.isNotEmpty()
+            if (headed) item(key = "tasks_heading") { SectionTitle(stringResource(R.string.trash_tasks)) }
             items(list.orEmpty(), key = { it.id.value }) { task ->
                 Row(
                     modifier = Modifier
@@ -195,9 +223,43 @@ fun TrashScreen(
                     }
                 }
             }
+            if (headed) item(key = "notes_heading") { SectionTitle(stringResource(R.string.trash_notes)) }
+            items(notes, key = { "note_" + it.id.value }) { note ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = MinTouchTarget)
+                        .padding(start = ScreenPadding, end = ChipSpacing),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        note.heading.ifEmpty { stringResource(R.string.notes_untitled) },
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { viewModel.restoreNote(note.id) }) {
+                        Icon(Icons.Filled.RestoreFromTrash, contentDescription = stringResource(R.string.trash_restore))
+                    }
+                    IconButton(onClick = { confirmingNote = note.id.value }) {
+                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.trash_delete_forever))
+                    }
+                }
+            }
         }
     }
 
+    val confirmingNoteRow = notes.firstOrNull { it.id.value == confirmingNote }
+    if (confirmingNoteRow != null) {
+        ConfirmDialog(
+            title = stringResource(R.string.trash_confirm_one_title),
+            body = stringResource(R.string.trash_confirm_one_body, confirmingNoteRow.heading.ifEmpty { stringResource(R.string.notes_untitled) }),
+            confirmLabel = stringResource(R.string.trash_delete_forever),
+            onConfirm = { viewModel.deleteNoteForever(confirmingNoteRow.id) },
+            onDismiss = { confirmingNote = null },
+        )
+    }
     val confirming = list?.firstOrNull { it.id.value == confirmingId }
     if (confirming != null) {
         ConfirmDialog(

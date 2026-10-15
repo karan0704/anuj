@@ -1,5 +1,6 @@
 package com.karan.anuj.feature.task.notes
 
+import com.karan.anuj.core.ui.components.PressShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -586,6 +587,7 @@ private fun TickLine(text: String, ticked: Boolean, leading: @Composable () -> U
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = ChoiceLineHeight)
+            .clip(PressShape)
             .clickable(role = Role.Checkbox, onClick = onClick)
             .padding(horizontal = RowGap),
     ) {

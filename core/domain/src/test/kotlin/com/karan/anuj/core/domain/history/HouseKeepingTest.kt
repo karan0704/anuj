@@ -1,5 +1,9 @@
 package com.karan.anuj.core.domain.history
 
+import com.karan.anuj.core.domain.note.NoteTrashUseCase
+import com.karan.anuj.core.domain.note.NoteId
+import com.karan.anuj.core.domain.note.KeptNote
+import com.karan.anuj.core.domain.note.FakeKeptNoteRepository
 import com.karan.anuj.core.domain.place.FakePlaceRepository
 import com.karan.anuj.core.domain.record.RecordStamps
 import com.karan.anuj.core.domain.reminder.FakeReminderRepository
@@ -22,8 +26,9 @@ class HouseKeepingTest {
     private val reminders = FakeReminderRepository()
     private val places = FakePlaceRepository()
     private val purge = PurgeTasksUseCase(world.tasks, world.attachments, world.files, world.settings)
+    private val notes = FakeKeptNoteRepository()
     private val houseKeeping =
-        HouseKeepingUseCase(world.settings, world.tasks, purge, world.history, reminders, places, world.files, world.clock)
+        HouseKeepingUseCase(world.settings, world.tasks, purge, world.history, reminders, places, world.files, NoteTrashUseCase(notes), world.clock)
 
     private fun days(count: Int) = count * 24L * 60 * 60 * 1_000
 
@@ -56,6 +61,18 @@ class HouseKeepingTest {
         houseKeeping()
 
         assertEquals(setOf("last week", "live"), world.tasks.all.map { it.name }.toSet())
+    }
+
+    @Test
+    fun `notes in the trash follow the same chosen time`() = runTest {
+        world.settings.state.value = AppSettings(emptyTrashAfterDays = 30)
+        fun note(id: String, deletedAt: Long?) = KeptNote(NoteId(id), id, "", stamps = RecordStamps(0, 0, deletedAt))
+        notes.notes.value = listOf(note("long ago", days(1)), note("last week", days(53)), note("live", null))
+        world.clock.now = days(60)
+
+        houseKeeping()
+
+        assertEquals(setOf("last week", "live"), notes.notes.value.map { it.id.value }.toSet())
     }
 
     @Test

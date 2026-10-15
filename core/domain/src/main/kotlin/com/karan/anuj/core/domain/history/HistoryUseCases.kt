@@ -1,5 +1,6 @@
 package com.karan.anuj.core.domain.history
 
+import com.karan.anuj.core.domain.note.NoteTrashUseCase
 import com.karan.anuj.core.domain.place.PlaceRepository
 import com.karan.anuj.core.domain.reminder.ReminderEvent
 import com.karan.anuj.core.domain.reminder.ReminderRepository
@@ -102,6 +103,7 @@ class HouseKeepingUseCase @Inject constructor(
     private val reminders: ReminderRepository,
     private val places: PlaceRepository,
     private val files: AttachmentFileStore,
+    private val noteTrash: NoteTrashUseCase,
     private val time: TimeSource,
 ) {
     suspend operator fun invoke() {
@@ -111,6 +113,7 @@ class HouseKeepingUseCase @Inject constructor(
         current.emptyTrashAfterDays?.let { days ->
             val cutoff = now - days * MILLIS_PER_DAY
             purge(tasks.getTrash().filter { (it.stamps.deletedAt ?: now) < cutoff }.map { it.id })
+            noteTrash.emptyDeletedBefore(cutoff)
         }
         current.keepHistoryDays?.let { days ->
             val cutoff = now - days * MILLIS_PER_DAY

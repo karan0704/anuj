@@ -1,5 +1,39 @@
 package com.karan.anuj.feature.task.notes
 
+import kotlin.math.abs
+import com.karan.anuj.core.ui.components.fieldCard
+import com.karan.anuj.core.ui.components.UndoKeys
+import com.karan.anuj.core.ui.components.TextGap
+import com.karan.anuj.core.ui.components.ChoiceLineHeight
+import com.karan.anuj.core.domain.note.findAll
+import com.karan.anuj.core.domain.note.TextCount
+import com.karan.anuj.core.domain.note.EditHistory
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import android.util.Patterns
+import android.net.Uri
+import com.karan.anuj.core.ui.components.PressShape
+import androidx.compose.ui.draw.clip
 import android.content.Intent
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
@@ -246,6 +280,12 @@ class NoteEditorViewModel @Inject constructor(
         }
     }
 
+    /** Makes a copy of the note, saving it first so the copy has every word, and hands over the copy's id. */
+    fun duplicate(onMade: (NoteId) -> Unit) = saveNow { saved ->
+        val copy = saved?.let { change.duplicate(it) } ?: return@saveNow
+        onMade(copy)
+    }
+
     companion object {
         const val NOTE_ID_ARG = "noteId"
         private const val SAVE_AFTER_MS = 800L
@@ -279,6 +319,7 @@ private fun PlainField(
     style: TextStyle,
     modifier: Modifier = Modifier,
     singleLine: Boolean = false,
+    look: VisualTransformation = VisualTransformation.None,
     onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     BasicTextField(
@@ -287,6 +328,7 @@ private fun PlainField(
         textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         singleLine = singleLine,
+        visualTransformation = look,
         onTextLayout = onTextLayout,
         modifier = modifier,
         decorationBox = { field ->
@@ -304,19 +346,75 @@ private fun fieldValue(text: String) = TextFieldValue(text, TextRange(text.lengt
 private class NoteMenu(
     val archived: Boolean,
     val onArchive: () -> Unit,
+    val onCopy: () -> Unit,
     val onShare: (title: String, text: String) -> Unit,
     val onMakeTask: () -> Unit,
     val onDelete: () -> Unit,
 )
+
+/** A web address, email address or phone number found in a note, and what opening it means. */
+private class FoundLink(val range: IntRange, val target: Uri)
+
+/** Fewer digits than this is a number in the text (a year, an amount), not a phone number. */
+private const val PHONE_DIGITS = 7
+
+/**
+ * The links in [text]: email addresses first, then web addresses and phone
+ * numbers that do not overlap one already found, as Android's own linking does.
+ */
+private fun findLinks(text: String): List<FoundLink> {
+    val found = mutableListOf<FoundLink>()
+    fun take(pattern: java.util.regex.Pattern, target: (String) -> Uri?) {
+        val matcher = pattern.matcher(text)
+        while (matcher.find()) {
+            val range = matcher.start() until matcher.end()
+            if (found.any { it.range.first <= range.last && range.first <= it.range.last }) continue
+            target(matcher.group())?.let { found += FoundLink(range, it) }
+        }
+    }
+    take(Patterns.EMAIL_ADDRESS) { Uri.parse("mailto:$it") }
+    take(Patterns.WEB_URL) { if (it.contains("://")) Uri.parse(it) else Uri.parse("https://$it") }
+    take(Patterns.PHONE) { number -> if (number.count(Char::isDigit) >= PHONE_DIGITS) Uri.parse("tel:" + number.filter { it.isDigit() || it == '+' }) else null }
+    return found.sortedBy { it.range.first }
+}
+
+/**
+ * How the note's text is drawn while it is written: links underlined in the
+ * main colour, and the words being looked for marked, the current one more
+ * strongly. The words themselves are not changed, so the cursor keeps its place.
+ */
+private class NoteLook(
+    private val links: List<FoundLink>,
+    private val matches: List<IntRange>,
+    private val current: Int,
+    private val link: SpanStyle,
+    private val match: SpanStyle,
+    private val currentMatch: SpanStyle,
+) : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val styled = AnnotatedString.Builder(text)
+        links.filter { it.range.last < text.length }.forEach { styled.addStyle(link, it.range.first, it.range.last + 1) }
+        matches.forEachIndexed { index, range ->
+            if (range.last < text.length) styled.addStyle(if (index == current) currentMatch else match, range.first, range.last + 1)
+        }
+        return TransformedText(styled.toAnnotatedString(), OffsetMapping.Identity)
+    }
+}
 
 /**
  * The screen of one note. There is no save button to forget: it saves while
  * it is typed and on leaving.
  *
  * @param snackbar the app's one message host, for the Undo after archiving or deleting
+ * @param onOpenCopy opens the copy just made, in place of this note
  */
 @Composable
-fun NoteEditorScreen(snackbar: SnackbarHostState, onClose: () -> Unit, viewModel: NoteEditorViewModel = hiltViewModel()) {
+fun NoteEditorScreen(
+    snackbar: SnackbarHostState,
+    onClose: () -> Unit,
+    onOpenCopy: (NoteId) -> Unit,
+    viewModel: NoteEditorViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     if (!state.ready) return
     val context = LocalContext.current
@@ -344,6 +442,7 @@ fun NoteEditorScreen(snackbar: SnackbarHostState, onClose: () -> Unit, viewModel
                 }
                 onClose()
             },
+            onCopy = { viewModel.duplicate(onOpenCopy) },
             onShare = { title, text ->
                 val send = Intent(Intent.ACTION_SEND)
                     .setType("text/plain")
@@ -368,6 +467,9 @@ fun NoteEditorScreen(snackbar: SnackbarHostState, onClose: () -> Unit, viewModel
     if (choosingColour) NoteColourSheet(selected = state.colorIndex, onPick = viewModel::colour, onDismiss = { choosingColour = false })
     if (choosingLabels) NoteLabelsSheet(selected = state.labels, onToggle = viewModel::label, onDismiss = { choosingLabels = false })
 }
+
+/** The two parts of a note, held together as one step of the undo history. */
+private typealias NoteWords = Pair<TextFieldValue, TextFieldValue>
 
 /**
  * One note being written, on the note's own colour.
@@ -400,19 +502,76 @@ private fun NoteEditor(
     /** Asked for when the folded title is tapped: the field does not exist until it has been unfolded, so the focus waits for it. */
     var titleWanted by remember { mutableStateOf(false) }
 
-    /** Moving the cursor is not an edit; only a change of the words starts a save. */
+    /**
+     * Undo and redo for the title and text together. [historyTurn] changes
+     * with every step, so the Undo and Redo keys are drawn again with it.
+     */
+    val history = remember { EditHistory<NoteWords>() }
+    var historyTurn by remember { mutableIntStateOf(0) }
+    fun step(before: NoteWords, changedBy: Int, endsLine: Boolean) {
+        history.record(before, System.currentTimeMillis(), breaks = endsLine || abs(changedBy) > 1)
+        historyTurn++
+    }
+
+    /** Moving the cursor is not an edit; only a change of the words starts a save and a step of the history. */
     val setTitle: (TextFieldValue) -> Unit = {
-        if (it.text != title.text) onEdit(it.text, body.text)
+        if (it.text != title.text) {
+            step(title to body, it.text.length - title.text.length, endsLine = false)
+            onEdit(it.text, body.text)
+        }
         title = it
     }
     val setBody: (TextFieldValue) -> Unit = {
-        if (it.text != body.text) onEdit(title.text, it.text)
+        if (it.text != body.text) {
+            step(title to body, it.text.length - body.text.length, endsLine = it.text.count { c -> c == '\n' } != body.text.count { c -> c == '\n' })
+            onEdit(title.text, it.text)
+        }
         body = it
     }
+    val goTo: (NoteWords?) -> Unit = { words ->
+        words?.let { (oldTitle, oldBody) ->
+            title = oldTitle
+            body = oldBody
+            onEdit(oldTitle.text, oldBody.text)
+            historyTurn++
+        }
+    }
+    val undoKeys = historyTurn.let {
+        UndoKeys(
+            canUndo = history.canUndo,
+            canRedo = history.canRedo,
+            onUndo = { goTo(history.undo(title to body)) },
+            onRedo = { goTo(history.redo(title to body)) },
+        )
+    }
 
-    /** Whether the pad of editing keys is out. Back puts it away before it leaves the note; the keyboard closes before either, by Android itself. */
+    /** Find in the note: the words looked for, where they are, and which one is shown. Null while find is closed. */
+    var finding by rememberSaveable { mutableStateOf<String?>(null) }
+    var findAt by rememberSaveable { mutableIntStateOf(0) }
+    val matches = remember(body.text, finding) { findAll(body.text, finding.orEmpty()) }
+    val findFocus = remember { FocusRequester() }
+    val showMatch: (Int) -> Unit = { index ->
+        if (matches.isNotEmpty()) {
+            findAt = index.mod(matches.size)
+            val range = matches[findAt]
+            part = NotePart.TEXT
+            body = body.copy(selection = TextRange(range.first, range.last + 1))
+        }
+    }
+
+    val links = remember(body.text) { findLinks(body.text) }
+    val linkHere = links.firstOrNull { body.selection.collapsed && body.selection.start in it.range.first..it.range.last + 1 }
+    val count = remember(body.text) { TextCount.of(body.text) }
+
+    /** Whether the pad of editing keys is out. Back closes find, then puts the pad away, before it leaves the note; the keyboard closes before any of these, by Android itself. */
     var keysShown by rememberSaveable { mutableStateOf(true) }
-    BackHandler { if (keysShown) keysShown = false else onClose() }
+    BackHandler {
+        when {
+            finding != null -> finding = null
+            keysShown -> keysShown = false
+            else -> onClose()
+        }
+    }
     val speak: (String) -> Unit = { spoken ->
         if (part == NotePart.TITLE) setTitle(title.withSpoken(spoken)) else setBody(body.withSpoken("$spoken "))
     }
@@ -434,6 +593,15 @@ private fun NoteEditor(
         cursorView.bringIntoView(layout.getCursorRect(end).inflate(with(density) { CursorRoom.toPx() }))
     }
 
+    val look = NoteLook(
+        links = links,
+        matches = matches,
+        current = findAt,
+        link = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline),
+        match = SpanStyle(background = MaterialTheme.colorScheme.tertiaryContainer),
+        currentMatch = SpanStyle(background = MaterialTheme.colorScheme.tertiary, color = MaterialTheme.colorScheme.onTertiary),
+    )
+
     /** A swipe right anywhere on the note goes back to the list, unless the text took it (a selection handle). */
     SwipeBack(enabled = true, onBack = onClose, fromAnywhere = true) {
         Column(
@@ -445,15 +613,14 @@ private fun NoteEditor(
                 .imePadding(),
         ) {
             ThumbBar(
-                title = stringResource(R.string.notes_one),
                 onBack = onClose,
                 actions = {
                     if (!keysShown) {
-                        LocalVoiceInput.current(speak)
                         IconButton(onClick = { keysShown = true }) {
                             Icon(Icons.Filled.Keyboard, contentDescription = stringResource(R.string.notes_show_keys))
                         }
                     }
+                    LocalVoiceInput.current(speak)
                     IconButton(onClick = onPin) {
                         Icon(
                             Icons.Filled.PushPin,
@@ -472,6 +639,22 @@ private fun NoteEditor(
                     }
                 },
             )
+            finding?.let { query ->
+                FindBar(
+                    query = query,
+                    found = matches.size,
+                    at = findAt,
+                    focus = findFocus,
+                    onQuery = {
+                        finding = it
+                        findAt = 0
+                    },
+                    onPrevious = { showMatch(findAt - 1) },
+                    onNext = { showMatch(findAt + 1) },
+                    onClose = { finding = null },
+                )
+                LaunchedEffect(Unit) { findFocus.requestFocus() }
+            }
             Column(modifier = Modifier.weight(1f).verticalScroll(scroll)) {
                 AnimatedContent(targetState = part == NotePart.TITLE || titleWanted, label = "title") { unfolded ->
                     if (unfolded) {
@@ -502,6 +685,7 @@ private fun NoteEditor(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(PressShape)
                                 .clickable { titleWanted = true }
                                 .padding(horizontal = ScreenPadding, vertical = RowGap),
                         )
@@ -512,6 +696,7 @@ private fun NoteEditor(
                     onValueChange = setBody,
                     hint = stringResource(R.string.notes_field_text),
                     style = MaterialTheme.typography.bodyLarge,
+                    look = look,
                     onTextLayout = { bodyLayout = it },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -527,20 +712,29 @@ private fun NoteEditor(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
+                        .padding(horizontal = RowGap)
+                        .clip(PressShape)
                         .clickable(onClick = onLabels)
-                        .padding(horizontal = ScreenPadding, vertical = RowGap / 2),
+                        .padding(horizontal = ScreenPadding - RowGap, vertical = RowGap / 2),
                 )
             }
-            state.editedAt?.let { editedAt ->
-                Text(
-                    text = stringResource(
+            val counted = pluralStringResource(R.plurals.notes_words, count.words, count.words) + " · " +
+                pluralStringResource(R.plurals.notes_characters, count.characters, count.characters)
+            Text(
+                text = state.editedAt?.let { editedAt ->
+                    stringResource(
                         R.string.notes_edited,
                         DateUtils.formatDateTime(context, editedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH),
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = ScreenPadding),
-                )
+                    ) + " · " + counted
+                } ?: counted,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = ScreenPadding, vertical = TextGap),
+            )
+            linkHere?.let { link ->
+                LinkLine(text = body.text.substring(link.range.first, link.range.last + 1), onOpen = {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, link.target)) }
+                })
             }
             if (keysShown) {
                 EditKeys(
@@ -548,7 +742,7 @@ private fun NoteEditor(
                     onChange = { if (part == NotePart.TITLE) setTitle(it) else setBody(it) },
                     modifier = Modifier.fillMaxWidth(),
                     onHide = { keysShown = false },
-                    corner = { LocalVoiceInput.current(speak) },
+                    undo = undoKeys,
                 )
             }
         }
@@ -557,6 +751,15 @@ private fun NoteEditor(
     if (menuOpen) {
         val close = { menuOpen = false }
         AnujPopup(onDismiss = close) {
+            ActionLine(text = stringResource(R.string.notes_find), icon = Icons.Filled.Search, onClick = {
+                close()
+                finding = ""
+                findAt = 0
+            })
+            ActionLine(text = stringResource(R.string.notes_copy), icon = Icons.Filled.ContentCopy, onClick = {
+                close()
+                menu.onCopy()
+            })
             ActionLine(
                 text = stringResource(if (menu.archived) R.string.notes_unarchive else R.string.notes_archive),
                 icon = if (menu.archived) Icons.Filled.Unarchive else Icons.Filled.Archive,
@@ -578,5 +781,85 @@ private fun NoteEditor(
                 menu.onDelete()
             })
         }
+    }
+}
+
+/**
+ * The bar of find in a note: the words looked for, how many are found and
+ * which one is shown, the way to the one before and the one after, and close.
+ */
+@Composable
+private fun FindBar(
+    query: String,
+    found: Int,
+    at: Int,
+    focus: FocusRequester,
+    onQuery: (String) -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onClose: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .fieldCard()
+            .padding(start = RowGap),
+    ) {
+        Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        BasicTextField(
+            value = query,
+            onValueChange = onQuery,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onNext() }),
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = RowGap)
+                .focusRequester(focus),
+            decorationBox = { field ->
+                Box {
+                    if (query.isEmpty()) Text(stringResource(R.string.notes_find_hint), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    field()
+                }
+            },
+        )
+        if (query.isNotBlank()) {
+            Text(
+                if (found == 0) stringResource(R.string.notes_find_none) else stringResource(R.string.notes_find_at, at + 1, found),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = onPrevious, enabled = found > 0) {
+            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.notes_find_previous))
+        }
+        IconButton(onClick = onNext, enabled = found > 0) {
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.notes_find_next))
+        }
+        IconButton(onClick = onClose) {
+            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.notes_find_close))
+        }
+    }
+}
+
+/** Shown while the cursor sits in a link: what the link is, and the way to open it. */
+@Composable
+private fun LinkLine(text: String, onOpen: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RowGap),
+        modifier = Modifier
+            .fillMaxWidth()
+            .fieldCard()
+            .clickable(role = Role.Button, onClick = onOpen)
+            .heightIn(min = ChoiceLineHeight)
+            .padding(horizontal = RowGap),
+    ) {
+        Icon(Icons.Filled.Link, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = stringResource(R.string.notes_open_link), tint = MaterialTheme.colorScheme.primary)
     }
 }

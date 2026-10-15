@@ -1,5 +1,6 @@
 package com.karan.anuj.feature.task.detail
 
+import com.karan.anuj.core.ui.components.PressShape
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -662,6 +663,7 @@ private fun NameRow(task: Task, onToggleDone: () -> Unit, onEdit: () -> Unit) {
             textDecoration = if (task.isDone) TextDecoration.LineThrough else null,
             modifier = Modifier
                 .weight(1f)
+                .clip(PressShape)
                 .clickable(onClickLabel = editLabel, onClick = onEdit)
                 .padding(vertical = RowGap / 2),
         )
@@ -846,6 +848,7 @@ private fun StepLine(step: Task, detail: String, onToggleDone: () -> Unit, onCli
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerLowest)
             .heightIn(min = StepLineHeight)
+            .clip(PressShape)
             .clickable(onClick = onClick),
     ) {
         Checkbox(

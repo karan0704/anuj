@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown on a long press of the app icon. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_note"
+        android:shortcutId="new_note"
+        android:shortcutLongLabel="@string/shortcut_new_note_long"
+        android:shortcutShortLabel="@string/shortcut_new_note">
+        <intent
+            android:action="com.karan.anuj.action.NEW_NOTE"
+            android:targetClass="com.karan.anuj.MainActivity"
+            android:targetPackage="com.karan.anuj" />
+    </shortcut>
+</shortcuts>

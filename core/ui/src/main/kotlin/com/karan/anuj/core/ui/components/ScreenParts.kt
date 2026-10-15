@@ -109,6 +109,9 @@ val GroupGap: Dp = 20.dp
 
 /** How far a row's card is set in from the screen's edge; the text inside still lines up at [ScreenPadding]. */
 private val CardEdge: Dp = 12.dp
+/** The shape a press ripple is clipped to on a line or row that has no card of its own, so it never shows as a rectangle. */
+val PressShape = RoundedCornerShape(12.dp)
+
 /** The corner of every card; a screen that draws its own card (a note in a grid) uses it so all cards match. */
 val CardShape = RoundedCornerShape(16.dp)
 

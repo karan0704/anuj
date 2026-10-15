@@ -102,6 +102,25 @@
     <string name="notes_delete">Delete this note</string>
     <string name="notes_task_made">Task added for today</string>
     <string name="notes_share">Share this note</string>
+    <string name="notes_find">Find in note</string>
+    <string name="notes_find_hint">Find in this note</string>
+    <string name="notes_find_none">None</string>
+    <string name="notes_find_at">%1$d of %2$d</string>
+    <string name="notes_find_previous">Previous match</string>
+    <string name="notes_find_next">Next match</string>
+    <string name="notes_find_close">Close find</string>
+    <string name="notes_copy">Make a copy</string>
+    <string name="notes_open_link">Open link</string>
+    <plurals name="notes_words">
+        <item quantity="one">%1$d word</item>
+        <item quantity="other">%1$d words</item>
+    </plurals>
+    <plurals name="notes_characters">
+        <item quantity="one">%1$d character</item>
+        <item quantity="other">%1$d characters</item>
+    </plurals>
+    <string name="trash_tasks">Tasks</string>
+    <string name="trash_notes">Notes</string>
     <string name="notes_colour">Colour</string>
     <string name="notes_colour_none">No colour</string>
     <string name="notes_colour_number">Colour %1$d</string>
@@ -297,7 +316,7 @@
     <!-- Trash -->
     <string name="trash_title">Trash</string>
     <string name="trash_empty_title">Trash is empty</string>
-    <string name="trash_empty_body">Deleted tasks wait here until you remove them for good.</string>
+    <string name="trash_empty_body">Deleted tasks and notes wait here until you remove them for good.</string>
     <string name="trash_restore">Restore</string>
     <string name="trash_delete_forever">Delete forever</string>
     <string name="trash_empty_all">Empty trash</string>

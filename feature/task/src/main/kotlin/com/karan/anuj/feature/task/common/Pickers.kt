@@ -1,5 +1,6 @@
 package com.karan.anuj.feature.task.common
 
+import com.karan.anuj.core.ui.components.PressShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -418,6 +419,7 @@ private fun ChoiceLine(label: String, selected: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = ChoiceLineHeight)
+            .clip(PressShape)
             .selectable(selected = selected, onClick = onClick, role = Role.RadioButton),
         verticalAlignment = Alignment.CenterVertically,
     ) {

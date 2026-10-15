@@ -1,5 +1,6 @@
 package com.karan.anuj.core.ui.components
 
+import com.karan.anuj.core.ui.components.PressShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.DecayAnimationSpec
@@ -733,6 +734,7 @@ fun RowScope.CompactNavItem(
         modifier = modifier
             .weight(1f)
             .fillMaxHeight()
+            .clip(PressShape)
             .selectable(
                 selected = selected,
                 interactionSource = remember { MutableInteractionSource() },
@@ -787,6 +789,7 @@ fun MoreRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = MinTouchTarget)
+            .clip(PressShape)
             .clickable(onClick = onToggle)
             .padding(horizontal = ScreenPadding, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

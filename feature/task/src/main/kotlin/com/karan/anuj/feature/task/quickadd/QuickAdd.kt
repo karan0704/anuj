@@ -1,5 +1,7 @@
 package com.karan.anuj.feature.task.quickadd
 
+import com.karan.anuj.core.ui.components.PressShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -305,6 +307,7 @@ fun QuickAddSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = ChoiceLineHeight)
+                            .clip(PressShape)
                             .clickable(role = Role.Button) { add(suggestion) }
                             .padding(horizontal = SuggestionStart),
                     ) {

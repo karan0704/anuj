@@ -1,5 +1,7 @@
 package com.karan.anuj.core.ui.components
 
+import com.karan.anuj.core.ui.components.PressShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -74,6 +76,7 @@ fun <T> DotStrip(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = MinTouchTarget)
+                    .clip(PressShape)
                     .selectable(selected = chosen, role = Role.RadioButton, onClick = { onSelect(option) }),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -129,6 +132,7 @@ fun <T> ColourDots(
                 Box(
                     modifier = Modifier
                         .size(MinTouchTarget)
+                        .clip(CircleShape)
                         .selectable(selected = chosen, role = Role.RadioButton, onClick = { onSelect(option) })
                         .semantics { contentDescription = name },
                     contentAlignment = Alignment.Center,
