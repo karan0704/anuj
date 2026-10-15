@@ -1,5 +1,6 @@
 package com.karan.anuj.core.domain.reminder
 
+import com.karan.anuj.core.domain.note.NoteId
 import com.karan.anuj.core.domain.record.RecordStamps
 import com.karan.anuj.core.domain.task.TaskId
 import java.time.Instant
@@ -56,6 +57,8 @@ data class ReminderState(
 data class Reminder(
     val id: ReminderId,
     val taskId: TaskId? = null,
+    /** The note this reminder is about, opened when it is tapped; null for any other reminder. */
+    val noteId: NoteId? = null,
     val title: String = "",
     val schedule: ReminderSchedule,
     val category: ReminderCategory = ReminderCategory.TASK,
@@ -145,6 +148,7 @@ data class ReminderEvent(
 data class ReminderNotice(
     val reminderId: ReminderId,
     val taskId: TaskId?,
+    val noteId: NoteId? = null,
     val title: String,
     val category: ReminderCategory,
     val settings: CategorySettings,

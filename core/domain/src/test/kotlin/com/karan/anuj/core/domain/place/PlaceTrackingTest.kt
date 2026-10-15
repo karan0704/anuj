@@ -1,5 +1,8 @@
 package com.karan.anuj.core.domain.place
 
+import com.karan.anuj.core.domain.note.NoteId
+import com.karan.anuj.core.domain.note.KeptNote
+import com.karan.anuj.core.domain.note.FakeKeptNoteRepository
 import com.karan.anuj.core.domain.record.RecordStamps
 import com.karan.anuj.core.domain.reminder.FakeReminderRepository
 import com.karan.anuj.core.domain.reminder.StandingRemindersUseCase
@@ -69,14 +72,29 @@ class FakePlaceSettings(initial: PlaceSettings = PlaceSettings(enabled = true)) 
     }
 }
 
+/** Ties of notes to places kept in memory, for tests. */
+class FakeNotePlaceRepository : NotePlaceRepository {
+    private val ties = MutableStateFlow<Map<NoteId, NotePlace>>(emptyMap())
+
+    override fun observeNotePlace(noteId: NoteId): Flow<NotePlace?> = ties.map { it[noteId] }
+
+    override suspend fun setNotePlace(noteId: NoteId, tie: NotePlace?) {
+        ties.value = if (tie == null) ties.value - noteId else ties.value + (noteId to tie)
+    }
+
+    override suspend fun noteTiesOf(placeId: PlaceId): List<NotePlace> = ties.value.values.filter { it.placeId == placeId }
+}
+
 class PlaceTrackingTest {
 
     private val world = TaskWorld()
     private val places = FakePlaceRepository()
     private val settings = FakePlaceSettings()
     private val reminders = FakeReminderRepository()
+    private val notePlaces = FakeNotePlaceRepository()
+    private val notes = FakeKeptNoteRepository()
     private val track = TrackPlacesUseCase(
-        places, settings, world.tasks, world.editor, StandingRemindersUseCase(reminders, world.ids, world.clock), world.ids,
+        places, notePlaces, notes, settings, world.tasks, world.editor, StandingRemindersUseCase(reminders, world.ids, world.clock), world.ids,
     )
 
     /** Home is at this point; one thousandth of a degree north is about 111 metres. */
@@ -133,6 +151,18 @@ class PlaceTrackingTest {
 
         at(9, metresNorth = 2_010)
         assertEquals("said once per stay", 1, notices.size)
+    }
+
+    @Test
+    fun `a note tied to a place is brought up there, and its notice opens the note`() = runTest {
+        givenPlace("Shop", metresNorth = 2_000)
+        notes.save(KeptNote(NoteId("list"), "Shopping list", "milk", stamps = RecordStamps(0, 0)))
+        notePlaces.setNotePlace(NoteId("list"), NotePlace(NoteId("list"), PlaceId("Shop"), PlaceMoment.ARRIVE))
+
+        val said = track.tryOut(PlaceId("Shop"), PlaceMoment.ARRIVE)
+
+        assertEquals(listOf("At Shop: Shopping list"), said)
+        assertEquals(NoteId("list"), reminders.all.single().noteId)
     }
 
     @Test

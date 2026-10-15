@@ -472,7 +472,11 @@ private fun NoteCard(
     val light = MaterialTheme.colorScheme.background.luminance() > HALF_BRIGHT
     val base = if (light) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerHigh
     /** The card shows the words as written, without the marks of formatting; with no title, the first line is the heading and is not shown twice. */
-    val body = NoteText.preview(note.text.trim()).let { text -> if (note.title.isBlank()) text.lines().drop(1).joinToString("\n").trim() else text }
+    val body = when {
+        /** A locked note's words stay hidden in the list, as on its own screen. */
+        note.locked -> stringResource(R.string.notes_locked_title)
+        else -> NoteText.preview(note.text.trim()).let { text -> if (note.title.isBlank()) text.lines().drop(1).joinToString("\n").trim() else text }
+    }
     Column(
         verticalArrangement = Arrangement.spacedBy(TextGap),
         modifier = modifier

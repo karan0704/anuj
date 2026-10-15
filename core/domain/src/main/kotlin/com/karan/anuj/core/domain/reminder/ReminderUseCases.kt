@@ -1,5 +1,6 @@
 package com.karan.anuj.core.domain.reminder
 
+import com.karan.anuj.core.domain.note.NoteId
 import com.karan.anuj.core.domain.record.RecordStamps
 import com.karan.anuj.core.domain.task.CompleteTaskUseCase
 import com.karan.anuj.core.domain.task.IdGenerator
@@ -91,6 +92,8 @@ data class StandingReminderDraft(
     val style: ReminderStyle = ReminderStyle.NOTIFICATION,
     val toneUri: String? = null,
     val groupName: String = "",
+    /** The note a place notice is about, so tapping it opens the note. */
+    val noteId: NoteId? = null,
 )
 
 /**
@@ -136,6 +139,7 @@ class StandingRemindersUseCase @Inject constructor(
             nagging = draft.nagging,
             toneUri = draft.toneUri,
             groupName = draft.groupName.trim(),
+            noteId = draft.noteId,
             stamps = RecordStamps.created(time.nowMillis()),
         )
         reminders.save(listOf(reminder))

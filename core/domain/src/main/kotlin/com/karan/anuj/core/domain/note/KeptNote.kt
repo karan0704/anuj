@@ -25,6 +25,7 @@ value class NoteId(val value: String)
  * @property colorIndex a place in the tag palette, drawn as a soft tint behind the note; null for no colour
  * @property archivedAt when it was put away; an archived note is kept but not listed with the others
  * @property labels the labels it carries; they are the same labels as the tags on tasks
+ * @property locked its words are shown only after the phone's fingerprint or screen lock
  */
 data class KeptNote(
     val id: NoteId,
@@ -35,6 +36,7 @@ data class KeptNote(
     val colorIndex: Int? = null,
     val archivedAt: Long? = null,
     val labels: Set<TagId> = emptySet(),
+    val locked: Boolean = false,
     val stamps: RecordStamps,
 ) {
     /** What the list shows for it: its title, or failing that the first line that says something. */
@@ -74,7 +76,7 @@ fun List<KeptNote>.arranged(query: String, order: NoteOrder, filter: NoteFilter 
     val wanted = query.trim()
     val found = filter { note ->
         filter.passes(note) &&
-            (wanted.isEmpty() || note.title.contains(wanted, ignoreCase = true) || note.text.contains(wanted, ignoreCase = true))
+            (wanted.isEmpty() || note.title.contains(wanted, ignoreCase = true) || (!note.locked && note.text.contains(wanted, ignoreCase = true)))
     }
     val byOrder: Comparator<KeptNote> = when (order) {
         NoteOrder.EDITED -> compareByDescending { it.stamps.updatedAt }
@@ -213,6 +215,8 @@ class ChangeNotesUseCase @Inject constructor(
     suspend fun pin(ids: Collection<NoteId>, pinned: Boolean) = each(ids) { it.copy(pinned = pinned) }
 
     suspend fun colour(ids: Collection<NoteId>, colorIndex: Int?) = each(ids) { it.copy(colorIndex = colorIndex) }
+
+    suspend fun lock(ids: Collection<NoteId>, locked: Boolean) = each(ids) { it.copy(locked = locked) }
 
     suspend fun archive(ids: Collection<NoteId>, archived: Boolean) = each(ids) {
         it.copy(archivedAt = if (archived) it.archivedAt ?: time.nowMillis() else null)

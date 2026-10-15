@@ -1,5 +1,7 @@
 package com.karan.anuj
 
+import com.karan.anuj.notes.NotesWidget
+import com.karan.anuj.core.ui.components.Unlocker
 import com.karan.anuj.notes.NoteRequest
 import android.content.Intent
 import android.graphics.Color
@@ -144,6 +146,15 @@ class MainActivity : FragmentActivity() {
                                 onTaskOpened = { taskToOpen = null },
                                 noteRequest = noteRequest,
                                 onNoteRequestHandled = { noteRequest = null },
+                                unlocker = Unlocker(available = lockAvailable) { answer ->
+                                    authenticator.authenticate(
+                                        activity = this,
+                                        title = getString(R.string.note_unlock_title),
+                                        subtitle = getString(R.string.note_unlock_subtitle),
+                                        onSuccess = { answer(true) },
+                                        onCancelled = { answer(false) },
+                                    )
+                                },
                                 copyEndsOn = copy.lastDay.takeIf { copy.endsSoon(copyDay) },
                             )
                         }
@@ -151,6 +162,12 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+    }
+
+    /** The notes widget is filled again each time the app is left, so it shows what was just written. */
+    override fun onStop() {
+        super.onStop()
+        NotesWidget.refresh(this)
     }
 
     /** A reminder tapped while the app is already open arrives here instead of starting the app again. */

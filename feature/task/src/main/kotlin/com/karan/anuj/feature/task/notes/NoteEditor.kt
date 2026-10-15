@@ -1,5 +1,22 @@
 package com.karan.anuj.feature.task.notes
 
+import java.time.ZoneId
+import java.time.LocalTime
+import java.time.LocalDateTime
+import com.karan.anuj.core.ui.components.LocalUnlock
+import com.karan.anuj.core.domain.reminder.Reminder
+import com.karan.anuj.core.domain.place.PlaceActions
+import com.karan.anuj.core.domain.place.Place
+import com.karan.anuj.core.domain.place.NotePlace
+import com.karan.anuj.core.domain.note.NoteVersionsUseCase
+import com.karan.anuj.core.domain.note.NoteVersion
+import com.karan.anuj.core.domain.note.NoteRemindersUseCase
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.key
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Alarm
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.flowOf
@@ -176,7 +193,10 @@ data class NoteEditorState(
     val colorIndex: Int? = null,
     val labels: Set<TagId> = emptySet(),
     val archived: Boolean = false,
+    val locked: Boolean = false,
     val editedAt: Long? = null,
+    /** Goes up when the words are replaced from outside the typing (an earlier version brought back), so the fields start again from them. */
+    val revision: Int = 0,
 )
 
 /**
@@ -195,6 +215,9 @@ class NoteEditorViewModel @Inject constructor(
     private val change: ChangeNotesUseCase,
     private val makeTaskFromNote: MakeTaskFromNoteUseCase,
     private val files: NoteAttachmentsUseCase,
+    private val noteReminders: NoteRemindersUseCase,
+    private val versions: NoteVersionsUseCase,
+    placeActions: PlaceActions,
     private val writes: WriteScope,
 ) : ViewModel() {
 
@@ -209,6 +232,30 @@ class NoteEditorViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun pathOf(fileName: String): String = files.pathOf(fileName)
+
+    /** The note's time reminders, its place, its earlier versions, and the saved places to choose from. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val reminderTimes: StateFlow<List<Reminder>> = storedId
+        .flatMapLatest { stored -> stored?.let(noteReminders::observeTimes) ?: flowOf(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val notePlace: StateFlow<NotePlace?> = storedId
+        .flatMapLatest { stored -> stored?.let(noteReminders::observePlace) ?: flowOf(null) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val versionList: StateFlow<List<NoteVersion>> = storedId
+        .flatMapLatest { stored -> stored?.let(versions::observe) ?: flowOf(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val places: StateFlow<List<Place>> = placeActions.observe()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The words as they were when the note was opened, kept as a version on leaving if they changed. */
+    private var openedTitle = ""
+    private var openedText = ""
+    private var openedAt = 0L
 
     private val _state = MutableStateFlow(NoteEditorState())
     val state: StateFlow<NoteEditorState> = _state.asStateFlow()
@@ -225,6 +272,9 @@ class NoteEditorViewModel @Inject constructor(
             val note = id?.let { getNote(it) }
             title = note?.title.orEmpty()
             text = note?.text.orEmpty()
+            openedTitle = title
+            openedText = text
+            openedAt = note?.stamps?.updatedAt ?: 0L
             _state.value = NoteEditorState(
                 loaded = note,
                 ready = true,
@@ -232,6 +282,7 @@ class NoteEditorViewModel @Inject constructor(
                 colorIndex = note?.colorIndex,
                 labels = note?.labels.orEmpty(),
                 archived = note?.isArchived ?: false,
+                locked = note?.locked ?: false,
                 editedAt = note?.stamps?.updatedAt,
             )
         }
@@ -319,6 +370,54 @@ class NoteEditorViewModel @Inject constructor(
             val gone = saving.withLock { id } ?: return@launch
             change.delete(listOf(gone))
             if (askUndo()) change.restore(listOf(gone))
+        }
+    }
+
+    /**
+     * Saves on leaving, and keeps the words the note had when it was opened
+     * as an earlier version when they have changed since.
+     */
+    fun leave() = saveNow { saved ->
+        if (saved != null && openedAt > 0 && (openedTitle != title || openedText != text)) {
+            versions.keep(saved, openedTitle, openedText, openedAt)
+        }
+    }
+
+    /** A heading for a reminder or a place notice: the title, or the first line that says something. */
+    private fun heading(): String = title.ifBlank { text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty() }.trim()
+
+    fun remindAt(day: LocalDate, time: LocalTime) {
+        val at = LocalDateTime.of(day, time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        writes.launch { save(keepEmpty = true)?.let { noteReminders.remindAt(it, heading(), at) } }
+    }
+
+    fun cancelReminder(reminder: Reminder) {
+        writes.launch { noteReminders.cancel(reminder) }
+    }
+
+    /** Ties the note to a place, or unties it with null. */
+    fun tiePlace(tie: NotePlace?) {
+        writes.launch { save(keepEmpty = true)?.let { stored -> noteReminders.tiePlace(stored, tie?.copy(noteId = stored)) } }
+    }
+
+    fun toggleLock() {
+        val locked = !_state.value.locked
+        _state.update { it.copy(locked = locked) }
+        writes.launch { save(keepEmpty = true)?.let { change.lock(listOf(it), locked) } }
+    }
+
+    /** Puts an earlier version's words back; the words now are kept as a version first, so nothing is lost. */
+    fun bringBack(version: NoteVersion) {
+        saveNow { saved ->
+            if (saved == null) return@saveNow
+            versions.bringBack(version)
+            val note = getNote(saved) ?: return@saveNow
+            title = note.title
+            text = note.text
+            openedTitle = note.title
+            openedText = note.text
+            openedAt = note.stamps.updatedAt
+            _state.update { it.copy(loaded = note, editedAt = note.stamps.updatedAt, revision = it.revision + 1) }
         }
     }
 
@@ -565,6 +664,28 @@ fun NoteEditorScreen(
     var choosingColour by rememberSaveable { mutableStateOf(false) }
     var choosingLabels by rememberSaveable { mutableStateOf(false) }
     val attachments by viewModel.attachments.collectAsStateWithLifecycle()
+    val reminderTimes by viewModel.reminderTimes.collectAsStateWithLifecycle()
+    val notePlace by viewModel.notePlace.collectAsStateWithLifecycle()
+    val versionList by viewModel.versionList.collectAsStateWithLifecycle()
+    val places by viewModel.places.collectAsStateWithLifecycle()
+    var reminding by rememberSaveable { mutableStateOf(false) }
+    var showingVersions by rememberSaveable { mutableStateOf(false) }
+    var versionId by rememberSaveable { mutableStateOf<String?>(null) }
+    val unlocker = LocalUnlock.current
+    val noLockMessage = stringResource(R.string.notes_lock_needs_screen_lock)
+    val scope = rememberCoroutineScope()
+
+    /** A locked note shows its words only after the phone's lock; a phone with no lock any more opens it, so a note is never lost behind it. */
+    var unlocked by rememberSaveable { mutableStateOf(!state.locked || unlocker?.available != true) }
+    val askUnlock = { unlocker?.ask?.invoke { granted -> if (granted) unlocked = true } }
+    LaunchedEffect(Unit) { if (!unlocked) askUnlock() }
+    if (!unlocked) {
+        Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            ThumbBar(onBack = onClose)
+            LockedNote(onUnlock = { askUnlock() })
+        }
+        return
+    }
     var adding by rememberSaveable { mutableStateOf(false) }
     var recordingInto by rememberSaveable { mutableStateOf<String?>(null) }
     var drawing by rememberSaveable { mutableStateOf(false) }
@@ -580,9 +701,18 @@ fun NoteEditorScreen(
         }
     }
 
+    key(state.revision) {
     NoteEditor(
         note = state.loaded,
         state = state,
+        extras = NoteExtras(
+            reminders = { NoteReminderLines(reminderTimes, notePlace, places, viewModel::cancelReminder) { viewModel.tiePlace(null) } },
+            onRemind = { reminding = true },
+            onLock = {
+                if (unlocker?.available == true) viewModel.toggleLock() else scope.launch { snackbar.showSnackbar(noLockMessage) }
+            },
+            onVersions = { showingVersions = true },
+        ),
         files = NoteFiles(
             attachments = attachments,
             pathOf = viewModel::pathOf,
@@ -621,10 +751,29 @@ fun NoteEditorScreen(
             },
         ),
         onClose = {
-            viewModel.saveNow()
+            viewModel.leave()
             onClose()
         },
     )
+    }
+    if (reminding) {
+        NoteReminderSheet(
+            places = places,
+            current = notePlace,
+            onTime = viewModel::remindAt,
+            onPlace = viewModel::tiePlace,
+            onDismiss = { reminding = false },
+        )
+    }
+    if (showingVersions) {
+        NoteVersionsSheet(versions = versionList, onOpen = {
+            showingVersions = false
+            versionId = it.id
+        }, onDismiss = { showingVersions = false })
+    }
+    versionList.firstOrNull { it.id == versionId }?.let { version ->
+        NoteVersionView(version = version, onBringBack = { viewModel.bringBack(version) }, onDismiss = { versionId = null })
+    }
     if (adding) {
         AddToNoteSheet(
             onTakePhoto = {
@@ -677,6 +826,14 @@ fun NoteEditorScreen(
     if (choosingLabels) NoteLabelsSheet(selected = state.labels, onToggle = viewModel::label, onDismiss = { choosingLabels = false })
 }
 
+/** The note's reminders, lock and versions, handed to the screen as one. */
+private class NoteExtras(
+    val reminders: @Composable () -> Unit,
+    val onRemind: () -> Unit,
+    val onLock: () -> Unit,
+    val onVersions: () -> Unit,
+)
+
 /** The note's photos, drawings and recordings, and what can be done with them, handed to the screen as one. */
 private class NoteFiles(
     val attachments: List<NoteAttachment>,
@@ -702,6 +859,7 @@ private typealias NoteWords = Pair<TextFieldValue, TextFieldValue>
 private fun NoteEditor(
     note: KeptNote?,
     state: NoteEditorState,
+    extras: NoteExtras,
     files: NoteFiles,
     onEdit: (title: String, text: String) -> Unit,
     onPin: () -> Unit,
@@ -1011,6 +1169,7 @@ private fun NoteEditor(
                         .padding(horizontal = ScreenPadding - RowGap, vertical = RowGap / 2),
                 )
             }
+            extras.reminders()
             val counted = pluralStringResource(R.plurals.notes_words, count.words, count.words) + " · " +
                 pluralStringResource(R.plurals.notes_characters, count.characters, count.characters)
             Text(
@@ -1114,6 +1273,22 @@ private fun NoteEditor(
             ActionLine(text = stringResource(R.string.notes_add_to), icon = Icons.Filled.AttachFile, onClick = {
                 close()
                 files.onAdd()
+            })
+            ActionLine(text = stringResource(R.string.notes_remind), icon = Icons.Filled.Alarm, onClick = {
+                close()
+                extras.onRemind()
+            })
+            ActionLine(
+                text = stringResource(if (state.locked) R.string.notes_unlock_note else R.string.notes_lock_note),
+                icon = if (state.locked) Icons.Filled.LockOpen else Icons.Filled.Lock,
+                onClick = {
+                    close()
+                    extras.onLock()
+                },
+            )
+            ActionLine(text = stringResource(R.string.notes_versions), icon = Icons.Filled.History, onClick = {
+                close()
+                extras.onVersions()
             })
             ActionLine(text = stringResource(R.string.notes_find), icon = Icons.Filled.Search, onClick = {
                 close()

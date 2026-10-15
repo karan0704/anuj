@@ -1,5 +1,7 @@
 package com.karan.anuj.navigation
 
+import com.karan.anuj.core.ui.components.Unlocker
+import com.karan.anuj.core.ui.components.LocalUnlock
 import com.karan.anuj.notes.NoteRequest
 import com.karan.anuj.notes.SharedNoteViewModel
 import androidx.annotation.StringRes
@@ -236,6 +238,7 @@ fun AnujApp(
     copyEndsOn: LocalDate? = null,
     noteRequest: NoteRequest? = null,
     onNoteRequestHandled: () -> Unit = {},
+    unlocker: Unlocker? = null,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -307,6 +310,7 @@ fun AnujApp(
         navController.switchTab(TopLevelDestination.NOTES.route)
         when (request) {
             NoteRequest.New -> openNote(null)
+            is NoteRequest.Open -> openNote(request.id)
             is NoteRequest.Shared -> openNote(sharedNotes.keep(request))
         }
         onNoteRequestHandled()
@@ -401,6 +405,7 @@ fun AnujApp(
                 LocalThumbRest provides thumbRest,
                 LocalBarExtras provides themeSwitch,
                 LocalBarMenu provides { scope.launch { drawer.open() } },
+                LocalUnlock provides unlocker,
             ) {
                 /** A pushed screen can be left by a swipe from the left edge; a tab has nowhere to go back to. */
                 SwipeBack(enabled = !onTab, onBack = { navController.popBackStack() }) {

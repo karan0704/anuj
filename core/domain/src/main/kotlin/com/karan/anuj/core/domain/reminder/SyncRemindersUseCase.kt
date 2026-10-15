@@ -157,6 +157,7 @@ class SyncRemindersUseCase @Inject constructor(
         ) = ReminderNotice(
             reminderId = reminder.id,
             taskId = reminder.taskId,
+            noteId = reminder.noteId,
             title = title,
             category = reminder.category,
             settings = category,

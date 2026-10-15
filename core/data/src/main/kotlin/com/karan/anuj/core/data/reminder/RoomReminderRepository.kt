@@ -1,5 +1,6 @@
 package com.karan.anuj.core.data.reminder
 
+import com.karan.anuj.core.domain.note.NoteId
 import com.karan.anuj.core.data.db.ReminderDao
 import com.karan.anuj.core.data.db.ReminderEntity
 import com.karan.anuj.core.data.db.ReminderEventEntity
@@ -37,6 +38,7 @@ internal fun ReminderEntity.toDomain(): Reminder? {
     return Reminder(
         id = ReminderId(id),
         taskId = taskId?.let(::TaskId),
+        noteId = noteId?.let(::NoteId),
         title = title,
         schedule = schedule,
         category = ReminderCategory.entries.firstOrNull { it.name == category } ?: ReminderCategory.TASK,
@@ -57,6 +59,7 @@ internal fun ReminderEntity.toDomain(): Reminder? {
 internal fun Reminder.toEntity() = ReminderEntity(
     id = id.value,
     taskId = taskId?.value,
+    noteId = noteId?.value,
     title = title,
     schedule = ReminderScheduleCodec.encode(schedule),
     category = category.name,

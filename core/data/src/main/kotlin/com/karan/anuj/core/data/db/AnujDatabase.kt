@@ -5,6 +5,8 @@ import androidx.room.RoomDatabase
 import com.karan.anuj.core.data.note.KeptNoteDao
 import com.karan.anuj.core.data.note.KeptNoteAttachmentEntity
 import com.karan.anuj.core.data.note.KeptNoteEntity
+import com.karan.anuj.core.data.note.KeptNoteVersionEntity
+import com.karan.anuj.core.data.note.NotePlaceEntity
 import com.karan.anuj.core.data.note.KeptNoteTagEntity
 import com.karan.anuj.core.data.track.TrackDao
 import com.karan.anuj.core.data.track.TrackEntryEntity
@@ -35,6 +37,8 @@ import com.karan.anuj.core.data.track.TrackEntryEntity
         KeptNoteEntity::class,
         KeptNoteTagEntity::class,
         KeptNoteAttachmentEntity::class,
+        NotePlaceEntity::class,
+        KeptNoteVersionEntity::class,
         TrackEntryEntity::class,
     ],
     version = AnujDatabase.VERSION,
@@ -55,6 +59,6 @@ abstract class AnujDatabase : RoomDatabase() {
 
     companion object {
         const val FILE_NAME = "anuj.db"
-        const val VERSION = 14
+        const val VERSION = 15
     }
 }

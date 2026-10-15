@@ -6,6 +6,8 @@ import androidx.room.Query
 import androidx.room.Transaction
 import com.karan.anuj.core.data.note.KeptNoteAttachmentEntity
 import com.karan.anuj.core.data.note.KeptNoteEntity
+import com.karan.anuj.core.data.note.KeptNoteVersionEntity
+import com.karan.anuj.core.data.note.NotePlaceEntity
 import com.karan.anuj.core.data.note.KeptNoteTagEntity
 import com.karan.anuj.core.data.track.TrackEntryEntity
 import java.io.InputStream
@@ -44,6 +46,8 @@ data class DatabaseSnapshot(
     val keptNotes: List<KeptNoteEntity> = emptyList(),
     val keptNoteTags: List<KeptNoteTagEntity> = emptyList(),
     val keptNoteAttachments: List<KeptNoteAttachmentEntity> = emptyList(),
+    val notePlaces: List<NotePlaceEntity> = emptyList(),
+    val keptNoteVersions: List<KeptNoteVersionEntity> = emptyList(),
     val trackEntries: List<TrackEntryEntity> = emptyList(),
 )
 
@@ -124,6 +128,12 @@ abstract class SnapshotDao {
     @Query("SELECT * FROM kept_note_attachment")
     abstract suspend fun keptNoteAttachments(): List<KeptNoteAttachmentEntity>
 
+    @Query("SELECT * FROM note_place")
+    abstract suspend fun notePlaces(): List<NotePlaceEntity>
+
+    @Query("SELECT * FROM kept_note_version")
+    abstract suspend fun keptNoteVersions(): List<KeptNoteVersionEntity>
+
     @Query("SELECT * FROM track_entry")
     abstract suspend fun trackEntries(): List<TrackEntryEntity>
 
@@ -160,6 +170,10 @@ abstract class SnapshotDao {
     @Insert abstract suspend fun insertKeptNoteTags(rows: List<KeptNoteTagEntity>)
 
     @Insert abstract suspend fun insertKeptNoteAttachments(rows: List<KeptNoteAttachmentEntity>)
+
+    @Insert abstract suspend fun insertNotePlaces(rows: List<NotePlaceEntity>)
+
+    @Insert abstract suspend fun insertKeptNoteVersions(rows: List<KeptNoteVersionEntity>)
 
     @Insert abstract suspend fun insertTrackEntries(rows: List<TrackEntryEntity>)
 
@@ -214,6 +228,8 @@ abstract class SnapshotDao {
         keptNotes = keptNotes(),
         keptNoteTags = keptNoteTags(),
         keptNoteAttachments = keptNoteAttachments(),
+        notePlaces = notePlaces(),
+        keptNoteVersions = keptNoteVersions(),
         trackEntries = trackEntries(),
     )
 
@@ -259,6 +275,9 @@ abstract class SnapshotDao {
         insertKeptNotes(snapshot.keptNotes)
         insertKeptNoteTags(snapshot.keptNoteTags)
         insertKeptNoteAttachments(snapshot.keptNoteAttachments)
+        insertKeptNoteVersions(snapshot.keptNoteVersions)
         insertTrackEntries(snapshot.trackEntries)
+        /** After both notes and places are back, since a tie needs both. */
+        insertNotePlaces(snapshot.notePlaces)
     }
 }

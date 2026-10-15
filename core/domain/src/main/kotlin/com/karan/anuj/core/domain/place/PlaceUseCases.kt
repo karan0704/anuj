@@ -1,5 +1,7 @@
 package com.karan.anuj.core.domain.place
 
+import com.karan.anuj.core.domain.note.NoteId
+import com.karan.anuj.core.domain.note.KeptNoteRepository
 import com.karan.anuj.core.domain.record.RecordStamps
 import com.karan.anuj.core.domain.reminder.ReminderCategory
 import com.karan.anuj.core.domain.reminder.ReminderSchedule
@@ -31,6 +33,8 @@ private const val MILLIS_PER_MINUTE = 60_000L
  */
 class TrackPlacesUseCase @Inject constructor(
     private val places: PlaceRepository,
+    private val notePlaces: NotePlaceRepository,
+    private val notes: KeptNoteRepository,
     private val settingsRepository: PlaceSettingsRepository,
     private val tasks: TaskRepository,
     private val editor: TaskEditor,
@@ -136,7 +140,7 @@ class TrackPlacesUseCase @Inject constructor(
      */
     suspend fun tryOut(placeId: PlaceId, moment: PlaceMoment): List<String> {
         val place = places.get(placeId) ?: return emptyList()
-        return noticesFor(place, moment).onEach { notify(it) }
+        return noticesFor(place, moment).onEach { notify(it) }.map { it.title }
     }
 
     /** Brings up the tasks tied to [place] for this [moment]. */
@@ -147,17 +151,24 @@ class TrackPlacesUseCase @Inject constructor(
      * is named. A leaving list is only mentioned when something on it is
      * still open, and says what.
      */
-    private suspend fun noticesFor(place: Place, moment: PlaceMoment): List<String> {
+    private suspend fun noticesFor(place: Place, moment: PlaceMoment): List<PlaceNotice> {
         val name = place.name.ifBlank { UNNAMED }
-        return places.tiesOf(place.id).filter { it.moment == moment }.mapNotNull { tie ->
+        val forTasks = places.tiesOf(place.id).filter { it.moment == moment }.mapNotNull { tie ->
             val task = tasks.get(tie.taskId)?.takeIf { it.isOpen && !it.stamps.isDeleted } ?: return@mapNotNull null
             when (moment) {
                 PlaceMoment.ARRIVE -> "At $name: ${task.name}"
                 PlaceMoment.LEAVE -> openStepsOf(task.id).takeIf {
                     it.isNotEmpty()
                 }?.let { "Left $name. Not ticked: ${it.joinToString(", ")}" }
-            }
+            }?.let { PlaceNotice(it) }
         }
+        /** A note tied to the place is named, and tapping the notice opens it. */
+        val forNotes = notePlaces.noteTiesOf(place.id).filter { it.moment == moment }.mapNotNull { tie ->
+            val note = notes.get(tie.noteId)?.takeIf { !it.stamps.isDeleted } ?: return@mapNotNull null
+            val heading = note.heading.ifBlank { UNTITLED_NOTE }
+            PlaceNotice(if (moment == PlaceMoment.ARRIVE) "At $name: $heading" else "Leaving $name: $heading", note.id)
+        }
+        return forTasks + forNotes
     }
 
     /** Back home and settled: every step of each leaving list is reopened, ready for the next time out. */
@@ -176,13 +187,19 @@ class TrackPlacesUseCase @Inject constructor(
             .map { it.name }
 
     /** A place notice is a one-off reminder of the Place kind, so quiet hours, calm mode and the daily limit apply to it. */
-    private suspend fun notify(title: String) {
-        reminders.add(StandingReminderDraft(title = title, schedule = ReminderSchedule.Once(editor.now())), ReminderCategory.PLACE)
+    private suspend fun notify(notice: PlaceNotice) {
+        reminders.add(StandingReminderDraft(title = notice.title, schedule = ReminderSchedule.Once(editor.now()), noteId = notice.noteId), ReminderCategory.PLACE)
     }
+
+    private suspend fun notify(title: String) = notify(PlaceNotice(title))
+
+    /** What a place brings up: the words of the notice, and the note it opens when it is about one. */
+    private class PlaceNotice(val title: String, val noteId: NoteId? = null)
 
     private companion object {
         const val NOTICED_TITLE = "You keep coming here. Open Places to name this spot, or ignore it"
         const val UNNAMED = "a saved place"
+        const val UNTITLED_NOTE = "a note"
     }
 }
 

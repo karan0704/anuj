@@ -14,6 +14,9 @@ import javax.inject.Singleton
 object ReminderLinks {
     /** On the intent that opens the app from a reminder: the task to show. */
     const val EXTRA_TASK_ID = "com.karan.anuj.reminder.TASK_ID"
+
+    /** On the intent that opens the app from a reminder about a note: the note to show. */
+    const val EXTRA_NOTE_ID = "com.karan.anuj.reminder.NOTE_ID"
     const val EXTRA_REMINDER_ID = "com.karan.anuj.reminder.REMINDER_ID"
     const val EXTRA_MINUTES = "com.karan.anuj.reminder.MINUTES"
     const val ACTION_DONE = "com.karan.anuj.reminder.DONE"

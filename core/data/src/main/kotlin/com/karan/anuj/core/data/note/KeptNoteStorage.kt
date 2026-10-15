@@ -1,5 +1,12 @@
 package com.karan.anuj.core.data.note
 
+import com.karan.anuj.core.domain.place.PlaceMoment
+import com.karan.anuj.core.domain.place.PlaceId
+import com.karan.anuj.core.domain.place.NotePlaceRepository
+import com.karan.anuj.core.domain.place.NotePlace
+import com.karan.anuj.core.domain.note.NoteVersionRepository
+import com.karan.anuj.core.domain.note.NoteVersion
+import com.karan.anuj.core.data.db.PlaceEntity
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -62,6 +69,7 @@ data class KeptNoteEntity(
     @ColumnInfo(defaultValue = "0") val pinned: Boolean = false,
     val colorIndex: Int? = null,
     val archivedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0") val locked: Boolean = false,
     @Embedded val stamps: StampColumns,
 )
 
@@ -121,8 +129,59 @@ data class KeptNoteAttachmentEntity(
     @Embedded val stamps: StampColumns,
 )
 
+/** A note tied to a saved place, brought up on arriving there or on leaving. One place a note. */
+@Serializable
+@Entity(
+    tableName = "note_place",
+    foreignKeys = [
+        ForeignKey(entity = KeptNoteEntity::class, parentColumns = ["id"], childColumns = ["noteId"], onDelete = ForeignKey.CASCADE, deferred = true),
+        ForeignKey(entity = PlaceEntity::class, parentColumns = ["id"], childColumns = ["placeId"], onDelete = ForeignKey.CASCADE, deferred = true),
+    ],
+    indices = [Index("placeId")],
+)
+data class NotePlaceEntity(
+    @PrimaryKey val noteId: String,
+    val placeId: String,
+    val moment: String,
+)
+
+/** An earlier form of a note's words. */
+@Serializable
+@Entity(
+    tableName = "kept_note_version",
+    foreignKeys = [
+        ForeignKey(entity = KeptNoteEntity::class, parentColumns = ["id"], childColumns = ["noteId"], onDelete = ForeignKey.CASCADE, deferred = true),
+    ],
+    indices = [Index("noteId")],
+)
+data class KeptNoteVersionEntity(
+    @PrimaryKey val id: String,
+    val noteId: String,
+    val title: String,
+    val text: String,
+    @Embedded val stamps: StampColumns,
+)
+
 @Dao
 abstract class KeptNoteDao {
+    @Query("SELECT * FROM note_place WHERE noteId = :noteId")
+    abstract fun observeNotePlace(noteId: String): Flow<NotePlaceEntity?>
+
+    @Upsert
+    abstract suspend fun upsertNotePlace(row: NotePlaceEntity)
+
+    @Query("DELETE FROM note_place WHERE noteId = :noteId")
+    abstract suspend fun clearNotePlace(noteId: String)
+
+    @Query("SELECT * FROM note_place WHERE placeId = :placeId")
+    abstract suspend fun noteTiesOf(placeId: String): List<NotePlaceEntity>
+
+    @Query("SELECT * FROM kept_note_version WHERE noteId = :noteId AND deletedAt IS NULL ORDER BY updatedAt DESC")
+    abstract fun observeVersions(noteId: String): Flow<List<KeptNoteVersionEntity>>
+
+    @Upsert
+    abstract suspend fun upsertVersion(row: KeptNoteVersionEntity)
+
     @Query("SELECT * FROM kept_note_attachment WHERE noteId = :noteId AND deletedAt IS NULL ORDER BY createdAt")
     abstract fun observeAttachments(noteId: String): Flow<List<KeptNoteAttachmentEntity>>
 
@@ -171,9 +230,10 @@ abstract class KeptNoteDao {
 }
 
 private fun KeptNoteEntity.toDomain(labels: Set<TagId>) =
-    KeptNote(NoteId(id), title, text, taskId?.let(::TaskId), pinned, colorIndex, archivedAt, labels, stamps.toDomain())
+    KeptNote(NoteId(id), title, text, taskId?.let(::TaskId), pinned, colorIndex, archivedAt, labels, locked, stamps.toDomain())
 
-private fun KeptNote.toEntity() = KeptNoteEntity(id.value, title, text, taskId?.value, pinned, colorIndex, archivedAt, StampColumns.from(stamps))
+private fun KeptNote.toEntity() =
+    KeptNoteEntity(id.value, title, text, taskId?.value, pinned, colorIndex, archivedAt, locked, StampColumns.from(stamps))
 
 /** The DAO is taken lazily and only touched on the IO dispatcher, because the first use opens the encrypted database. */
 class RoomKeptNoteRepository @Inject constructor(
@@ -234,6 +294,46 @@ class RoomNoteAttachmentRepository @Inject constructor(
     }
 
     override suspend fun save(attachment: NoteAttachment) = withContext(io) { dao.get().upsertAttachment(attachment.toEntity()) }
+}
+
+private fun NotePlaceEntity.toDomain(): NotePlace? {
+    val moment = PlaceMoment.entries.firstOrNull { it.name == moment } ?: return null
+    return NotePlace(NoteId(noteId), PlaceId(placeId), moment)
+}
+
+class RoomNotePlaceRepository @Inject constructor(
+    private val dao: Lazy<KeptNoteDao>,
+    @IoDispatcher private val io: CoroutineDispatcher,
+) : NotePlaceRepository {
+
+    override fun observeNotePlace(noteId: NoteId): Flow<NotePlace?> =
+        flow { emitAll(dao.get().observeNotePlace(noteId.value).map { it?.toDomain() }) }.flowOn(io)
+
+    override suspend fun setNotePlace(noteId: NoteId, tie: NotePlace?) = withContext(io) {
+        if (tie == null) {
+            dao.get().clearNotePlace(noteId.value)
+        } else {
+            dao.get().upsertNotePlace(NotePlaceEntity(noteId.value, tie.placeId.value, tie.moment.name))
+        }
+    }
+
+    override suspend fun noteTiesOf(placeId: PlaceId): List<NotePlace> = withContext(io) {
+        dao.get().noteTiesOf(placeId.value).mapNotNull { it.toDomain() }
+    }
+}
+
+class RoomNoteVersionRepository @Inject constructor(
+    private val dao: Lazy<KeptNoteDao>,
+    @IoDispatcher private val io: CoroutineDispatcher,
+) : NoteVersionRepository {
+
+    override fun observe(noteId: NoteId): Flow<List<NoteVersion>> = flow {
+        emitAll(dao.get().observeVersions(noteId.value).map { rows -> rows.map { NoteVersion(it.id, NoteId(it.noteId), it.title, it.text, it.stamps.toDomain()) } })
+    }.flowOn(io)
+
+    override suspend fun save(version: NoteVersion) = withContext(io) {
+        dao.get().upsertVersion(KeptNoteVersionEntity(version.id, version.noteId.value, version.title, version.text, StampColumns.from(version.stamps)))
+    }
 }
 
 private val Context.notePreferencesStore: DataStore<Preferences> by preferencesDataStore(name = "note_preferences")

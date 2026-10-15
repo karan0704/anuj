@@ -50,7 +50,13 @@ class AndroidReminderNotifier @Inject constructor(
             .setContentTitle(titleOf(notice))
             .setCategory(if (isAlarm) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setContentIntent(if (notice.taskId != null) openTask(notice) else answerScreen)
+            .setContentIntent(
+                when {
+                    notice.noteId != null -> openNote(notice)
+                    notice.taskId != null -> openTask(notice)
+                    else -> answerScreen
+                },
+            )
         /** A phone shows three buttons at most: a reminder with a timer offers "Start" first, and "Later" is behind a tap on it. */
         val seconds = notice.timerSeconds
         if (seconds != null) {
@@ -198,6 +204,16 @@ class AndroidReminderNotifier @Inject constructor(
         ReminderLinks.openApp(context)
             .setData(addressOf(notice.reminderId, "open"))
             .putExtra(ReminderLinks.EXTRA_TASK_ID, notice.taskId?.value),
+        IMMUTABLE_UPDATE,
+    )
+
+    /** A reminder about a note opens the note itself. */
+    private fun openNote(notice: ReminderNotice): PendingIntent = PendingIntent.getActivity(
+        context,
+        REQUEST_OPEN_TASK,
+        ReminderLinks.openApp(context)
+            .setData(addressOf(notice.reminderId, "note"))
+            .putExtra(ReminderLinks.EXTRA_NOTE_ID, notice.noteId?.value),
         IMMUTABLE_UPDATE,
     )
 

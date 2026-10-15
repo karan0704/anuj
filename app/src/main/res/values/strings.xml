@@ -428,4 +428,11 @@
     <string name="text_extra_large">Extra large</string>
     <string name="shortcut_new_note">New note</string>
     <string name="shortcut_new_note_long">Write a new note</string>
+    <string name="note_unlock_title">Unlock note</string>
+    <string name="note_unlock_subtitle">This note is locked</string>
+    <string name="widget_notes">Notes</string>
+    <string name="widget_notes_about">Your latest notes, and a button for a new one</string>
+    <string name="widget_notes_empty">No notes yet. Tap + to write one.</string>
+    <string name="widget_note_locked">Locked</string>
+    <string name="notes_untitled_widget">Untitled</string>
 </resources>

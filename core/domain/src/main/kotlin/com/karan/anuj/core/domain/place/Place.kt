@@ -1,5 +1,6 @@
 package com.karan.anuj.core.domain.place
 
+import com.karan.anuj.core.domain.note.NoteId
 import com.karan.anuj.core.domain.record.RecordStamps
 import com.karan.anuj.core.domain.task.TaskId
 import kotlin.math.asin
@@ -70,6 +71,22 @@ data class TaskPlace(
     val placeId: PlaceId,
     val moment: PlaceMoment,
 )
+
+/** A note tied to a place: it is brought up on arriving there, or on leaving. */
+data class NotePlace(
+    val noteId: NoteId,
+    val placeId: PlaceId,
+    val moment: PlaceMoment,
+)
+
+/** The ties of notes to places, kept apart from tasks' ties so neither has to know of the other. */
+interface NotePlaceRepository {
+    fun observeNotePlace(noteId: NoteId): Flow<NotePlace?>
+
+    suspend fun setNotePlace(noteId: NoteId, tie: NotePlace?)
+
+    suspend fun noteTiesOf(placeId: PlaceId): List<NotePlace>
+}
 
 /**
  * One reading of where the phone is.

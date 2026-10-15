@@ -59,6 +59,8 @@ data class ReminderEntity(
     @ColumnInfo(defaultValue = "") val nagMinutesByTime: String = "",
     /** Added in version 12; a row from before it has no timer. */
     val timerSeconds: Int? = null,
+    /** Added in version 15: the note the reminder is about. No tie between the tables, like a note's task. */
+    val noteId: String? = null,
     val lastOccurrenceAt: Long? = null,
     val lastFiredAt: Long? = null,
     val nagsSent: Int = 0,
