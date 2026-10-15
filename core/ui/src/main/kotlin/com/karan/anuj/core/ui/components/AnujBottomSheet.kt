@@ -76,7 +76,10 @@ private const val PULL_PAST_TOP = 0.25f
  * of a fixed length starts again from a standstill whatever the finger was
  * doing, which is felt as the sheet being stiff.
  */
-private val SheetSpring = spring<Float>(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+private val SheetSpring = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium, visibilityThreshold = 1f)
+
+/** Going away needs no bounce at the end: nothing is left on the screen to bounce. */
+private val LeavingSpring = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium, visibilityThreshold = 1f)
 
 /**
  * Where the sheet is, and the ways it moves. [down] is how far the sheet
@@ -102,7 +105,7 @@ private class SheetMotion(startDown: Float, private val scope: CoroutineScope, p
     }
 
     private suspend fun leave(speed: Float) {
-        down.animateTo(height.toFloat().coerceAtLeast(down.value), SheetSpring, initialVelocity = speed)
+        down.animateTo(height.toFloat().coerceAtLeast(down.value), LeavingSpring, initialVelocity = speed)
         onGone()
     }
 
