@@ -55,6 +55,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.Modifier
 import com.karan.anuj.core.ui.components.rememberThumbPull
 import kotlin.math.roundToInt
@@ -573,6 +574,7 @@ private fun SideMenu(opening: Boolean, places: List<SideLine>, settings: List<Si
                 ) {
                     Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap))
                     places.forEach { line -> SideMenuLine(line, onPick) }
+                    HorizontalDivider(modifier = Modifier.padding(start = ScreenPadding, end = ScreenPadding, top = RowGap))
                     SectionTitle(stringResource(R.string.settings_title))
                     settings.forEach { line -> SideMenuLine(line, onPick) }
                 }
