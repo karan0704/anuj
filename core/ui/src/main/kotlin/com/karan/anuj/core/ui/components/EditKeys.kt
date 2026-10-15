@@ -66,6 +66,9 @@ private val KeyCorner: Dp = 10.dp
 private val KeyShape = RoundedCornerShape(KeyCorner)
 private val PadSide: Dp = 8.dp
 
+/** The space between an icon and the words beside it on one key, so the two never touch. */
+private val IconToWords: Dp = 4.dp
+
 /**
  * The pad stands on the page like a card on its top side: round corners and
  * a shadow, so it does not melt into the note above it. Its corner is the
@@ -331,7 +334,7 @@ private fun RowScope.Key(key: EditKey, on: Boolean, onPress: () -> Unit) {
                 }
             },
     ) {
-        Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(IconToWords, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
             key.icon?.let { Icon(it, contentDescription = null) }
             key.face?.let {
                 Text(
