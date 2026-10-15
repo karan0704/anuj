@@ -56,6 +56,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.karan.anuj.core.ui.components.rememberThumbPull
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.luminance
@@ -295,6 +302,7 @@ fun AnujApp(
         gesturesEnabled = drawer.isOpen,
         drawerContent = {
             SideMenu(
+                opening = drawer.targetValue == DrawerValue.Open,
                 places = listOf(
                     SideLine(Icons.Filled.Event, R.string.agenda_title, openAgenda),
                     SideLine(Icons.AutoMirrored.Filled.StickyNote2, R.string.menu_notes, openNotes),
@@ -551,13 +559,24 @@ private class SideLine(val icon: ImageVector, @StringRes val label: Int, val go:
  * app in one list, for getting anywhere in two taps from any tab.
  */
 @Composable
-private fun SideMenu(places: List<SideLine>, settings: List<SideLine>, onPick: (SideLine) -> Unit) {
+private fun SideMenu(opening: Boolean, places: List<SideLine>, settings: List<SideLine>, onPick: (SideLine) -> Unit) {
     ModalDrawerSheet {
-        Column(modifier = Modifier.glideScroll().padding(vertical = RowGap)) {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap))
-            places.forEach { line -> SideMenuLine(line, onPick) }
-            SectionTitle(stringResource(R.string.settings_title))
-            settings.forEach { line -> SideMenuLine(line, onPick) }
+        /** Made afresh on each opening, so the menu opens at the height the screens were last left at. */
+        key(opening) {
+            val pull = rememberThumbPull()
+            Box(modifier = Modifier.clipToBounds().nestedScroll(pull.connection)) {
+                Column(
+                    modifier = Modifier
+                        .offset { IntOffset(0, pull.offsetPx.roundToInt()) }
+                        .glideScroll()
+                        .padding(vertical = RowGap),
+                ) {
+                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap))
+                    places.forEach { line -> SideMenuLine(line, onPick) }
+                    SectionTitle(stringResource(R.string.settings_title))
+                    settings.forEach { line -> SideMenuLine(line, onPick) }
+                }
+            }
         }
     }
 }

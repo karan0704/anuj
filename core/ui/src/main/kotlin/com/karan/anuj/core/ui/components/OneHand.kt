@@ -182,7 +182,7 @@ private const val SCROLL_THUMB_ALPHA = 0.45f
 
 /** The bar's own side padding; the title adds the rest so it lines up with the rows at [ScreenPadding]. */
 private val BarEdge = 4.dp
-private val BarShape = RoundedCornerShape(24.dp)
+private val BarShape = RoundedCornerShape(16.dp)
 
 /** The same corner as a field's card, so the bar and the fields on the page are of one family. */
 private val NavBarShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)

@@ -172,7 +172,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
         text = text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(start = ScreenPadding, end = ScreenPadding, top = GroupGap, bottom = 6.dp),
+        modifier = modifier.padding(start = ScreenPadding, end = ScreenPadding, top = GroupGap + RowGap, bottom = TextGap),
     )
 }
 
