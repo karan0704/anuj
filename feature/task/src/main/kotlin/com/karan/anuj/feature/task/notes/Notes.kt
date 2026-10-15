@@ -65,6 +65,7 @@ import com.karan.anuj.core.domain.note.SaveNoteUseCase
 import com.karan.anuj.core.domain.note.TextCursor
 import com.karan.anuj.core.domain.note.arranged
 import com.karan.anuj.core.ui.components.AddButtonClearance
+import com.karan.anuj.core.ui.components.BarSearch
 import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.EditKeys
 import com.karan.anuj.core.ui.components.LocalOneHand
@@ -93,12 +94,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * @property query what is typed in the search field; empty shows every note
+ * @property query what is typed in the title bar's search; null while the search is closed, and then every note shows
  * @property order how the notes under the pinned ones are arranged
  */
 data class NotesUiState(
     val notes: List<KeptNote> = emptyList(),
-    val query: String = "",
+    val query: String? = null,
     val order: NoteOrder = NoteOrder.NEWEST,
 )
 
@@ -108,10 +109,10 @@ class NotesViewModel @Inject constructor(observeNotes: ObserveNotesUseCase) : Vi
     private val view = MutableStateFlow(NotesUiState())
 
     val state: StateFlow<NotesUiState> =
-        combine(observeNotes(), view) { notes, chosen -> chosen.copy(notes = notes.arranged(chosen.query, chosen.order)) }
+        combine(observeNotes(), view) { notes, chosen -> chosen.copy(notes = notes.arranged(chosen.query.orEmpty(), chosen.order)) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NotesUiState())
 
-    fun search(query: String) = view.update { it.copy(query = query) }
+    fun search(query: String?) = view.update { it.copy(query = query) }
 
     fun order(by: NoteOrder) = view.update { it.copy(order = by) }
 }
@@ -131,19 +132,18 @@ fun NotesScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     Box(modifier = Modifier.fillMaxSize()) {
-        OneHandList(title = stringResource(R.string.notes_title), actions = actions, bottomSpace = AddButtonClearance) {
-            item(key = "search") {
-                OutlinedTextField(
-                    value = state.query,
-                    onValueChange = viewModel::search,
-                    label = { Text(stringResource(R.string.notes_search)) },
-                    singleLine = true,
-                    trailingIcon = { LocalVoiceInput.current { spoken -> viewModel.search(spoken) } },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ScreenPadding),
-                )
-            }
+        OneHandList(
+            title = stringResource(R.string.notes_title),
+            search = BarSearch(
+                query = state.query,
+                onChange = viewModel::search,
+                hint = stringResource(R.string.notes_search),
+                openLabel = stringResource(R.string.notes_search),
+                closeLabel = stringResource(R.string.search_close),
+            ),
+            actions = actions,
+            bottomSpace = AddButtonClearance,
+        ) {
             item(key = "order") {
                 PickOne(
                     options = NoteOrder.entries,
@@ -156,7 +156,7 @@ fun NotesScreen(
             if (state.notes.isEmpty()) {
                 item(key = "empty") {
                     Text(
-                        stringResource(if (state.query.isBlank()) R.string.notes_empty else R.string.notes_none_found),
+                        stringResource(if (state.query.isNullOrBlank()) R.string.notes_empty else R.string.notes_none_found),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap),
