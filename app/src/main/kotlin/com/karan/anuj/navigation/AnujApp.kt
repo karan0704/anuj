@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -57,6 +58,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.Modifier
+import com.karan.anuj.core.domain.voice.VoiceSettingsUseCase
+import com.karan.anuj.core.domain.voice.VoiceSettings
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.text.font.FontWeight
 import com.karan.anuj.core.ui.components.rememberThumbPull
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntOffset
@@ -222,6 +235,9 @@ fun AnujApp(
 
     /** Whether screens are resting at the top or at the thumb; shared, so each new screen opens where the last was left. */
     val thumbRest = remember { ThumbRest() }
+
+    /** The name the user gave the assistant in Settings, Voice, which heads the side menu. */
+    val menuName by hiltViewModel<MenuNameViewModel>().name.collectAsStateWithLifecycle()
     val openTrash = { navController.navigate(Routes.TRASH) }
     val openSettings = { navController.navigate(Routes.SETTINGS) }
     val openGuide = { navController.navigate(Routes.GUIDE) }
@@ -302,22 +318,26 @@ fun AnujApp(
         drawerState = drawer,
         gesturesEnabled = drawer.isOpen,
         drawerContent = {
-            SideMenu(
-                opening = drawer.targetValue == DrawerValue.Open,
-                places = listOf(
-                    SideLine(Icons.Filled.Event, R.string.agenda_title, openAgenda),
-                    SideLine(Icons.AutoMirrored.Filled.StickyNote2, R.string.menu_notes, openNotes),
-                    SideLine(Icons.Filled.Insights, R.string.track_title, openTrack),
-                    SideLine(Icons.Filled.SelfImprovement, R.string.track_meditation, openMeditation),
-                    SideLine(Icons.Filled.TextSnippet, R.string.menu_screen_text, openScreenText),
-                    SideLine(Icons.Filled.Delete, R.string.home_menu_trash, openTrash),
-                ),
-                settings = SettingsSection.entries.map { section -> SideLine(section.icon, section.title) {
-                    navController.navigate(section.route)
-                } } +
-                    SideLine(Icons.AutoMirrored.Filled.HelpOutline, R.string.guide_title, openGuide),
-                onPick = { line -> leave(line.go) },
-            )
+            /** The menu lies outside the shell's providers, so it is handed the one resting place itself. */
+            CompositionLocalProvider(LocalThumbRest provides thumbRest) {
+                SideMenu(
+                    name = menuName,
+                    opening = drawer.targetValue == DrawerValue.Open,
+                    places = listOf(
+                        SideLine(Icons.Filled.Event, R.string.agenda_title, openAgenda),
+                        SideLine(Icons.AutoMirrored.Filled.StickyNote2, R.string.menu_notes, openNotes),
+                        SideLine(Icons.Filled.Insights, R.string.track_title, openTrack),
+                        SideLine(Icons.Filled.SelfImprovement, R.string.track_meditation, openMeditation),
+                        SideLine(Icons.Filled.TextSnippet, R.string.menu_screen_text, openScreenText),
+                        SideLine(Icons.Filled.Delete, R.string.home_menu_trash, openTrash),
+                    ),
+                    settings = SettingsSection.entries.map { section -> SideLine(section.icon, section.title) {
+                        navController.navigate(section.route)
+                    } } +
+                        SideLine(Icons.AutoMirrored.Filled.HelpOutline, R.string.guide_title, openGuide),
+                    onPick = { line -> leave(line.go) },
+                )
+            }
         },
     ) {
         AnujScaffold(
@@ -560,19 +580,19 @@ private class SideLine(val icon: ImageVector, @StringRes val label: Int, val go:
  * app in one list, for getting anywhere in two taps from any tab.
  */
 @Composable
-private fun SideMenu(opening: Boolean, places: List<SideLine>, settings: List<SideLine>, onPick: (SideLine) -> Unit) {
+private fun SideMenu(name: String, opening: Boolean, places: List<SideLine>, settings: List<SideLine>, onPick: (SideLine) -> Unit) {
     ModalDrawerSheet {
         /** Made afresh on each opening, so the menu opens at the height the screens were last left at. */
         key(opening) {
             val pull = rememberThumbPull()
-            Box(modifier = Modifier.clipToBounds().nestedScroll(pull.connection)) {
+            Box(modifier = Modifier.fillMaxSize().clipToBounds().nestedScroll(pull.connection)) {
                 Column(
                     modifier = Modifier
                         .offset { IntOffset(0, pull.offsetPx.roundToInt()) }
                         .glideScroll()
                         .padding(vertical = RowGap),
                 ) {
-                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap))
+                    Text(name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap))
                     places.forEach { line -> SideMenuLine(line, onPick) }
                     HorizontalDivider(modifier = Modifier.padding(start = ScreenPadding, end = ScreenPadding, top = RowGap))
                     SectionTitle(stringResource(R.string.settings_title))
@@ -641,5 +661,17 @@ private fun NavHostController.switchTab(route: String) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
         restoreState = true
+    }
+}
+
+/** Hands the side menu the assistant's name, so a rename in Settings shows there at once. */
+@HiltViewModel
+class MenuNameViewModel @Inject constructor(voice: VoiceSettingsUseCase) : ViewModel() {
+    val name: StateFlow<String> = voice.observe()
+        .map { it.wakeName }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), VoiceSettings.DEFAULT_WAKE_NAME)
+
+    private companion object {
+        const val STOP_SHARING_AFTER_MS = 5_000L
     }
 }
