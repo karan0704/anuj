@@ -153,8 +153,24 @@ He asked for the layout to be decided before more is built. This is what was agr
 4. Does it work one-handed with the thumb?
 5. Does every field have a sensible default?
 6. Is there an undo?
-7. With the keyboard open, are the focused field and its button both visible?
+7. With the keyboard open, are the focused field and its button both visible? **And the cursor's line, wherever it is in a long text, with the keyboard and any pad open?** (Missed on the note screen on 2026-10-15; a text that scrolls inside a shrinking box does not follow the cursor.)
 8. Does it still fit at the Extra large text size and in dark theme?
+9. Is any corner square? Do nested round shapes have parallel curves (outer radius = inner radius + gap)?
+10. Where two parts of the same colour touch or overlap, does the upper one have a shadow?
+11. Does the same control look and sit the same as on the other screens (search in the title bar, sort as a bar icon, no field outline while writing)?
+12. Back, swipe right and the keyboard: does each go one step back in the expected order (keyboard, then any pad or sheet, then the screen)?
+
+**Run this list on every screen touched, before saying it is done and before the build handover.** He found items 7, 9, 10 and 11 himself on 2026-10-15; each was a correction.
+
+## Corrections From The Developer (each is a rule from then on)
+Added as he corrects; the newest last. Read before building any screen.
+* **2026-10-15, cursor hidden by the keyboard.** A writing area keeps the cursor's line in view as the keyboard, an editing pad or a sheet opens: one scrolling area, a field that grows with its text, and a bring-into-view on every cursor move and every change of room (`BringIntoViewRequester`, `getCursorRect`). Never a field that scrolls inside itself with `weight(1f)`.
+* **2026-10-15, square corners.** Nothing in the app is square. The theme's `Shapes` are soft (12 to 28 dp); a hand-made `Surface` or background is given a shape too.
+* **2026-10-15, corners that do not match.** A rounded part holding rounded parts has a corner of the inner corner plus the gap (the arrow pad: 10 dp keys + 8 dp side = 18 dp). Take inner corners and gaps from named constants, never typed twice.
+* **2026-10-15, same colour, no edge.** Where two parts of one colour meet or overlap, the upper gets a soft shadow.
+* **2026-10-15, a box around text while writing.** Writing screens (a note, a long text) use plain fields (`BasicTextField`) with a grey hint and no outline or focus box, full width less the side margin. Outlined fields stay for short form fields.
+* **2026-10-15, a different search on one page.** A list page searches from its title bar (`BarSearch`) like Tasks; a choice of order is a bar icon (`PickOneIcon`), not a line on the page.
+* **2026-10-15, missed standard behaviour.** Before building a screen of a kind every phone has (a notes editor, a list, a timer), list what the standard apps do there (autosave, undo, share, keeping the cursor in view, back order, swipe back) and build all of it the first time.
 
 ## One Page, One Job (agreed with the developer on 2026-10-08)
 The developer found the screens overwhelming: every option was on the page at once. These rules came out of that and apply to every screen, old and new.

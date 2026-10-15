@@ -47,6 +47,10 @@ The app's name is **Anuj** (the project folder and vault folder keep their "Mast
 
 **Write It Down As Each Piece Is Finished**: a conversation can be cut off at any moment, and picking it up again from its own history costs a great deal. So the record is kept current as the work goes, not at the end of the day: the moment a piece of work is built and committed, `rules/handover.md` says what was built, what is unproven on the phone, what was asked for and not built, and any guess waiting to be confirmed; `rules/features.md` gets its row; and the day's log and journal get their entry. A new session must be able to carry on from those files alone, without the old conversation.
 
+**Every Correction Becomes A Rule**: when the developer corrects a mistake, write it as a rule the same turn: in the matching `rules/` file (a screen or look mistake goes under "Corrections From The Developer" in `rules/ui.md`), or here when it applies to every task. Then follow it from then on.
+
+**Say, Record, Then Build**: before modifying code, tell him what was understood, write it into `rules/handover.md` (or `features.md`), then build. He reviews each step.
+
 **Self-Audit Before Reporting Done**: before declaring a mapping, integration, or feature complete, grep every field the target (entity, UI state, voice command, notification) actually references and confirm each one traces to a real source — not a leftover mock/placeholder value. Do this on your own initiative; don't wait for the developer to ask "check again."
 
 **Graphify First**: this is always-on, not situational — before using grep/read to answer a codebase or architecture question, query the graph (`graphify query "<question>"`, or `graphify path` / `graphify explain` for relationships and concepts) against `graphify-out/graph.json` at the project root, once it exists. After modifying any code files in a session, run `graphify update .` from the project root before considering the work done. See `rules/graphify.md`.
