@@ -1,6 +1,8 @@
 package com.karan.anuj.navigation
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -102,6 +104,8 @@ import com.karan.anuj.core.ui.components.CompactNavItem
 import com.karan.anuj.core.ui.components.CompactNavigationBar
 import com.karan.anuj.core.ui.components.LocalBarExtras
 import com.karan.anuj.core.ui.components.LocalBarMenu
+import com.karan.anuj.core.ui.components.LocalRouteScope
+import com.karan.anuj.core.ui.components.LocalSharedScope
 import com.karan.anuj.core.ui.components.LocalThumbCalls
 import com.karan.anuj.core.ui.components.LocalThumbRest
 import com.karan.anuj.core.ui.components.LocalUnlock
@@ -237,6 +241,7 @@ private object Routes {
  * @param noteRequest a note asked for from outside the app (shortcut, tile, a share), or null
  * @param onNoteRequestHandled called once that note's screen has been opened
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AnujApp(
     lockAvailable: Boolean,
@@ -426,6 +431,9 @@ fun AnujApp(
             ) {
                 /** A pushed screen can be left by a swipe from the left edge; a tab has nowhere to go back to. */
                 SwipeBack(enabled = !onTab, onBack = { navController.popBackStack() }) {
+                    /** Around every screen, so a task's row can grow into the task's own screen. */
+                    SharedTransitionLayout {
+                    CompositionLocalProvider(LocalSharedScope provides this) {
                     NavHost(
                         navController = navController,
                         startDestination = TopLevelDestination.DASHBOARD.route,
@@ -449,6 +457,7 @@ fun AnujApp(
                             )
                         }
                         composable(TopLevelDestination.HOME.route) {
+                            CompositionLocalProvider(LocalRouteScope provides this) {
                             HomeScreen(
                                 snackbar = snackbar,
                                 onOpenTask = openTask,
@@ -463,6 +472,7 @@ fun AnujApp(
                                     agenda = openAgenda,
                                 ),
                             )
+                            }
                         }
                         composable(TopLevelDestination.NOTES.route) {
                             NotesScreen(snackbar = snackbar, onOpen = openNote, actions = { AppMenuButton(menuLinks) })
@@ -573,6 +583,7 @@ fun AnujApp(
                              * They are handed to the task screen here, the one place
                              * that knows all three.
                              */
+                            CompositionLocalProvider(LocalRouteScope provides this) {
                             TaskDetailScreen(
                                 snackbar = snackbar,
                                 onBack = navController::popBackStack,
@@ -584,6 +595,7 @@ fun AnujApp(
                                 },
                                 onFocus = { navController.navigate(Routes.focus(it)) },
                             )
+                            }
                         }
                         composable(
                             route = Routes.FOCUS_PATTERN,
@@ -609,6 +621,8 @@ fun AnujApp(
                         composable(Routes.TRASH) {
                             TrashScreen(onBack = navController::popBackStack)
                         }
+                    }
+                    }
                     }
                 }
             }

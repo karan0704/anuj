@@ -87,7 +87,7 @@ fun ArrangeSheet(title: String, tasks: List<Task>, onSave: (List<TaskId>) -> Uni
     val moveUp = stringResource(R.string.step_move_up)
     val moveDown = stringResource(R.string.step_move_down)
 
-    AnujBottomSheet(onDismiss = onDismiss, title = title) {
+    AnujBottomSheet(onDismiss = onDismiss, title = title, twoHeights = true) {
         Text(
             stringResource(R.string.arrange_hint),
             style = MaterialTheme.typography.bodyMedium,

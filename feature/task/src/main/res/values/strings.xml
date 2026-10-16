@@ -437,7 +437,8 @@
     <string name="focus_minutes">%1$d min</string>
     <string name="swipe_pick_day">Pick a day</string>
     <string name="swipe_delete">Delete</string>
-    <string name="tasks_title_overdue">Tasks · %1$d overdue</string>
+    <string name="tasks_title_overdue">%1$d overdue</string>
+    <string name="tasks_title_today">Today · %1$s</string>
     <string name="group_no_priority">No priority</string>
     <string name="group_no_tag">No tag</string>
     <string name="group_title">Group tasks under Later by</string>
@@ -461,4 +462,5 @@
     <string name="rows_compact">Compact</string>
     <string name="tick_sound">Sound when a task is ticked</string>
     <string name="tick_vibrate">Vibrate when a task is ticked</string>
+    <string name="today_all_done">All done for today</string>
 </resources>

@@ -141,6 +141,7 @@ import com.karan.anuj.core.ui.components.ThumbBar
 import com.karan.anuj.core.ui.components.TypeField
 import com.karan.anuj.core.ui.components.fieldCard
 import com.karan.anuj.core.ui.components.glideScroll
+import com.karan.anuj.core.ui.components.sharedItem
 import com.karan.anuj.core.ui.components.withinThumbReach
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.CarryOverSheet
@@ -293,7 +294,8 @@ private fun LoadedTask(
 
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
-    Box(modifier = Modifier.fillMaxSize()) {
+    /** The task's row grows into this screen on opening, and this screen shrinks back into it on leaving. */
+    Box(modifier = Modifier.fillMaxSize().sharedItem("task-${task.id.value}")) {
         OneHandList(
             title = title,
             onBack = onBack,
@@ -673,7 +675,7 @@ private fun MoveUnderSheet(parent: Task?, viewModel: TaskDetailViewModel, onOpen
 @Composable
 private fun RoundsSheet(viewModel: TaskDetailViewModel, today: LocalDate, onDismiss: () -> Unit) {
     val rounds by viewModel.rounds.collectAsStateWithLifecycle()
-    AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.rounds_title)) {
+    AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.rounds_title), twoHeights = true) {
         if (rounds.rounds.isEmpty()) {
             Text(stringResource(R.string.rounds_empty), style = MaterialTheme.typography.bodyLarge)
             return@AnujBottomSheet
@@ -714,7 +716,7 @@ private fun RoundsSheet(viewModel: TaskDetailViewModel, today: LocalDate, onDism
 @Composable
 private fun HistorySheet(viewModel: TaskDetailViewModel, onDismiss: () -> Unit) {
     val lines by viewModel.history.collectAsStateWithLifecycle()
-    AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.detail_history)) {
+    AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.detail_history), twoHeights = true) {
         if (lines.isEmpty()) {
             Text(stringResource(R.string.detail_history_empty), style = MaterialTheme.typography.bodyLarge)
         }

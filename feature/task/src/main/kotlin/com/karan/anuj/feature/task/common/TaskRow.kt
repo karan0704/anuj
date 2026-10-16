@@ -4,6 +4,7 @@ import android.view.SoundEffectConstants
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
@@ -81,6 +83,7 @@ import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.core.ui.components.fieldCard
+import com.karan.anuj.core.ui.components.sharedItem
 import com.karan.anuj.feature.task.R
 import java.time.LocalDate
 import java.time.LocalTime
@@ -189,6 +192,9 @@ private fun HeldRow(
     val checkLabel = stringResource(R.string.task_mark_done, task.name)
     val overdue = task.isOpen && task.dueDate != null && task.dueDate!! < today
 
+    /** "Now" glides down the task under way as the minutes pass, instead of jumping each minute. */
+    val nowAt by animateFloatAsState(timeline?.nowAt ?: -1f, animationSpec = tween(NOW_GLIDE_MILLIS), label = "now")
+
     /** The card is set in from the screen's edge by as much as a tick box keeps round itself, so the box still lines up with the page. */
     val start = IndentStep * depth
     val line = MaterialTheme.colorScheme.outlineVariant
@@ -205,6 +211,7 @@ private fun HeldRow(
 
     Row(
         modifier = modifier
+            .sharedItem("task-${task.id.value}")
             .fillMaxWidth()
             .drawBehind {
                 /**
@@ -238,7 +245,7 @@ private fun HeldRow(
                     if (!timeline.first) drawLine(line, Offset(x, 0f), Offset(x, size.height / 2 - gap), TimelineStroke.toPx())
                     if (!timeline.last) drawLine(line, Offset(x, size.height / 2 + gap), Offset(x, size.height), TimelineStroke.toPx())
                     /** While the task is under way, "now" crosses it at the point the day has reached. */
-                    timeline.nowAt?.let { fraction ->
+                    nowAt.takeIf { timeline.nowAt != null && it >= 0f }?.let { fraction ->
                         val y = size.height * fraction
                         drawLine(mark, Offset(x, y), Offset(size.width, y), TimelineStroke.toPx())
                         drawCircle(mark, radius = NowDot.toPx(), center = Offset(x, y))
@@ -315,6 +322,17 @@ private fun HeldRow(
             }
             val taskTags = tags?.let { all -> task.tagIds.mapNotNull(all::get) }.orEmpty()
             if (taskTags.isNotEmpty()) TagDots(taskTags)
+            /** How far its steps have come, as a thin line under the words. */
+            progress?.takeIf { it.total > 0 }?.let { steps ->
+                LinearProgressIndicator(
+                    progress = { steps.done.toFloat() / steps.total },
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth(STEP_BAR_SHARE)
+                        .height(StepBarHeight)
+                        .clip(CircleShape),
+                )
+            }
         }
         /** On the timeline the time stands at the right, where the eye runs down the times of the day. */
         val time = task.dueTime
@@ -402,6 +420,10 @@ private val TickCircleSize = 22.dp
 private val TickMarkSize = 16.dp
 private val TickStroke = 2.dp
 private const val TICK_BOUNCE = 0.55f
+
+private const val NOW_GLIDE_MILLIS = 1_000
+private const val STEP_BAR_SHARE = 0.5f
+private val StepBarHeight = 3.dp
 
 /** How long the filled tick is shown before the task is marked done and its row moves away. */
 private const val TICK_SHOWN_MILLIS = 280L

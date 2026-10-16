@@ -1,6 +1,7 @@
 package com.karan.anuj.feature.task.today
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,9 +13,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.List
@@ -25,6 +28,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -98,6 +102,8 @@ import com.karan.anuj.feature.task.search.SearchViewModel
 import com.karan.anuj.feature.task.tree.rememberLaterTasks
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -134,6 +140,9 @@ class TodayViewModel @Inject constructor(
 
     fun refreshDay() = clock.refresh()
 }
+
+private val EmptyPictureSize = 96.dp
+private val TitleDay = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 
 /** Which sheet or dialog is open over the list. Task ids are kept as text so the choice survives rotation. */
 private enum class TodayOverlay { NONE, DECIDE, STUCK, ADD_STEP, RESCHEDULE }
@@ -199,6 +208,16 @@ fun TasksScreen(
     val tapped: (TaskId) -> Unit = { id -> if (selection.isActive) selection.toggle(id) else onOpenTask(id) }
 
     val hidden = state.taskLook.hiddenSections
+
+    /** The last task of the day ticked: a short celebration. Only a change seen on this screen counts, not opening it on a finished day. */
+    var celebrating by remember { mutableStateOf(false) }
+    var dueBefore by remember { mutableStateOf<Int?>(null) }
+    val dueNow = tasks?.due?.size
+    LaunchedEffect(dueNow) {
+        val before = dueBefore
+        if (before != null && before > 0 && dueNow == 0 && tasks.done.isNotEmpty()) celebrating = true
+        dueBefore = dueNow
+    }
     CompositionLocalProvider(LocalTaskLook provides state.taskLook) {
     Box(modifier = modifier.fillMaxSize()) {
         val todayTasks = tasks?.let { all -> (all.needsDecision + all.due).map { it.task } }.orEmpty()
@@ -206,8 +225,10 @@ fun TasksScreen(
         OneHandList(
             top = header,
             /** The title says how many are overdue, so they are seen without scrolling to them. */
-            title = tasks?.needsDecision?.size?.takeIf { it > 0 }?.let { stringResource(R.string.tasks_title_overdue, it) }
-                ?: stringResource(R.string.tasks_title),
+            title = listOfNotNull(
+                stringResource(R.string.tasks_title_today, today.format(TitleDay)),
+                tasks?.needsDecision?.size?.takeIf { it > 0 }?.let { stringResource(R.string.tasks_title_overdue, it) },
+            ).joinToString(" · "),
             search = BarSearch(
                 query = searchText,
                 onChange = { searchText = it },
@@ -361,6 +382,10 @@ fun TasksScreen(
             }
         }
 
+        if (celebrating) {
+            Celebration(onOver = { celebrating = false }, modifier = Modifier.align(Alignment.Center))
+        }
+
         /** While rows are selected their bar takes the place of the add button, so the two never sit on each other. */
         if (selection.isActive) {
             val everyTask = (if (searchText != null) found else todayTasks + later.tasks).distinctBy { it.id }
@@ -456,6 +481,22 @@ private fun EmptyToday() {
             .padding(horizontal = ScreenPadding, vertical = GroupGap * 2),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        /** A picture first, so an empty day reads as a good thing and not as something missing. */
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(EmptyPictureSize)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+        ) {
+            Icon(
+                Icons.Filled.WbSunny,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(EmptyPictureSize / 2),
+            )
+        }
+        Spacer(Modifier.height(RowGap))
         Text(stringResource(R.string.today_empty_title), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(RowGap))
         Text(

@@ -40,6 +40,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -69,6 +71,12 @@ private const val CLOSES_PAST = 0.2f
 
 /** A flick down at least this fast, in pixels a second, closes the sheet from wherever it is; a light flick is enough. */
 private const val CLOSING_FLICK = 700f
+
+/** A sheet with two heights first shows this share of the screen. */
+private const val HALF_SHARE = 0.55f
+
+/** How small a sheet starts as it rises, before it grows to its full size. */
+private const val RISE_SCALE = 0.94f
 
 /** How dark the shade behind a fully open sheet is; it lightens as the sheet goes down. */
 private const val SHADE_ALPHA = 0.4f
@@ -101,14 +109,19 @@ private class SheetMotion(startDown: Float, private val scope: CoroutineScope, p
     val down = Animatable(startDown)
     var height = 0
 
+    /** Where the sheet rests when it has two heights: this far down shows its first part; 0 is fully up. */
+    var halfway = 0f
+
     fun drag(delta: Float) {
         val pastTop = down.value <= 0f && delta < 0f
         scope.launch { down.snapTo(down.value + if (pastTop) delta * PULL_PAST_TOP else delta) }
     }
 
     fun release(speed: Float) {
-        val closes = height > 0 && (speed > CLOSING_FLICK || down.value > height * CLOSES_PAST)
-        scope.launch { if (closes) leave(speed) else down.animateTo(0f, SheetSpring, initialVelocity = speed) }
+        val closes = height > 0 && (speed > CLOSING_FLICK || down.value > halfway + (height - halfway) * CLOSES_PAST)
+        /** With two heights it comes to rest at whichever is nearer, or fully up after a flick upwards. */
+        val rest = if (halfway > 0f && down.value > halfway / 2 && speed > -CLOSING_FLICK) halfway else 0f
+        scope.launch { if (closes) leave(speed) else down.animateTo(rest, SheetSpring, initialVelocity = speed) }
     }
 
     fun close() {
@@ -159,6 +172,7 @@ private class SheetMotion(startDown: Float, private val scope: CoroutineScope, p
 fun AnujBottomSheet(
     onDismiss: () -> Unit,
     title: String? = null,
+    twoHeights: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -176,8 +190,10 @@ fun AnujBottomSheet(
      */
     LaunchedEffect(Unit) {
         val first = snapshotFlow { measured }.first { it > 0 }
+        /** A long sheet with two heights opens showing its first part, and is pulled up for the rest. */
+        motion.halfway = if (twoHeights) (first - screenPx * HALF_SHARE).coerceAtLeast(0f) else 0f
         motion.down.snapTo(first.toFloat())
-        motion.down.animateTo(0f, SheetSpring)
+        motion.down.animateTo(motion.halfway, SheetSpring)
     }
 
     val shade = MaterialTheme.colorScheme.scrim
@@ -212,6 +228,15 @@ fun AnujBottomSheet(
                         motion.height = it.height
                     }
                     .offset { IntOffset(0, motion.down.value.roundToInt()) }
+                    /** While it rises it grows a little from the bottom middle, where the add button is, so it is seen to come from there. */
+                    .graphicsLayer {
+                        val height = motion.height.takeIf { it > 0 } ?: return@graphicsLayer
+                        val risen = (1f - motion.down.value / height).coerceIn(0f, 1f)
+                        val grow = RISE_SCALE + (1f - RISE_SCALE) * risen
+                        scaleX = grow
+                        scaleY = grow
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                    }
                     /** Pulled past the top, the sheet would show a strip of the page under it; the strip is filled with the sheet's own colour. */
                     .drawBehind { drawRect(colour, topLeft = Offset(0f, size.height - 1f), size = Size(size.width, size.height)) }
                     .nestedScroll(motion.withContent)
