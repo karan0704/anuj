@@ -69,7 +69,8 @@ class RollOverTasksUseCase @Inject constructor(
     private suspend fun skipMissedRounds(task: Task, rule: Repetition, due: LocalDate, today: LocalDate, now: Long) {
         var date = due
         var recorded = 0
-        while (date < today && recorded < MAX_RECORDED_ROUNDS) {
+        val roundsBefore = tasks.observeOccurrencesOf(task.id).first().size
+        while (date < today && recorded < MAX_RECORDED_ROUNDS && rule.end.allows(date, roundsBefore + recorded)) {
             tasks.addOccurrence(TaskOccurrence(ids.newId(), task.id, date, OccurrenceOutcome.MISSED, now))
             date = RepetitionCalculator.next(rule, date, task.daysOff)
             recorded++
@@ -77,6 +78,11 @@ class RollOverTasksUseCase @Inject constructor(
         /** For a task ignored for longer than a year, the remaining rounds are skipped without a row each. */
         if (date < today) date = RepetitionCalculator.nextAfter(rule, date, today.minusDays(1), task.daysOff)
 
+        /** A repeat whose end has passed comes round no more: the task is closed as missed. */
+        if (!rule.end.allows(date, roundsBefore + recorded)) {
+            editor.apply(listOf(task to task.copy(missedAt = now)), now)
+            return
+        }
         val subtree = tasks.getSubtree(task.id).filterNot { it.stamps.isDeleted }
         editor.startNewRound(task, subtree, date, now)
     }

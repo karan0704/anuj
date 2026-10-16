@@ -4,6 +4,7 @@ import com.karan.anuj.core.domain.record.RecordStamps
 import com.karan.anuj.core.domain.time.TimeSource
 import java.time.LocalDate
 import javax.inject.Inject
+import kotlinx.coroutines.flow.first
 
 class CreateTaskUseCase @Inject constructor(
     private val tasks: TaskRepository,
@@ -100,8 +101,15 @@ class CompleteTaskUseCase @Inject constructor(
         if (rule != null && due != null) {
             val occurrence = TaskOccurrence(ids.newId(), task.id, due, OccurrenceOutcome.DONE, now)
             val next = RepetitionCalculator.nextAfter(rule, due, today, task.daysOff)
-            val before = editor.startNewRound(task, subtree, next, now)
+            val roundsSoFar = tasks.observeOccurrencesOf(task.id).first().size + 1
             tasks.addOccurrence(occurrence)
+            /** The last round of a repeat that ends: the task is finished for good, like a one-off. */
+            if (!rule.end.allows(next, roundsSoFar)) {
+                val closing = subtree.filter { it.isOpen }
+                editor.apply(closing.map { it to it.copy(completedAt = now) }, now)
+                return CompletionUndo(tasks = closing, occurrenceId = occurrence.id)
+            }
+            val before = editor.startNewRound(task, subtree, next, now)
             return CompletionUndo(before, occurrence.id)
         }
 

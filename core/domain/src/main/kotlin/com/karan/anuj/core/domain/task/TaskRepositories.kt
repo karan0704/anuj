@@ -59,6 +59,9 @@ interface TaskRepository {
     /** Rounds of repeating tasks finished or missed at or after [fromMillis] and before [toMillis]. */
     fun observeOccurrencesBetween(fromMillis: Long, toMillis: Long): Flow<List<TaskOccurrence>>
 
+    /** The past rounds of one repeating task, the latest first. */
+    fun observeOccurrencesOf(taskId: TaskId): Flow<List<TaskOccurrence>>
+
     suspend fun addOccurrence(occurrence: TaskOccurrence)
 
     suspend fun removeOccurrence(id: String)

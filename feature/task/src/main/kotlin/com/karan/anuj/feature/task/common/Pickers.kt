@@ -49,6 +49,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -56,7 +57,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.karan.anuj.core.domain.task.CarryOverRule
 import com.karan.anuj.core.domain.task.DayParts
+import com.karan.anuj.core.domain.task.RepeatEnd
 import com.karan.anuj.core.domain.task.Repetition
+import com.karan.anuj.core.domain.task.withEnd
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.ChoiceLineHeight
@@ -410,6 +413,9 @@ fun RepeatSheet(
     onDismiss: () -> Unit,
 ) {
     val preset = presetOf(rule, daysOff)
+    /** A new rhythm keeps the end already chosen. */
+    val end = rule?.end ?: RepeatEnd.Never
+    var showEndCalendar by rememberSaveable { mutableStateOf(false) }
 
     AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.detail_repeat)) {
         Column(modifier = Modifier.withinThumbReach().glideScroll()) {
@@ -432,11 +438,11 @@ fun RepeatSheet(
                     when (option) {
                         RepeatPreset.NEVER -> onChange(null, daysOff)
                         /** Leaving "Weekdays" for "Every day" brings the weekend back. */
-                        RepeatPreset.DAILY -> onChange(Repetition.Daily(), if (preset == RepeatPreset.WEEKDAYS) emptySet() else daysOff)
-                        RepeatPreset.WEEKDAYS -> onChange(Repetition.Daily(), Weekend)
-                        RepeatPreset.WEEKLY -> onChange(Repetition.Weekly(days = setOf(anchor.dayOfWeek)), daysOff)
-                        RepeatPreset.MONTHLY -> onChange(Repetition.Monthly(dayOfMonth = anchor.dayOfMonth), daysOff)
-                        RepeatPreset.YEARLY -> onChange(Repetition.Yearly(month = anchor.monthValue, dayOfMonth = anchor.dayOfMonth), daysOff)
+                        RepeatPreset.DAILY -> onChange(Repetition.Daily(end = end), if (preset == RepeatPreset.WEEKDAYS) emptySet() else daysOff)
+                        RepeatPreset.WEEKDAYS -> onChange(Repetition.Daily(end = end), Weekend)
+                        RepeatPreset.WEEKLY -> onChange(Repetition.Weekly(days = setOf(anchor.dayOfWeek), end = end), daysOff)
+                        RepeatPreset.MONTHLY -> onChange(Repetition.Monthly(dayOfMonth = anchor.dayOfMonth, end = end), daysOff)
+                        RepeatPreset.YEARLY -> onChange(Repetition.Yearly(month = anchor.monthValue, dayOfMonth = anchor.dayOfMonth, end = end), daysOff)
                     }
                 },
             )
@@ -484,6 +490,45 @@ fun RepeatSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 WeekdayToggles(daysOff, onToggle = { onChange(rule, daysOff.toggled(it)) })
+
+                /** When it stops: never, after a last day, or after a number of rounds. */
+                Spacer(Modifier.height(RowGap))
+                Text(stringResource(R.string.repeat_ends), style = MaterialTheme.typography.titleSmall)
+                ChoiceLine(stringResource(R.string.repeat_end_never), selected = end == RepeatEnd.Never, onClick = {
+                    showEndCalendar = false
+                    onChange(rule.withEnd(RepeatEnd.Never), daysOff)
+                })
+                ChoiceLine(
+                    label = (end as? RepeatEnd.OnDate)?.let { stringResource(R.string.repeat_end_until, dateLabel(it.last, anchor)) }
+                        ?: stringResource(R.string.repeat_end_on_day),
+                    selected = end is RepeatEnd.OnDate,
+                    onClick = { showEndCalendar = !showEndCalendar },
+                )
+                AnimatedVisibility(visible = showEndCalendar) {
+                    InlineCalendar(initial = (end as? RepeatEnd.OnDate)?.last ?: anchor.plusMonths(1), onPicked = {
+                        onChange(rule.withEnd(RepeatEnd.OnDate(it)), daysOff)
+                        showEndCalendar = false
+                    })
+                }
+                ChoiceLine(
+                    label = (end as? RepeatEnd.AfterTimes)?.let { pluralStringResource(R.plurals.repeat_end_times, it.times, it.times) }
+                        ?: stringResource(R.string.repeat_end_after),
+                    selected = end is RepeatEnd.AfterTimes,
+                    onClick = {
+                        showEndCalendar = false
+                        if (end !is RepeatEnd.AfterTimes) onChange(rule.withEnd(RepeatEnd.AfterTimes(DEFAULT_ROUNDS)), daysOff)
+                    },
+                )
+                if (end is RepeatEnd.AfterTimes) {
+                    Stepper(
+                        value = end.times,
+                        onChange = { onChange(rule.withEnd(RepeatEnd.AfterTimes(it)), daysOff) },
+                        range = 1..MOST_ROUNDS,
+                        lessLabel = stringResource(R.string.repeat_end_fewer),
+                        moreLabel = stringResource(R.string.repeat_end_more),
+                        modifier = Modifier.padding(start = ScreenPadding, bottom = RowGap / 2),
+                    )
+                }
             }
 
             Spacer(Modifier.height(RowGap))
@@ -491,6 +536,9 @@ fun RepeatSheet(
         }
     }
 }
+
+private const val DEFAULT_ROUNDS = 10
+private const val MOST_ROUNDS = 999
 
 /** A list where exactly one line is chosen, each line a full-width target. */
 @Composable

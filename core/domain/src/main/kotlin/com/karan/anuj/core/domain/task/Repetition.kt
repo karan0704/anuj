@@ -12,16 +12,48 @@ import java.time.temporal.TemporalAdjusters
 sealed interface Repetition {
     val every: Int
 
-    data class Daily(override val every: Int = 1) : Repetition
+    /** When the rhythm stops; by default it never does. */
+    val end: RepeatEnd
+
+    data class Daily(override val every: Int = 1, override val end: RepeatEnd = RepeatEnd.Never) : Repetition
 
     /** @property days the weekdays it falls on; empty means "the weekday it is currently due on" */
-    data class Weekly(override val every: Int = 1, val days: Set<DayOfWeek> = emptySet()) : Repetition
+    data class Weekly(override val every: Int = 1, val days: Set<DayOfWeek> = emptySet(), override val end: RepeatEnd = RepeatEnd.Never) : Repetition
 
     /** @property dayOfMonth 1–31; months that are shorter use their last day */
-    data class Monthly(override val every: Int = 1, val dayOfMonth: Int) : Repetition
+    data class Monthly(override val every: Int = 1, val dayOfMonth: Int, override val end: RepeatEnd = RepeatEnd.Never) : Repetition
 
     /** 29 February falls on the 28th in years that are not leap years. */
-    data class Yearly(override val every: Int = 1, val month: Int, val dayOfMonth: Int) : Repetition
+    data class Yearly(override val every: Int = 1, val month: Int, val dayOfMonth: Int, override val end: RepeatEnd = RepeatEnd.Never) : Repetition
+}
+
+/**
+ * When a repeating task stops coming round: never, after a last day, or
+ * after a number of rounds (done or missed, as both use a round up).
+ */
+sealed interface RepeatEnd {
+    data object Never : RepeatEnd
+
+    /** @property last the last day a round may fall on */
+    data class OnDate(val last: LocalDate) : RepeatEnd
+
+    /** @property times how many rounds there are in all */
+    data class AfterTimes(val times: Int) : RepeatEnd
+
+    /** Whether a round on [date] may still come, when [roundsSoFar] rounds have already been used up. */
+    fun allows(date: LocalDate, roundsSoFar: Int): Boolean = when (this) {
+        Never -> true
+        is OnDate -> date <= last
+        is AfterTimes -> roundsSoFar < times
+    }
+}
+
+/** The same rhythm with another end. */
+fun Repetition.withEnd(end: RepeatEnd): Repetition = when (this) {
+    is Repetition.Daily -> copy(end = end)
+    is Repetition.Weekly -> copy(end = end)
+    is Repetition.Monthly -> copy(end = end)
+    is Repetition.Yearly -> copy(end = end)
 }
 
 /** Moves a date forward to the first day that is not one of [daysOff]. */

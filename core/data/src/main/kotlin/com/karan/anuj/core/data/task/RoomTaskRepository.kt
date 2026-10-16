@@ -55,6 +55,10 @@ class RoomTaskRepository @Inject constructor(
         }
     }
 
+    override fun observeOccurrencesOf(taskId: TaskId): Flow<List<TaskOccurrence>> = onIo { dao ->
+        dao.observeOccurrencesOf(taskId.value).map { rows -> rows.map { it.toDomain() } }
+    }
+
     override fun observeOccurrencesBetween(fromMillis: Long, toMillis: Long): Flow<List<TaskOccurrence>> = onIo { dao ->
         dao.observeOccurrencesBetween(fromMillis, toMillis).map { rows -> rows.map { it.toDomain() } }
     }

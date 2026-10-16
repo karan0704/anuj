@@ -2,10 +2,12 @@ package com.karan.anuj.feature.task.common
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.karan.anuj.core.domain.task.CarryOverRule
 import com.karan.anuj.core.domain.task.Energy
 import com.karan.anuj.core.domain.task.Priority
+import com.karan.anuj.core.domain.task.RepeatEnd
 import com.karan.anuj.core.domain.task.Repetition
 import com.karan.anuj.core.ui.components.clockLabel
 import com.karan.anuj.feature.task.R
@@ -55,8 +57,19 @@ val Weekend: Set<DayOfWeek> = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
 @Composable
 fun repetitionLabel(rule: Repetition?, daysOff: Set<DayOfWeek>): String {
     if (rule == null) return stringResource(R.string.repeat_never)
+    val rhythm = rhythmLabel(rule, daysOff)
+    /** The end, when there is one, follows the rhythm: "Every day · until 5 Nov", "Every week · 10 times". */
+    return when (val end = rule.end) {
+        RepeatEnd.Never -> rhythm
+        is RepeatEnd.OnDate -> stringResource(R.string.repeat_with_end, rhythm, stringResource(R.string.repeat_end_until, end.last.format(DayFormat)))
+        is RepeatEnd.AfterTimes -> stringResource(R.string.repeat_with_end, rhythm, pluralStringResource(R.plurals.repeat_end_times, end.times, end.times))
+    }
+}
+
+@Composable
+private fun rhythmLabel(rule: Repetition, daysOff: Set<DayOfWeek>): String {
     /** "Every day except the weekend" has its own everyday name. */
-    if (rule == Repetition.Daily(1) && daysOff == Weekend) return stringResource(R.string.repeat_weekdays)
+    if (rule is Repetition.Daily && rule.every <= 1 && daysOff == Weekend) return stringResource(R.string.repeat_weekdays)
 
     val rhythm = when (rule) {
         is Repetition.Daily ->

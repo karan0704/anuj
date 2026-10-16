@@ -106,6 +106,9 @@ class FakeTaskRepository : TaskRepository {
     override fun observeOccurrencesBetween(fromMillis: Long, toMillis: Long) =
         rounds.map { list -> list.filter { it.at in fromMillis until toMillis } }
 
+    override fun observeOccurrencesOf(taskId: TaskId) =
+        rounds.map { list -> list.filter { it.taskId == taskId }.sortedWith(compareByDescending<TaskOccurrence> { it.date }.thenByDescending { it.at }) }
+
     override suspend fun addOccurrence(occurrence: TaskOccurrence) = rounds.update { it + occurrence }
     override suspend fun removeOccurrence(id: String) = rounds.update { list -> list.filterNot { it.id == id } }
 }

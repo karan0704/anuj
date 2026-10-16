@@ -387,4 +387,16 @@
     <string name="templates_add">Add selected</string>
     <string name="templates_skip">Skip</string>
     <string name="templates_sheet_title">Add a routine</string>
+    <string name="repeat_ends">Ends</string>
+    <string name="repeat_end_never">Never</string>
+    <string name="repeat_end_on_day">On a day</string>
+    <string name="repeat_end_until">until %1$s</string>
+    <string name="repeat_end_after">After a number of times</string>
+    <plurals name="repeat_end_times">
+        <item quantity="one">%1$d time</item>
+        <item quantity="other">%1$d times</item>
+    </plurals>
+    <string name="repeat_end_fewer">Fewer times</string>
+    <string name="repeat_end_more">More times</string>
+    <string name="repeat_with_end">%1$s · %2$s</string>
 </resources>

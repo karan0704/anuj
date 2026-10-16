@@ -104,6 +104,9 @@ abstract class TaskDao {
         insertTags(tags)
     }
 
+    @Query("SELECT * FROM task_occurrence WHERE taskId = :taskId ORDER BY day DESC, at DESC")
+    abstract fun observeOccurrencesOf(taskId: String): Flow<List<TaskOccurrenceEntity>>
+
     @Query("SELECT * FROM task_occurrence WHERE at >= :fromMillis AND at < :toMillis")
     abstract fun observeOccurrencesBetween(fromMillis: Long, toMillis: Long): Flow<List<TaskOccurrenceEntity>>
 

@@ -166,6 +166,39 @@ class TaskLifecycleTest {
     }
 
     @Test
+    fun `a repeat that ends after two rounds is finished for good by its second`() = runTest {
+        world.given("course", due = MONDAY, repetition = Repetition.Daily(end = RepeatEnd.AfterTimes(2)))
+
+        complete(TaskId("course"), today = MONDAY)
+        assertTrue(world.tasks.task("course").isOpen)
+        complete(TaskId("course"), today = MONDAY.plusDays(1))
+
+        assertTrue(world.tasks.task("course").isDone)
+        assertEquals(2, world.tasks.occurrences.size)
+    }
+
+    @Test
+    fun `a repeat that ends on a day stops after its last round, and undo brings it back`() = runTest {
+        world.given("course", due = MONDAY, repetition = Repetition.Daily(end = RepeatEnd.OnDate(MONDAY)))
+
+        val token = complete(TaskId("course"), today = MONDAY)
+        assertTrue(world.tasks.task("course").isDone)
+
+        undo(token!!)
+        assertTrue(world.tasks.task("course").isOpen)
+        assertTrue(world.tasks.occurrences.isEmpty())
+    }
+
+    @Test
+    fun `a repeat's end is kept in its stored text and read back`() {
+        val until = Repetition.Weekly(days = setOf(java.time.DayOfWeek.MONDAY), end = RepeatEnd.OnDate(MONDAY))
+        val times = Repetition.Monthly(dayOfMonth = 5, end = RepeatEnd.AfterTimes(3))
+        assertEquals(until, RepetitionCodec.decode(RepetitionCodec.encode(until)))
+        assertEquals(times, RepetitionCodec.decode(RepetitionCodec.encode(times)))
+        assertEquals(Repetition.Daily(), RepetitionCodec.decode("DAILY;1"))
+    }
+
+    @Test
     fun `a new round starts with every step beneath it reopened`() = runTest {
         world.given("routine", due = MONDAY, repetition = Repetition.Daily())
         world.given("step", parent = "routine", completedAt = 10)

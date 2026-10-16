@@ -13,15 +13,33 @@ import java.time.LocalDate
  */
 object RepetitionCodec {
 
-    fun encode(rule: Repetition?): String? = when (rule) {
-        null -> null
-        is Repetition.Daily -> "DAILY;${rule.every}"
-        is Repetition.Weekly -> "WEEKLY;${rule.every};${rule.days.sorted().joinToString(",") { it.name }}"
-        is Repetition.Monthly -> "MONTHLY;${rule.every};${rule.dayOfMonth}"
-        is Repetition.Yearly -> "YEARLY;${rule.every};${rule.month};${rule.dayOfMonth}"
+    /** The rhythm, then its end after a "|" when it has one: `DAILY;1|UNTIL;20400`, `WEEKLY;1;MONDAY|TIMES;10`. */
+    fun encode(rule: Repetition?): String? {
+        val rhythm = when (rule) {
+            null -> return null
+            is Repetition.Daily -> "DAILY;${rule.every}"
+            is Repetition.Weekly -> "WEEKLY;${rule.every};${rule.days.sorted().joinToString(",") { it.name }}"
+            is Repetition.Monthly -> "MONTHLY;${rule.every};${rule.dayOfMonth}"
+            is Repetition.Yearly -> "YEARLY;${rule.every};${rule.month};${rule.dayOfMonth}"
+        }
+        return when (val end = rule.end) {
+            RepeatEnd.Never -> rhythm
+            is RepeatEnd.OnDate -> "$rhythm|UNTIL;${end.last.toEpochDay()}"
+            is RepeatEnd.AfterTimes -> "$rhythm|TIMES;${end.times}"
+        }
     }
 
     fun decode(text: String?): Repetition? {
+        val rule = decodeRhythm(text?.substringBefore('|')) ?: return null
+        val end = text?.substringAfter('|', missingDelimiterValue = "")?.split(";").orEmpty()
+        return when (end.getOrNull(0)) {
+            "UNTIL" -> end.getOrNull(1)?.toLongOrNull()?.let { rule.withEnd(RepeatEnd.OnDate(LocalDate.ofEpochDay(it))) } ?: rule
+            "TIMES" -> end.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 }?.let { rule.withEnd(RepeatEnd.AfterTimes(it)) } ?: rule
+            else -> rule
+        }
+    }
+
+    private fun decodeRhythm(text: String?): Repetition? {
         val parts = text?.split(";") ?: return null
         val every = parts.getOrNull(1)?.toIntOrNull() ?: return null
         return when (parts[0]) {
