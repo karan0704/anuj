@@ -24,6 +24,7 @@
   Karan
   ```
 * **Never Commit Straight To `main`**: `main` only ever receives merged pull requests (the one exception was the first commit, which had to exist before any branch could). Work on a branch per phase or fix — `phase-<n>-<name>` (e.g. `phase-0-foundation`) or `fix/<short-name>` — push that branch, and open a pull request into `main`.
+* **State The Fact, Not Who Said It**: the body says what is true and what was found, never "Karan asked", "he decided", "as Karan agreed". Write "On QA, X showed as its own row", not "Karan saw X and chose to hide it". See `AGENTS.md`.
 * **Footer Metadata**:
   - `Branch: <Branch Name (e.g. main)>`
   - `Karan`
