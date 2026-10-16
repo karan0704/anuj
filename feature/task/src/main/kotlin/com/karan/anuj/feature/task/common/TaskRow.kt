@@ -1,5 +1,6 @@
 package com.karan.anuj.feature.task.common
 
+import android.view.SoundEffectConstants
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -53,6 +54,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.stringResource
@@ -266,7 +268,7 @@ private fun HeldRow(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(vertical = RowGap / 2),
+                .padding(vertical = if (LocalTaskLook.current.compact) TextGap else RowGap / 2),
             verticalArrangement = Arrangement.spacedBy(TextGap),
         ) {
             Text(
@@ -278,7 +280,8 @@ private fun HeldRow(
                 overflow = TextOverflow.Ellipsis,
             )
             /** What the task is about comes straight under its name, before the facts about it. */
-            if (task.description.isNotBlank()) {
+            /** Compact rows leave the description to the task's own screen. */
+            if (task.description.isNotBlank() && !LocalTaskLook.current.compact) {
                 Text(
                     text = task.description,
                     style = MaterialTheme.typography.bodyMedium,
@@ -342,6 +345,8 @@ fun TickCircle(done: Boolean, priority: Priority, label: String, onToggle: () ->
     val ring = priorityColour(priority)
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+    val look = LocalTaskLook.current
+    val view = LocalView.current
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -352,7 +357,8 @@ fun TickCircle(done: Boolean, priority: Priority, label: String, onToggle: () ->
                     onToggle()
                 } else if (!ticking) {
                     ticking = true
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (look.tickVibrate) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (look.tickSound) view.playSoundEffect(SoundEffectConstants.CLICK)
                     scope.launch {
                         delay(TICK_SHOWN_MILLIS)
                         onToggle()
@@ -491,8 +497,8 @@ fun TagDot(colorIndex: Int, modifier: Modifier = Modifier, size: Dp = 10.dp) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SwipeActions(
-    rightLabel: String,
-    onSwipeRight: () -> Unit,
+    rightLabel: String?,
+    onSwipeRight: (() -> Unit)?,
     modifier: Modifier = Modifier,
     leftLabel: String? = null,
     onSwipeLeft: (() -> Unit)? = null,
@@ -512,7 +518,7 @@ fun SwipeActions(
             val dragged = swipe[0]?.progress ?: 1f
             if (dragged >= farEnough) {
                 when (value) {
-                    SwipeToDismissBoxValue.StartToEnd -> currentRight()
+                    SwipeToDismissBoxValue.StartToEnd -> currentRight?.invoke()
                     SwipeToDismissBoxValue.EndToStart -> currentLeft?.invoke()
                     SwipeToDismissBoxValue.Settled -> Unit
                 }
@@ -528,10 +534,12 @@ fun SwipeActions(
      * labels painted behind the row are kept out of what is read aloud.
      */
     val rowActions = buildList {
-        add(CustomAccessibilityAction(rightLabel) {
-            currentRight();
-            true
-        })
+        if (rightLabel != null && onSwipeRight != null) {
+            add(CustomAccessibilityAction(rightLabel) {
+                currentRight?.invoke();
+                true
+            })
+        }
         if (leftLabel != null && onSwipeLeft != null) {
             add(CustomAccessibilityAction(leftLabel) {
                 currentLeft?.invoke();
@@ -543,6 +551,7 @@ fun SwipeActions(
     SwipeToDismissBox(
         state = state,
         modifier = modifier.semantics { customActions = rowActions },
+        enableDismissFromStartToEnd = onSwipeRight != null,
         enableDismissFromEndToStart = onSwipeLeft != null,
         backgroundContent = {
             Row(
@@ -555,7 +564,7 @@ fun SwipeActions(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(rightLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                Text(rightLabel.orEmpty(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
                 Text(leftLabel.orEmpty(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
             }
         },

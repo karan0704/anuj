@@ -155,6 +155,7 @@ data class TaskPreferences(
     val todayLook: TodayLook = TodayLook.TIMELINE,
     val sort: TaskSort = TaskSort.PRIORITY,
     val focus: FocusSettings = FocusSettings(),
+    val look: TaskLook = TaskLook(),
 ) {
     companion object {
         val DEFAULT_ESTIMATE_CHOICES: List<Int> = listOf(5, 15, 30, 60, 120)
@@ -173,4 +174,5 @@ interface TaskPreferencesRepository {
     suspend fun setTodayLook(look: TodayLook)
     suspend fun setSort(sort: TaskSort)
     suspend fun setFocus(settings: FocusSettings)
+    suspend fun setLook(look: TaskLook)
 }

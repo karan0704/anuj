@@ -28,11 +28,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.karan.anuj.core.domain.task.ChildProgress
 import com.karan.anuj.core.domain.task.ObserveTaskTreeUseCase
+import com.karan.anuj.core.domain.task.Priority
 import com.karan.anuj.core.domain.task.ReorderStepsUseCase
+import com.karan.anuj.core.domain.task.SwipeAction
 import com.karan.anuj.core.domain.task.Tag
 import com.karan.anuj.core.domain.task.TagActions
 import com.karan.anuj.core.domain.task.TagId
 import com.karan.anuj.core.domain.task.Task
+import com.karan.anuj.core.domain.task.TaskGroup
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.task.TaskNode
 import com.karan.anuj.core.domain.task.TaskPreferencesUseCase
@@ -44,18 +47,23 @@ import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.MoreRow
 import com.karan.anuj.core.ui.components.PickOne
+import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.ArrangeSheet
+import com.karan.anuj.feature.task.common.DateSheet
 import com.karan.anuj.feature.task.common.Day
 import com.karan.anuj.feature.task.common.DayClock
-import com.karan.anuj.feature.task.common.SwipeActions
 import com.karan.anuj.feature.task.common.TaskActions
 import com.karan.anuj.feature.task.common.TaskActionsViewModel
 import com.karan.anuj.feature.task.common.TaskRow
 import com.karan.anuj.feature.task.common.TaskSelection
+import com.karan.anuj.feature.task.common.TaskSwipes
 import com.karan.anuj.feature.task.common.UndoSnackbars
+import com.karan.anuj.feature.task.common.dateLabel
+import com.karan.anuj.feature.task.common.priorityLabel
 import com.karan.anuj.feature.task.templates.TemplateSheet
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,6 +87,7 @@ data class TaskTreeUiState(
     val tagFilter: TagId? = null,
     val showFinished: Boolean = false,
     val loaded: Boolean = false,
+    val group: TaskGroup = TaskGroup.NONE,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -124,6 +133,7 @@ class TaskTreeViewModel @Inject constructor(
                 tagFilter = chosen.tagFilter?.takeIf { tag -> tags.any { it.id == tag } },
                 showFinished = chosen.showFinished,
                 loaded = true,
+                group = prefs.look.group,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TaskTreeUiState(clock.day.value))
 
@@ -169,9 +179,14 @@ class LaterTasks internal constructor(
     private val selection: TaskSelection,
     private val open: Boolean,
     private val setOpen: (Boolean) -> Unit,
+    private val pickingDay: TaskId?,
+    private val pickDay: (TaskId?) -> Unit,
 ) {
     private val today get() = state.day.date
     private val tagsById = state.tags.associateBy { it.id }
+
+    /** Tag groups come in the order of their names. */
+    private val tagOrder = state.tags.sortedBy { it.name.lowercase() }.map { it.id }
 
     /**
      * Every task in the tree that can be seen, for doing one thing to several
@@ -220,7 +235,43 @@ class LaterTasks internal constructor(
                 )
             }
         }
-        items(rows, key = { it.task.id.value }) { node -> TaskLine(node, Modifier.animateItem()) }
+        val group = state.group
+        if (group == TaskGroup.NONE) {
+            items(rows, key = { it.task.id.value }) { node -> TaskLine(node, Modifier.animateItem()) }
+            return@with
+        }
+        /** Each task stays with its steps; the blocks are gathered under a heading per group, in the groups' own order. */
+        val blocks = mutableListOf<MutableList<TaskNode>>()
+        rows.forEach { node -> if (node.depth == 0 || blocks.isEmpty()) blocks += mutableListOf(node) else blocks.last() += node }
+        blocks.groupBy { groupKey(it.first().task, group) }.toSortedMap(compareBy { it.order }).forEach { (key, inGroup) ->
+            item(key = "group-${key.id}") { GroupHeading(key, Modifier.animateItem()) }
+            items(inGroup.flatten(), key = { it.task.id.value }) { node -> TaskLine(node, Modifier.animateItem()) }
+        }
+    }
+
+    /** Where a top-level task is gathered, and in what order the groups come. */
+    private data class GroupKey(val id: String, val order: Int, val day: LocalDate? = null, val priority: Priority? = null, val tag: String? = null)
+
+    private fun groupKey(task: Task, group: TaskGroup): GroupKey = when (group) {
+        TaskGroup.DAY -> task.dueDate?.let { GroupKey("day-$it", it.toEpochDay().toInt(), day = it) } ?: GroupKey("day-none", Int.MAX_VALUE)
+        TaskGroup.PRIORITY -> GroupKey("priority-${task.priority}", -task.priority.ordinal, priority = task.priority)
+        TaskGroup.TAG -> task.tagIds.mapNotNull(tagsById::get).minByOrNull { it.name.lowercase() }
+            ?.let { tag -> GroupKey("tag-${tag.id.value}", tagOrder.indexOf(tag.id), tag = tag.name) } ?: GroupKey("tag-none", Int.MAX_VALUE)
+        TaskGroup.NONE -> GroupKey("all", 0)
+    }
+
+    @Composable
+    private fun GroupHeading(key: GroupKey, modifier: Modifier) {
+        SectionTitle(
+            text = when {
+                key.day != null -> dateLabel(key.day, today)
+                key.priority != null -> if (key.priority == Priority.NONE) stringResource(R.string.group_no_priority) else priorityLabel(key.priority)
+                key.tag != null -> key.tag
+                key.id == "day-none" -> stringResource(R.string.task_no_date)
+                else -> stringResource(R.string.group_no_tag)
+            },
+            modifier = modifier,
+        )
     }
 
     /** The steps of a task shown above, when its arrow has been opened there. */
@@ -244,6 +295,8 @@ class LaterTasks internal constructor(
             tagsById = tagsById,
             onToggleDone = { if (node.task.isOpen) viewModel.complete(node.task) else viewModel.reopen(node.task.id) },
             onTomorrow = { viewModel.moveTo(node.task, today.plusDays(1), countsAsCarry = true) },
+            onPickDay = { pickDay(node.task.id) },
+            onDelete = { viewModel.delete(node.task) },
             onOpen = { if (selection.isActive) selection.toggle(node.task.id) else onOpenTask(node.task.id) },
             onToggleExpanded = { viewModel.toggleExpanded(node.task.id) },
             selected = node.task.id in selection,
@@ -300,6 +353,15 @@ class LaterTasks internal constructor(
     @Composable
     fun Sheets() {
         val closeSheet = { show(TreeOverlay.NONE) }
+        pickingDay?.let { id -> state.rows.firstOrNull { it.task.id == id }?.task }?.let { task ->
+            DateSheet(
+                title = stringResource(R.string.swipe_pick_day),
+                initial = task.dueDate ?: today.plusDays(1),
+                /** A day picked on purpose is a fresh start, so the carry count is not raised. */
+                onPicked = { viewModel.moveTo(task, it, countsAsCarry = false) },
+                onDismiss = { pickDay(null) },
+            )
+        }
         when (overlay) {
             TreeOverlay.NONE -> Unit
             TreeOverlay.TEMPLATES -> TemplateSheet(onDismiss = closeSheet)
@@ -357,14 +419,16 @@ fun rememberLaterTasks(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var overlay by rememberSaveable { mutableStateOf(TreeOverlay.NONE) }
     var laterOpen by rememberSaveable { mutableStateOf(false) }
-
+    var pickingDay by rememberSaveable { mutableStateOf<String?>(null) }
     LifecycleResumeEffect(Unit) {
         viewModel.refreshDay()
         onPauseOrDispose {}
     }
     UndoSnackbars(viewModel.undoable, snackbar, viewModel::undo)
 
-    return LaterTasks(state, viewModel, onOpenTask, overlay, { overlay = it }, selection, laterOpen) { laterOpen = it }
+    return LaterTasks(state, viewModel, onOpenTask, overlay, { overlay = it }, selection, laterOpen, { laterOpen = it }, pickingDay?.let(::TaskId)) {
+        pickingDay = it?.value
+    }
 }
 
 @Composable
@@ -384,6 +448,8 @@ private fun TreeRow(
     tagsById: Map<TagId, Tag>,
     onToggleDone: () -> Unit,
     onTomorrow: () -> Unit,
+    onPickDay: () -> Unit,
+    onDelete: () -> Unit,
     onOpen: () -> Unit,
     onToggleExpanded: () -> Unit,
     selected: Boolean,
@@ -412,11 +478,16 @@ private fun TreeRow(
      */
     Box(modifier = modifier) {
         if (node.task.isOpen && !selecting) {
-            SwipeActions(
-                rightLabel = stringResource(R.string.task_swipe_done),
-                onSwipeRight = onToggleDone,
-                leftLabel = stringResource(R.string.task_swipe_tomorrow),
-                onSwipeLeft = onTomorrow,
+            TaskSwipes(
+                onAction = { action ->
+                    when (action) {
+                        SwipeAction.DONE -> onToggleDone()
+                        SwipeAction.TOMORROW -> onTomorrow()
+                        SwipeAction.PICK_DAY -> onPickDay()
+                        SwipeAction.DELETE -> onDelete()
+                        SwipeAction.NOTHING -> Unit
+                    }
+                },
                 content = row,
             )
         } else {

@@ -66,6 +66,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -109,6 +110,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.karan.anuj.core.domain.task.Attachment
 import com.karan.anuj.core.domain.task.CarryOverRule
+import com.karan.anuj.core.domain.task.DetailPart
 import com.karan.anuj.core.domain.task.Energy
 import com.karan.anuj.core.domain.task.Note
 import com.karan.anuj.core.domain.task.OccurrenceOutcome
@@ -144,6 +146,7 @@ import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.CarryOverSheet
 import com.karan.anuj.feature.task.common.Day
 import com.karan.anuj.feature.task.common.DueSheet
+import com.karan.anuj.feature.task.common.LocalTaskLook
 import com.karan.anuj.feature.task.common.RepeatSheet
 import com.karan.anuj.feature.task.common.SwipeActions
 import com.karan.anuj.feature.task.common.TagsSheet
@@ -229,8 +232,9 @@ fun TaskDetailScreen(
                     )
                 }
             }
-            is TaskDetailUiState.Loaded ->
+            is TaskDetailUiState.Loaded -> CompositionLocalProvider(LocalTaskLook provides current.preferences.look) {
                 LoadedTask(current.detail, current.day, current.preferences, viewModel, snackbar, onBack, onOpenTask, onPlaySteps, extraFields, onFocus)
+            }
         }
     }
 }
@@ -318,61 +322,71 @@ private fun LoadedTask(
                 }
             }
 
-            /** What the task is about stands right under its name, written in place like the name. */
-            item(key = "description") {
-                InPlaceText(
-                    saved = task.description,
-                    hint = stringResource(R.string.detail_description_empty),
-                    style = MaterialTheme.typography.bodyLarge,
-                    singleLine = false,
-                    onSave = { text -> viewModel.update { it.copy(description = text.trim()) } },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = ScreenPadding + TickRoom, end = ScreenPadding, bottom = RowGap),
-                )
-            }
-            item(key = "chips") {
-                Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {
-                    DetailChips(
-                        due = dueLabel(task.dueDate, task.dueTime, today),
-                        repeat = task.repetition?.let { repetitionLabel(task.repetition, task.daysOff) },
-                        priority = task.priority,
-                        tags = detail.allTags.filter { it.id in task.tagIds }.joinToString(", ") { it.name },
-                        onDue = { sheet = DetailSheet.DUE },
-                        onRepeat = { sheet = DetailSheet.REPEAT },
-                        onPriority = { sheet = DetailSheet.PRIORITY },
-                        onTags = { sheet = DetailSheet.TAGS },
-                    )
-                    extraFields(task)
-                }
-            }
-
-            item(key = "steps-title") {
-                StepsTitle(
-                    /** Offered only while there is a step left to do. */
-                    onPlay = onPlaySteps?.takeIf { detail.children.any { it.isOpen } }?.let { play -> { play(task.id) } },
-                )
-            }
             /**
-             * The steps are one card holding a short line each, with the place to
-             * add one as its last line. They are a list to tick through and not
-             * values of the task, so they are not drawn as the fields above are.
+             * The parts in the order set in Settings, any hidden part left out.
+             * Chip parts next to each other share one line of chips.
              */
-            item(key = "steps") {
-                StepsCard(
-                    steps = detail.children,
-                    detailOf = { step ->
-                        listOfNotNull(
-                            dueLabel(step.dueDate, step.dueTime, today),
-                            detail.childProgress[step.id]?.let { stringResource(R.string.task_progress, it.done, it.total) },
-                        ).joinToString(" · ")
-                    },
-                    onToggleDone = { step -> if (step.isOpen) viewModel.complete(step) else viewModel.reopen(step.id) },
-                    onRemove = viewModel::delete,
-                    onOpen = { onOpenTask(it.id) },
-                    onReorder = viewModel::putStepsInOrder,
-                    onAdd = viewModel::addStep,
-                )
+            val parts = preferences.look.parts
+            val runs = mutableListOf<MutableList<DetailPart>>()
+            parts.forEach { part -> if (part.isChip && runs.lastOrNull()?.firstOrNull()?.isChip == true) runs.last() += part else runs += mutableListOf(part) }
+            runs.forEach { run ->
+                when (val first = run.first()) {
+                    DetailPart.DESCRIPTION -> item(key = "description") {
+                        InPlaceText(
+                            saved = task.description,
+                            hint = stringResource(R.string.detail_description_empty),
+                            style = MaterialTheme.typography.bodyLarge,
+                            singleLine = false,
+                            onSave = { text -> viewModel.update { it.copy(description = text.trim()) } },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = ScreenPadding + TickRoom, end = ScreenPadding, bottom = RowGap),
+                        )
+                    }
+                    DetailPart.REMINDER_AND_PLACE -> item(key = "reminder-place") { Column { extraFields(task) } }
+                    DetailPart.STEPS -> {
+                        item(key = "steps-title") {
+                            StepsTitle(
+                                /** Offered only while there is a step left to do. */
+                                onPlay = onPlaySteps?.takeIf { detail.children.any { it.isOpen } }?.let { play -> { play(task.id) } },
+                            )
+                        }
+                        /**
+                         * The steps are one card holding a short line each, with the place to
+                         * add one as its last line. They are a list to tick through and not
+                         * values of the task, so they are not drawn as the fields above are.
+                         */
+                        item(key = "steps") {
+                            StepsCard(
+                                steps = detail.children,
+                                detailOf = { step ->
+                                    listOfNotNull(
+                                        dueLabel(step.dueDate, step.dueTime, today),
+                                        detail.childProgress[step.id]?.let { stringResource(R.string.task_progress, it.done, it.total) },
+                                    ).joinToString(" · ")
+                                },
+                                onToggleDone = { step -> if (step.isOpen) viewModel.complete(step) else viewModel.reopen(step.id) },
+                                onRemove = viewModel::delete,
+                                onOpen = { onOpenTask(it.id) },
+                                onReorder = viewModel::putStepsInOrder,
+                                onAdd = viewModel::addStep,
+                            )
+                        }
+                    }
+                    else -> item(key = "chips-${first.name}") {
+                        DetailChips(
+                            shown = run,
+                            due = dueLabel(task.dueDate, task.dueTime, today),
+                            repeat = task.repetition?.let { repetitionLabel(task.repetition, task.daysOff) },
+                            priority = task.priority,
+                            tags = detail.allTags.filter { it.id in task.tagIds }.joinToString(", ") { it.name },
+                            onDue = { sheet = DetailSheet.DUE },
+                            onRepeat = { sheet = DetailSheet.REPEAT },
+                            onPriority = { sheet = DetailSheet.PRIORITY },
+                            onTags = { sheet = DetailSheet.TAGS },
+                        )
+                    }
+                }
             }
 
             /** Notes and photos already on the task are shown; the buttons that add them are in the dock. */
@@ -836,6 +850,7 @@ private fun InPlaceText(saved: String, hint: String, style: TextStyle, singleLin
  */
 @Composable
 private fun DetailChips(
+    shown: List<DetailPart>,
     due: String?,
     repeat: String?,
     priority: Priority,
@@ -852,16 +867,21 @@ private fun DetailChips(
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = ScreenPadding),
     ) {
-        DetailChip(due ?: stringResource(R.string.task_no_date), Icons.Filled.Event, set = due != null, onClick = onDue)
-        DetailChip(repeat ?: stringResource(R.string.detail_repeat), Icons.Filled.Repeat, set = repeat != null, onClick = onRepeat)
-        DetailChip(
-            if (priority == Priority.NONE) stringResource(R.string.detail_priority) else priorityLabel(priority),
-            Icons.Filled.Flag,
-            set = priority != Priority.NONE,
-            tint = priorityColour(priority).takeIf { priority != Priority.NONE },
-            onClick = onPriority,
-        )
-        DetailChip(tags.ifEmpty { stringResource(R.string.detail_tags) }, Icons.AutoMirrored.Filled.Label, set = tags.isNotEmpty(), onClick = onTags)
+        shown.forEach { part ->
+            when (part) {
+                DetailPart.WHEN -> DetailChip(due ?: stringResource(R.string.task_no_date), Icons.Filled.Event, set = due != null, onClick = onDue)
+                DetailPart.REPEAT -> DetailChip(repeat ?: stringResource(R.string.detail_repeat), Icons.Filled.Repeat, set = repeat != null, onClick = onRepeat)
+                DetailPart.PRIORITY -> DetailChip(
+                    if (priority == Priority.NONE) stringResource(R.string.detail_priority) else priorityLabel(priority),
+                    Icons.Filled.Flag,
+                    set = priority != Priority.NONE,
+                    tint = priorityColour(priority).takeIf { priority != Priority.NONE },
+                    onClick = onPriority,
+                )
+                DetailPart.TAGS -> DetailChip(tags.ifEmpty { stringResource(R.string.detail_tags) }, Icons.AutoMirrored.Filled.Label, set = tags.isNotEmpty(), onClick = onTags)
+                else -> Unit
+            }
+        }
     }
 }
 

@@ -168,6 +168,7 @@ class FakeTaskPreferences(initial: TaskPreferences = TaskPreferences()) : TaskPr
     override suspend fun setTodayLook(look: TodayLook) = state.update { it.copy(todayLook = look) }
     override suspend fun setSort(sort: TaskSort) = state.update { it.copy(sort = sort) }
     override suspend fun setFocus(settings: FocusSettings) = state.update { it.copy(focus = settings) }
+    override suspend fun setLook(look: TaskLook) = state.update { it.copy(look = look) }
 }
 
 /** Everything a task use-case test needs, wired together. */

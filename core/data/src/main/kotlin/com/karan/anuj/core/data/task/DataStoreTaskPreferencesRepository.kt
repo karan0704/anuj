@@ -11,6 +11,7 @@ import com.karan.anuj.core.domain.task.CarryOverCodec
 import com.karan.anuj.core.domain.task.CarryOverRule
 import com.karan.anuj.core.domain.task.DayParts
 import com.karan.anuj.core.domain.task.FocusSettings
+import com.karan.anuj.core.domain.task.TaskLook
 import com.karan.anuj.core.domain.task.TaskPreferences
 import com.karan.anuj.core.domain.task.TaskPreferencesRepository
 import com.karan.anuj.core.domain.task.TaskSort
@@ -47,6 +48,7 @@ class DataStoreTaskPreferencesRepository @Inject constructor(
                 todayLook = TodayLook.entries.firstOrNull { it.name == prefs[TODAY_LOOK] } ?: defaults.todayLook,
                 sort = TaskSort.entries.firstOrNull { it.name == prefs[SORT] } ?: defaults.sort,
                 focus = FocusSettings.decode(prefs[FOCUS]),
+                look = TaskLook.decode(prefs[LOOK]),
             )
         }
         .distinctUntilChanged()
@@ -76,6 +78,10 @@ class DataStoreTaskPreferencesRepository @Inject constructor(
         context.taskPreferencesStore.edit { it[SORT] = sort.name }
     }
 
+    override suspend fun setLook(look: TaskLook) {
+        context.taskPreferencesStore.edit { it[LOOK] = TaskLook.encode(look) }
+    }
+
     override suspend fun setFocus(settings: FocusSettings) {
         context.taskPreferencesStore.edit { it[FOCUS] = FocusSettings.encode(settings) }
     }
@@ -99,6 +105,7 @@ class DataStoreTaskPreferencesRepository @Inject constructor(
         val TODAY_LOOK = stringPreferencesKey("today_look")
         val SORT = stringPreferencesKey("sort")
         val FOCUS = stringPreferencesKey("focus")
+        val LOOK = stringPreferencesKey("look")
         const val SEPARATOR = ","
         const val MINUTES_PER_DAY = 24 * 60
     }

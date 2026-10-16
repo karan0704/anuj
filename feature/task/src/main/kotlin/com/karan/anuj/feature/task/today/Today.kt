@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,9 +52,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.karan.anuj.core.domain.task.DoneEntry
 import com.karan.anuj.core.domain.task.ObserveTodayUseCase
+import com.karan.anuj.core.domain.task.SwipeAction
 import com.karan.anuj.core.domain.task.Task
 import com.karan.anuj.core.domain.task.TaskId
+import com.karan.anuj.core.domain.task.TaskLook
 import com.karan.anuj.core.domain.task.TaskPreferencesUseCase
+import com.karan.anuj.core.domain.task.TasksSection
 import com.karan.anuj.core.domain.task.TodayItem
 import com.karan.anuj.core.domain.task.TodayLook
 import com.karan.anuj.core.domain.task.TodayTasks
@@ -76,13 +80,14 @@ import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.DateSheet
 import com.karan.anuj.feature.task.common.Day
 import com.karan.anuj.feature.task.common.DayClock
+import com.karan.anuj.feature.task.common.LocalTaskLook
 import com.karan.anuj.feature.task.common.NowMark
 import com.karan.anuj.feature.task.common.SelectionBar
-import com.karan.anuj.feature.task.common.SwipeActions
 import com.karan.anuj.feature.task.common.TaskActions
 import com.karan.anuj.feature.task.common.TaskActionsViewModel
 import com.karan.anuj.feature.task.common.TaskRow
 import com.karan.anuj.feature.task.common.TaskSelection
+import com.karan.anuj.feature.task.common.TaskSwipes
 import com.karan.anuj.feature.task.common.TimeSlot
 import com.karan.anuj.feature.task.common.TimelineNow
 import com.karan.anuj.feature.task.common.TimelineSpot
@@ -107,6 +112,7 @@ data class TodayUiState(
     val day: Day,
     val tasks: TodayTasks?,
     val look: TodayLook = TodayLook.TIMELINE,
+    val taskLook: TaskLook = TaskLook(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -123,7 +129,7 @@ class TodayViewModel @Inject constructor(
         .flatMapLatest { day ->
             observeToday(day.date, day.startMillis, day.endMillis).map { TodayUiState(day, it) }
         }
-        .combine(preferences.observe()) { state, prefs -> state.copy(look = prefs.todayLook) }
+        .combine(preferences.observe()) { state, prefs -> state.copy(look = prefs.todayLook, taskLook = prefs.look) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState(clock.day.value, null))
 
     fun refreshDay() = clock.refresh()
@@ -192,12 +198,16 @@ fun TasksScreen(
     /** A tap opens a task, except while rows are being selected, when it adds the row or takes it out. */
     val tapped: (TaskId) -> Unit = { id -> if (selection.isActive) selection.toggle(id) else onOpenTask(id) }
 
+    val hidden = state.taskLook.hiddenSections
+    CompositionLocalProvider(LocalTaskLook provides state.taskLook) {
     Box(modifier = modifier.fillMaxSize()) {
         val todayTasks = tasks?.let { all -> (all.needsDecision + all.due).map { it.task } }.orEmpty()
         val shownToday = todayTasks.map { it.id }.toSet()
         OneHandList(
             top = header,
-            title = stringResource(R.string.tasks_title),
+            /** The title says how many are overdue, so they are seen without scrolling to them. */
+            title = tasks?.needsDecision?.size?.takeIf { it > 0 }?.let { stringResource(R.string.tasks_title_overdue, it) }
+                ?: stringResource(R.string.tasks_title),
             search = BarSearch(
                 query = searchText,
                 onChange = { searchText = it },
@@ -250,7 +260,7 @@ fun TasksScreen(
             }
 
             /** Tasks whose day has passed: one heading with their count and one "Reschedule" for them all, not a prompt under every row. */
-            if (tasks != null && tasks.needsDecision.isNotEmpty()) {
+            if (tasks != null && tasks.needsDecision.isNotEmpty() && TasksSection.OVERDUE !in hidden) {
                 item(key = "decide-title") {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.animateItem()) {
                         SectionTitle(stringResource(R.string.today_overdue_title, tasks.needsDecision.size), modifier = Modifier.weight(1f))
@@ -294,6 +304,11 @@ fun TasksScreen(
                             stepsArrow = later.stepsArrow(item.task.id),
                             onDone = { viewModel.complete(item.task) },
                             onTomorrow = { viewModel.moveTo(item.task, today.plusDays(1), countsAsCarry = true) },
+                            onPickDay = {
+                                overlayTaskId = item.task.id.value
+                                overlay = TodayOverlay.RESCHEDULE
+                            },
+                            onDelete = { viewModel.delete(item.task) },
                             onOpen = { tapped(item.task.id) },
                             selected = item.task.id in selection,
                             selecting = selection.isActive,
@@ -332,9 +347,9 @@ fun TasksScreen(
             }
 
             todayRows()
-            later.rows(this, shownAbove = shownToday)
+            if (TasksSection.LATER !in hidden) later.rows(this, shownAbove = shownToday)
 
-            if (tasks != null && tasks.done.isNotEmpty()) {
+            if (tasks != null && tasks.done.isNotEmpty() && TasksSection.DONE !in hidden) {
                 item(key = "done-title") {
                     DoneHeader(count = tasks.done.size, expanded = showDone, onToggle = { showDone = !showDone }, modifier = Modifier.animateItem())
                 }
@@ -366,6 +381,7 @@ fun TasksScreen(
                     .padding(ScreenPadding),
             )
         }
+    }
     }
 
     later.Sheets()
@@ -457,6 +473,8 @@ private fun DueRow(
     today: LocalDate,
     onDone: () -> Unit,
     onTomorrow: () -> Unit,
+    onPickDay: () -> Unit,
+    onDelete: () -> Unit,
     onOpen: () -> Unit,
     onStuck: () -> Unit,
     selected: Boolean,
@@ -484,11 +502,16 @@ private fun DueRow(
         if (selecting) {
             row()
         } else {
-            SwipeActions(
-                rightLabel = stringResource(R.string.task_swipe_done),
-                onSwipeRight = onDone,
-                leftLabel = stringResource(R.string.task_swipe_tomorrow),
-                onSwipeLeft = onTomorrow,
+            TaskSwipes(
+                onAction = { action ->
+                    when (action) {
+                        SwipeAction.DONE -> onDone()
+                        SwipeAction.TOMORROW -> onTomorrow()
+                        SwipeAction.PICK_DAY -> onPickDay()
+                        SwipeAction.DELETE -> onDelete()
+                        SwipeAction.NOTHING -> Unit
+                    }
+                },
                 content = row,
             )
         }

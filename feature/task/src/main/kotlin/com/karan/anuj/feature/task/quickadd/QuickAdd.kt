@@ -107,6 +107,10 @@ class QuickAddViewModel @Inject constructor(
     preferences: TaskPreferencesUseCase,
 ) : ViewModel() {
 
+    /** Whether Settings says a new task starts on today. */
+    val newTaskToday: StateFlow<Boolean> =
+        preferences.observe().map { it.look.newTaskToday }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     /** The user's own clock times for "Morning" and the rest, so the time offered here means what it means on a task. */
     val dayParts: StateFlow<DayParts> =
         preferences.observe().map { it.dayParts }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DayParts())
@@ -258,6 +262,13 @@ fun QuickAddSheet(
 
     LaunchedEffect(Unit) { viewModel.loadSuggestions() }
 
+    /** A plain new task, with no day handed in, starts on today when Settings says so; the day can still be changed. */
+    val startToday by viewModel.newTaskToday.collectAsStateWithLifecycle()
+    var dayChosen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(startToday) {
+        if (startToday && !dayChosen && defaultDate == null && parentId == null && kind == AddKind.TASK) dateDay = today.toEpochDay()
+    }
+
     AnujBottomSheet(
         onDismiss = onDismiss,
         title = stringResource(
@@ -295,7 +306,12 @@ fun QuickAddSheet(
              */
             AddKind.TASK -> FieldGroup(
                 lines = listOf(
-                    { DayField(date = date, today = today, onChange = { dateDay = it?.toEpochDay() }, card = false) },
+                    {
+                        DayField(date = date, today = today, onChange = {
+                            dayChosen = true
+                            dateDay = it?.toEpochDay()
+                        }, card = false)
+                    },
                     {
                         TimeField(
                             time = time,
