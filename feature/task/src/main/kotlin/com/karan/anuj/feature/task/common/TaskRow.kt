@@ -1,7 +1,8 @@
 package com.karan.anuj.feature.task.common
 
-import com.karan.anuj.core.ui.components.PressShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -20,7 +21,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,8 +38,11 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +50,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.stringResource
@@ -73,6 +82,8 @@ import com.karan.anuj.core.ui.components.fieldCard
 import com.karan.anuj.feature.task.R
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** How far each level of the tree is pushed in. */
 private val IndentStep: Dp = 20.dp
@@ -111,7 +122,7 @@ private fun lengthHeight(minutes: Int?): Dp =
     if (minutes == null) MinTouchTarget else (TimelineMinute * minutes).coerceIn(MinTouchTarget, TimelineTallest)
 
 /** The tick box and the timeline mark take the same room, so a name starts at the same place in either kind of row. */
-private val TickRoom: Dp = 48.dp
+internal val TickRoom: Dp = 48.dp
 
 /**
  * One task in any list.
@@ -236,11 +247,7 @@ private fun HeldRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (timeline == null) {
-            Checkbox(
-                checked = task.isDone,
-                onCheckedChange = { onToggleDone() },
-                modifier = Modifier.semantics { contentDescription = checkLabel },
-            )
+            TickCircle(done = task.isDone, priority = task.priority, label = checkLabel, onToggle = onToggleDone)
         } else {
             /** The mark is the tick box of a timeline row: a ring while the task is open, filled once it is done. */
             Box(
@@ -320,6 +327,78 @@ private fun HeldRow(
         trailing?.invoke()
     }
 }
+
+/**
+ * The round tick box of a task, ringed in the colour of its priority. A tap
+ * fills it with a tick that springs in, and only then is the task marked
+ * done, so the tick is seen before the row moves away. Taking a tick off
+ * happens at once.
+ */
+@Composable
+fun TickCircle(done: Boolean, priority: Priority, label: String, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    var ticking by remember(done) { mutableStateOf(false) }
+    val filled = done || ticking
+    val fill by animateFloatAsState(if (filled) 1f else 0f, animationSpec = spring(dampingRatio = TICK_BOUNCE, stiffness = Spring.StiffnessMediumLow), label = "tick")
+    val ring = priorityColour(priority)
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(TickRoom)
+            .clip(CircleShape)
+            .toggleable(value = filled, role = Role.Checkbox, onValueChange = {
+                if (done) {
+                    onToggle()
+                } else if (!ticking) {
+                    ticking = true
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    scope.launch {
+                        delay(TICK_SHOWN_MILLIS)
+                        onToggle()
+                    }
+                }
+            })
+            .semantics { contentDescription = label },
+    ) {
+        Canvas(Modifier.size(TickCircleSize)) {
+            val stroke = TickStroke.toPx()
+            drawCircle(ring, radius = (size.minDimension - stroke) / 2, style = Stroke(stroke))
+            if (fill > 0f) drawCircle(ring, radius = size.minDimension / 2 * fill.coerceAtMost(1f))
+        }
+        if (fill > 0f) {
+            Icon(
+                Icons.Filled.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.surface,
+                modifier = Modifier
+                    .size(TickMarkSize)
+                    .graphicsLayer {
+                        scaleX = fill
+                        scaleY = fill
+                    },
+            )
+        }
+    }
+}
+
+/** The colour a task's priority is shown in: red for high, amber for medium, the main colour for low, grey for none. */
+@Composable
+fun priorityColour(priority: Priority): Color = when (priority) {
+    Priority.HIGH -> MaterialTheme.colorScheme.error
+    Priority.MEDIUM -> MediumPriority
+    Priority.LOW -> MaterialTheme.colorScheme.primary
+    Priority.NONE -> MaterialTheme.colorScheme.outline
+}
+
+private val MediumPriority = Color(0xFFE8A317)
+private val TickCircleSize = 22.dp
+private val TickMarkSize = 16.dp
+private val TickStroke = 2.dp
+private const val TICK_BOUNCE = 0.55f
+
+/** How long the filled tick is shown before the task is marked done and its row moves away. */
+private const val TICK_SHOWN_MILLIS = 280L
 
 /**
  * "Now" as a line of its own on the timeline, between the task just past

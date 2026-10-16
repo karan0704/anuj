@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -45,12 +46,14 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -61,11 +64,14 @@ private val SheetEdge: Dp = 20.dp
 private val HandleWidth: Dp = 36.dp
 private val HandleHeight: Dp = 4.dp
 
-/** A sheet let go this far down, as a share of its own height, closes; less than that and it comes back up. */
-private const val CLOSES_PAST = 0.3f
+/** A sheet let go this far down, as a share of its own height, closes; less than that and it comes back up. A short pull is enough, as in Discord. */
+private const val CLOSES_PAST = 0.2f
 
-/** A flick down at least this fast, in pixels a second, closes the sheet from wherever it is. */
-private const val CLOSING_FLICK = 1_200f
+/** A flick down at least this fast, in pixels a second, closes the sheet from wherever it is; a light flick is enough. */
+private const val CLOSING_FLICK = 700f
+
+/** How dark the shade behind a fully open sheet is; it lightens as the sheet goes down. */
+private const val SHADE_ALPHA = 0.4f
 
 /** How much of a pull is followed once the sheet is already fully up, so it gives a little and no more. */
 private const val PULL_PAST_TOP = 0.25f
@@ -78,8 +84,13 @@ private const val PULL_PAST_TOP = 0.25f
  */
 private val SheetSpring = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium, visibilityThreshold = 1f)
 
-/** Going away needs no bounce at the end: nothing is left on the screen to bounce. */
-private val LeavingSpring = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium, visibilityThreshold = 1f)
+/**
+ * Going away is quick, about 150 to 200 ms, and has no bounce at the end:
+ * nothing is left on the screen to bounce. A slow close is felt as the
+ * whole app being slow.
+ */
+private val LeavingSpring = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = LEAVING_STIFFNESS, visibilityThreshold = 1f)
+private const val LEAVING_STIFFNESS = 3_000f
 
 /**
  * Where the sheet is, and the ways it moves. [down] is how far the sheet
@@ -169,15 +180,24 @@ fun AnujBottomSheet(
         motion.down.animateTo(0f, SheetSpring)
     }
 
+    val shade = MaterialTheme.colorScheme.scrim
     Dialog(
         onDismissRequest = motion::close,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        /** The window's own shade cannot follow the sheet, so it is turned off and the sheet draws its own. */
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect { window?.setDimAmount(0f) }
         Box(modifier = Modifier.fillMaxSize()) {
-            /** Everything round the sheet closes it when tapped. */
+            /** Everything round the sheet closes it when tapped. Its shade lightens as the sheet is pulled down and goes with it. */
             Box(
                 Modifier
                     .fillMaxSize()
+                    .drawBehind {
+                        val height = motion.height.takeIf { it > 0 } ?: return@drawBehind
+                        val shown = (1f - motion.down.value / height).coerceIn(0f, 1f)
+                        drawRect(shade.copy(alpha = SHADE_ALPHA * shown))
+                    }
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = motion::close),
             )
             Surface(

@@ -1,6 +1,6 @@
 package com.karan.anuj.feature.task.tree
 
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -13,7 +13,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,13 +41,10 @@ import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.MoreRow
 import com.karan.anuj.core.ui.components.PickOne
-import com.karan.anuj.core.ui.components.ScreenPadding
-import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.Day
 import com.karan.anuj.feature.task.common.DayClock
 import com.karan.anuj.feature.task.common.SwipeActions
-import com.karan.anuj.feature.task.common.TagDot
 import com.karan.anuj.feature.task.common.TaskActions
 import com.karan.anuj.feature.task.common.TaskActionsViewModel
 import com.karan.anuj.feature.task.common.TaskRow
@@ -187,6 +183,7 @@ class LaterTasks internal constructor(
             item(key = "later-title") {
                 val count = rows.count { it.depth == 0 }
                 MoreRow(
+                    modifier = Modifier.animateItem(),
                     label = stringResource(R.string.tasks_later),
                     summary = pluralStringResource(R.plurals.tasks_later_count, count, count),
                     expanded = shown,
@@ -206,13 +203,13 @@ class LaterTasks internal constructor(
                 )
             }
         }
-        items(rows, key = { it.task.id.value }) { node -> TaskLine(node) }
+        items(rows, key = { it.task.id.value }) { node -> TaskLine(node, Modifier.animateItem()) }
     }
 
     /** The steps of a task shown above, when its arrow has been opened there. */
     /** @param shownAbove tasks already in today's list; a step among them is not drawn a second time under its task */
     fun stepsOf(scope: LazyListScope, id: TaskId, shownAbove: Set<TaskId>) = with(scope) {
-        items(state.rows.under(id).without(shownAbove), key = { it.task.id.value }) { node -> TaskLine(node) }
+        items(state.rows.under(id).without(shownAbove), key = { it.task.id.value }) { node -> TaskLine(node, Modifier.animateItem()) }
     }
 
     /** The arrow that opens a task's steps, for a task shown above; null when it has none. */
@@ -222,8 +219,9 @@ class LaterTasks internal constructor(
     }
 
     @Composable
-    private fun TaskLine(node: TaskNode) {
+    private fun TaskLine(node: TaskNode, modifier: Modifier = Modifier) {
         TreeRow(
+            modifier = modifier,
             node = node,
             state = state,
             tagsById = tagsById,
@@ -360,6 +358,7 @@ private fun TreeRow(
     selected: Boolean,
     selecting: Boolean,
     onHold: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val expandArrow: @Composable () -> Unit = { ExpandArrow(node, onToggleExpanded) }
     val row: @Composable () -> Unit = {
@@ -380,15 +379,17 @@ private fun TreeRow(
      * Only an open task can be swiped; a finished one has nothing left to finish or postpone.
      * While rows are being selected nothing is swiped, so a drag cannot finish a task by accident.
      */
-    if (node.task.isOpen && !selecting) {
-        SwipeActions(
-            rightLabel = stringResource(R.string.task_swipe_done),
-            onSwipeRight = onToggleDone,
-            leftLabel = stringResource(R.string.task_swipe_tomorrow),
-            onSwipeLeft = onTomorrow,
-            content = row,
-        )
-    } else {
-        row()
+    Box(modifier = modifier) {
+        if (node.task.isOpen && !selecting) {
+            SwipeActions(
+                rightLabel = stringResource(R.string.task_swipe_done),
+                onSwipeRight = onToggleDone,
+                leftLabel = stringResource(R.string.task_swipe_tomorrow),
+                onSwipeLeft = onTomorrow,
+                content = row,
+            )
+        } else {
+            row()
+        }
     }
 }

@@ -1,7 +1,9 @@
 package com.karan.anuj.feature.task.common
 
-import com.karan.anuj.core.ui.components.PressShape
+import android.text.format.DateFormat
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -22,26 +25,30 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -51,14 +58,15 @@ import com.karan.anuj.core.domain.task.CarryOverRule
 import com.karan.anuj.core.domain.task.DayParts
 import com.karan.anuj.core.domain.task.Repetition
 import com.karan.anuj.core.ui.components.AnujBottomSheet
+import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.ChoiceLineHeight
 import com.karan.anuj.core.ui.components.ClockDialog
-import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.PickField
+import com.karan.anuj.core.ui.components.PressShape
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
-import com.karan.anuj.core.ui.components.SmallAction
+import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.Stepper
 import com.karan.anuj.core.ui.components.WheelPicker
 import com.karan.anuj.core.ui.components.glideScroll
@@ -69,6 +77,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlinx.coroutines.flow.drop
 
 /**
  * The sheets and dialogs a task's values are chosen with. Each offers the
@@ -81,28 +92,73 @@ import java.time.ZoneOffset
  * as [DayParts] and changed in Settings.
  */
 
+/**
+ * A month calendar drawn inside the sheet it is in, never as a window over
+ * it. Tapping a day picks it at once.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DatePickDialog(initial: LocalDate, onPicked: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+fun InlineCalendar(initial: LocalDate, onPicked: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
     /** The picker works in UTC midnights, so the date goes in and comes out through UTC and never shifts by a day. */
-    val state = rememberDatePickerState(
-        initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+    val state = rememberDatePickerState(initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+    val picked by rememberUpdatedState(onPicked)
+    LaunchedEffect(state) {
+        snapshotFlow { state.selectedDateMillis }.drop(1).collect { millis ->
+            millis?.let { picked(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
+        }
+    }
+    DatePicker(
+        state = state,
+        title = null,
+        headline = null,
+        showModeToggle = false,
+        colors = DatePickerDefaults.colors(containerColor = Color.Transparent),
+        modifier = modifier,
     )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    state.selectedDateMillis?.let {
-                        onPicked(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())
-                    }
-                    onDismiss()
-                },
-            ) { Text(stringResource(R.string.task_ok)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.task_cancel)) } },
+}
+
+/**
+ * A time on two wheels side by side, hours and minutes, in the phone's own
+ * 12- or 24-hour style. Minutes go in fives; a minute set elsewhere that is
+ * not a five stays on the wheel.
+ */
+@Composable
+fun ClockWheels(time: LocalTime, onChange: (LocalTime) -> Unit, modifier: Modifier = Modifier) {
+    val twentyFour = DateFormat.is24HourFormat(LocalContext.current)
+    val hourFormat = remember(twentyFour) { DateTimeFormatter.ofPattern(if (twentyFour) "HH" else "h a", Locale.getDefault()) }
+    val minutes = remember(time.minute) { ((0 until MINUTES_IN_HOUR step MINUTE_STEP).toList() + time.minute).distinct().sorted() }
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RowGap)) {
+        WheelPicker(
+            options = (0 until HOURS_IN_DAY).toList(),
+            selected = time.hour,
+            label = { LocalTime.of(it, 0).format(hourFormat) },
+            onSelect = { onChange(time.withHour(it)) },
+            modifier = Modifier.weight(1f),
+        )
+        WheelPicker(
+            options = minutes,
+            selected = time.minute,
+            label = { "%02d".format(it) },
+            onSelect = { onChange(time.withMinute(it)) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+private const val HOURS_IN_DAY = 24
+private const val MINUTES_IN_HOUR = 60
+private const val MINUTE_STEP = 5
+
+/** A row of quick answers, the chosen one filled, scrolling sideways when it does not fit. */
+@Composable
+private fun <T> QuickChoices(options: List<T>, selected: (T) -> Boolean, label: @Composable (T) -> String, onPick: (T) -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(ChipSpacing),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
     ) {
-        DatePicker(state = state)
+        options.forEach { option ->
+            FilterChip(selected = selected(option), onClick = { onPick(option) }, label = { Text(label(option)) })
+        }
     }
 }
 
@@ -121,37 +177,6 @@ fun TimePickDialog(initial: LocalTime, onPicked: (LocalTime) -> Unit, onDismiss:
 
 /** One day on the wheel of days: a named day, a day picked from the calendar, or none. */
 private data class DayChoice(val date: LocalDate?, val label: String)
-
-/**
- * The day, on a wheel: the near days by name and "No date" where allowed.
- * Any other day is picked from the calendar behind "Pick a date", and is
- * then a line of the wheel too, so the current choice is always on it.
- */
-@Composable
-fun DayPick(
-    date: LocalDate?,
-    today: LocalDate,
-    onChange: (LocalDate?) -> Unit,
-    modifier: Modifier = Modifier,
-    allowNoDate: Boolean = true,
-) {
-    var showCalendar by rememberSaveable { mutableStateOf(false) }
-    val choices = dayChoices(date, today, allowNoDate)
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        WheelPicker(
-            options = choices,
-            selected = choices.firstOrNull { it.date == date } ?: choices.first(),
-            label = { it.label },
-            onSelect = { onChange(it.date) },
-        )
-        SmallAction(stringResource(R.string.task_pick_date), onClick = { showCalendar = true }, modifier = Modifier.padding(top = RowGap / 2))
-    }
-
-    if (showCalendar) {
-        DatePickDialog(initial = date ?: today, onPicked = onChange, onDismiss = { showCalendar = false })
-    }
-}
 
 /** The days offered by name, the day already chosen if it is none of those, and "No date" where allowed. */
 @Composable
@@ -176,18 +201,23 @@ fun DayField(date: LocalDate?, today: LocalDate, onChange: (LocalDate?) -> Unit,
     var showCalendar by rememberSaveable { mutableStateOf(false) }
     val calendar = DayChoice(null, stringResource(R.string.task_pick_date))
     val choices = dayChoices(date, today, allowNoDate = true)
-    PickField(
-        title = stringResource(R.string.quick_day),
-        options = choices + calendar,
-        selected = choices.firstOrNull { it.date == date } ?: choices.first(),
-        label = { it.label },
-        onSelect = { if (it == calendar) showCalendar = true else onChange(it.date) },
-        modifier = modifier,
-        icon = Icons.Filled.Event,
-        card = card,
-    )
-    if (showCalendar) {
-        DatePickDialog(initial = date ?: today, onPicked = onChange, onDismiss = { showCalendar = false })
+    Column(modifier = modifier) {
+        PickField(
+            title = stringResource(R.string.quick_day),
+            options = choices + calendar,
+            selected = choices.firstOrNull { it.date == date } ?: choices.first(),
+            label = { it.label },
+            onSelect = { if (it == calendar) showCalendar = true else onChange(it.date) },
+            icon = Icons.Filled.Event,
+            card = card,
+        )
+        /** The calendar opens under the field, in the same sheet, and folds away once a day is picked. */
+        AnimatedVisibility(visible = showCalendar) {
+            InlineCalendar(initial = date ?: today, onPicked = {
+                onChange(it)
+                showCalendar = false
+            })
+        }
     }
 }
 
@@ -210,67 +240,117 @@ fun TimeField(time: LocalTime?, onChange: (LocalTime?) -> Unit, modifier: Modifi
     var showClock by rememberSaveable { mutableStateOf(false) }
     val clock = TimeChoice(null, stringResource(R.string.task_pick_time))
     val choices = timeChoices(time, parts)
-    PickField(
-        title = stringResource(R.string.quick_time),
-        options = choices + clock,
-        selected = choices.firstOrNull { it.time == time } ?: choices.first(),
-        label = { it.label },
-        onSelect = { if (it == clock) showClock = true else onChange(it.time) },
-        modifier = modifier,
-        icon = Icons.Filled.Schedule,
-        card = card,
-    )
-    if (showClock) {
-        TimePickDialog(initial = time ?: parts.morning, onPicked = onChange, onDismiss = { showClock = false })
-    }
-}
-
-/** One time on the wheel of times: a named part of the day, a time picked from the clock, or none. */
-private data class TimeChoice(val time: LocalTime?, val label: String)
-
-/** The time, on a wheel, in the same way as [DayPick]: the parts of the day by name, "No time", and a clock behind "Pick a time". */
-@Composable
-fun TimePick(
-    time: LocalTime?,
-    onChange: (LocalTime?) -> Unit,
-    modifier: Modifier = Modifier,
-    parts: DayParts = DayParts(),
-) {
-    var showClock by rememberSaveable { mutableStateOf(false) }
-    val choices = timeChoices(time, parts)
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        WheelPicker(
-            options = choices,
+    Column(modifier = modifier) {
+        PickField(
+            title = stringResource(R.string.quick_time),
+            options = choices + clock,
             selected = choices.firstOrNull { it.time == time } ?: choices.first(),
             label = { it.label },
-            onSelect = { onChange(it.time) },
+            onSelect = {
+                if (it == clock) {
+                    showClock = !showClock
+                    if (time == null) onChange(parts.morning)
+                } else {
+                    onChange(it.time)
+                }
+            },
+            icon = Icons.Filled.Schedule,
+            card = card,
         )
-        SmallAction(stringResource(R.string.task_pick_time), onClick = { showClock = true }, modifier = Modifier.padding(top = RowGap / 2))
-    }
-
-    if (showClock) {
-        TimePickDialog(initial = time ?: parts.morning, onPicked = onChange, onDismiss = { showClock = false })
+        /** The clock wheels open under the field, in the same sheet; the time changes as they turn. */
+        AnimatedVisibility(visible = showClock && time != null) {
+            ClockWheels(time = time ?: parts.morning, onChange = onChange)
+        }
     }
 }
 
+/** One time offered by name: a part of the day, a time picked from the clock, or none. */
+private data class TimeChoice(val time: LocalTime?, val label: String)
+
+/**
+ * When a task is due, in one sheet: the day as quick answers with a month
+ * calendar inside the sheet behind "Pick a date", and the time as the parts
+ * of the day with hour and minute wheels. What is chosen is a draft: OK
+ * keeps it, and closing the sheet any other way leaves the task as it was.
+ *
+ * @param onSave called with the day and time chosen, when OK is pressed
+ */
 @Composable
 fun DueSheet(
     date: LocalDate?,
     time: LocalTime?,
     today: LocalDate,
     allowNoDate: Boolean,
-    onDateChange: (LocalDate?) -> Unit,
-    onTimeChange: (LocalTime?) -> Unit,
+    onSave: (LocalDate?, LocalTime?) -> Unit,
     onDismiss: () -> Unit,
     dayParts: DayParts = DayParts(),
 ) {
+    var day by rememberSaveable { mutableStateOf(date?.toEpochDay()) }
+    var clock by rememberSaveable { mutableStateOf(time?.toSecondOfDay()) }
+    var showCalendar by rememberSaveable { mutableStateOf(false) }
+    val draftDate = day?.let(LocalDate::ofEpochDay)
+    val draftTime = clock?.let { LocalTime.ofSecondOfDay(it.toLong()) }
+    val days = dayChoices(draftDate, today, allowNoDate)
+    val calendar = DayChoice(null, stringResource(R.string.task_pick_date))
+    val times = timeChoices(draftTime, dayParts)
+
     AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.detail_when)) {
-        DayPick(date, today, onDateChange, allowNoDate = allowNoDate)
-        Spacer(Modifier.height(RowGap))
-        TimePick(time, onTimeChange, parts = dayParts)
-        Spacer(Modifier.height(RowGap))
-        PrimaryButton(text = stringResource(R.string.task_ok), icon = Icons.Filled.Check, onClick = onDismiss)
+        Column(modifier = Modifier.withinThumbReach().glideScroll(), verticalArrangement = Arrangement.spacedBy(RowGap)) {
+            QuickChoices(
+                options = days + calendar,
+                selected = { if (it === calendar) showCalendar else !showCalendar && it.date == draftDate },
+                label = { it.label },
+                onPick = { choice ->
+                    if (choice === calendar) {
+                        showCalendar = !showCalendar
+                    } else {
+                        showCalendar = false
+                        day = choice.date?.toEpochDay()
+                    }
+                },
+            )
+            AnimatedVisibility(visible = showCalendar) {
+                InlineCalendar(initial = draftDate ?: today, onPicked = {
+                    day = it.toEpochDay()
+                    showCalendar = false
+                })
+            }
+            QuickChoices(
+                options = times,
+                selected = { it.time == draftTime },
+                label = { it.label },
+                onPick = { clock = it.time?.toSecondOfDay() },
+            )
+            AnimatedVisibility(visible = draftTime != null) {
+                ClockWheels(time = draftTime ?: dayParts.morning, onChange = { clock = it.toSecondOfDay() })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(RowGap), verticalAlignment = Alignment.CenterVertically) {
+                SecondaryButton(text = stringResource(R.string.task_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
+                PrimaryButton(
+                    text = stringResource(R.string.task_ok),
+                    icon = Icons.Filled.Check,
+                    onClick = {
+                        onSave(draftDate, draftTime)
+                        onDismiss()
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A day picked from a month calendar shown in a sheet, for a task moved to
+ * another day. Tapping a day picks it and closes the sheet.
+ */
+@Composable
+fun DateSheet(title: String, initial: LocalDate, onPicked: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+    AnujBottomSheet(onDismiss = onDismiss, title = title) {
+        InlineCalendar(initial = initial, onPicked = {
+            onPicked(it)
+            onDismiss()
+        })
     }
 }
 
@@ -471,8 +551,14 @@ fun CarryOverSheet(
             ChoiceLine(
                 label = if (rule is CarryOverRule.OnDate) carryOverLabel(rule, today) else stringResource(R.string.carry_on_date_choice),
                 selected = rule is CarryOverRule.OnDate,
-                onClick = { showCalendar = true },
+                onClick = { showCalendar = !showCalendar },
             )
+            AnimatedVisibility(visible = showCalendar) {
+                InlineCalendar(initial = (rule as? CarryOverRule.OnDate)?.date ?: today.plusDays(1), onPicked = {
+                    onChange(CarryOverRule.OnDate(it))
+                    showCalendar = false
+                })
+            }
             ChoiceLine(carryOverLabel(CarryOverRule.AskMe, today), selected = rule == CarryOverRule.AskMe, onClick = {
                 onChange(CarryOverRule.AskMe)
             })
@@ -483,14 +569,6 @@ fun CarryOverSheet(
             Spacer(Modifier.height(RowGap))
             PrimaryButton(text = stringResource(R.string.task_ok), icon = Icons.Filled.Check, onClick = onDismiss)
         }
-    }
-
-    if (showCalendar) {
-        DatePickDialog(
-            initial = (rule as? CarryOverRule.OnDate)?.date ?: today.plusDays(1),
-            onPicked = { onChange(CarryOverRule.OnDate(it)) },
-            onDismiss = { showCalendar = false },
-        )
     }
 }
 

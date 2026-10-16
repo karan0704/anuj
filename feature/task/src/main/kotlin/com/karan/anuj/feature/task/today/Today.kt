@@ -1,7 +1,5 @@
 package com.karan.anuj.feature.task.today
 
-import com.karan.anuj.core.ui.components.PressShape
-import androidx.compose.ui.draw.clip
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -14,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -40,6 +39,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -63,6 +64,7 @@ import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.OneHandList
+import com.karan.anuj.core.ui.components.PressShape
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
@@ -71,7 +73,7 @@ import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.SmallAction
 import com.karan.anuj.core.ui.components.rememberNow
 import com.karan.anuj.feature.task.R
-import com.karan.anuj.feature.task.common.DatePickDialog
+import com.karan.anuj.feature.task.common.DateSheet
 import com.karan.anuj.feature.task.common.Day
 import com.karan.anuj.feature.task.common.DayClock
 import com.karan.anuj.feature.task.common.NowMark
@@ -227,10 +229,17 @@ fun TasksScreen(
                     }
                 }
                 if (asked.isNotBlank()) {
+                    /** Found tasks are held to select, like the rows of the usual list. */
                     items(found, key = { "found-${it.id.value}" }) { task ->
-                        TaskRow(task = task, today = today, onToggleDone = {
-                            searchViewModel.toggleDone(task)
-                        }, onClick = { onOpenTask(task.id) })
+                        TaskRow(
+                            task = task,
+                            today = today,
+                            onToggleDone = { searchViewModel.toggleDone(task) },
+                            onClick = { tapped(task.id) },
+                            selected = task.id in selection,
+                            onHold = { selection.toggle(task.id) },
+                            modifier = Modifier.animateItem(),
+                        )
                     }
                 }
                 return@OneHandList
@@ -240,34 +249,36 @@ fun TasksScreen(
                 item(key = "empty") { EmptyToday() }
             }
 
+            /** Tasks whose day has passed: one heading with their count and one "Reschedule" for them all, not a prompt under every row. */
             if (tasks != null && tasks.needsDecision.isNotEmpty()) {
-                item(key = "decide-title") { SectionTitle(stringResource(R.string.today_decide_title)) }
-                items(tasks.needsDecision, key = { "decide-${it.task.id.value}" }) { item ->
-                    Column {
-                        TaskRow(
-                            task = item.task,
-                            today = today,
-                            progress = item.progress,
-                            onToggleDone = { viewModel.complete(item.task) },
-                            onClick = { tapped(item.task.id) },
-                            selected = item.task.id in selection,
-                            onHold = { selection.toggle(item.task.id) },
-                        )
-                        /** One quiet prompt per row; the answers are in the sheet it opens. */
+                item(key = "decide-title") {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.animateItem()) {
+                        SectionTitle(stringResource(R.string.today_overdue_title, tasks.needsDecision.size), modifier = Modifier.weight(1f))
                         SmallAction(
-                            text = stringResource(R.string.today_decide_ask),
-                            onClick = {
-                                overlayTaskId = item.task.id.value
-                                overlay = TodayOverlay.DECIDE
-                            },
-                            modifier = Modifier.padding(end = ScreenPadding, bottom = RowGap),
+                            text = stringResource(R.string.today_overdue_all),
+                            onClick = { overlay = TodayOverlay.DECIDE },
+                            modifier = Modifier
+                                .wrapContentWidth()
+                                .padding(end = ScreenPadding),
                         )
                     }
+                }
+                items(tasks.needsDecision, key = { "decide-${it.task.id.value}" }) { item ->
+                    TaskRow(
+                        task = item.task,
+                        today = today,
+                        progress = item.progress,
+                        onToggleDone = { viewModel.complete(item.task) },
+                        onClick = { tapped(item.task.id) },
+                        selected = item.task.id in selection,
+                        onHold = { selection.toggle(item.task.id) },
+                        modifier = Modifier.animateItem(),
+                    )
                 }
             }
 
             if (tasks != null && tasks.due.isNotEmpty()) {
-                item(key = "due-title") { SectionTitle(stringResource(R.string.today_due_title_left, tasks.due.size)) }
+                item(key = "due-title") { SectionTitle(stringResource(R.string.today_due_title_left, tasks.due.size), modifier = Modifier.animateItem()) }
                 /** Tasks with a time run down a timeline in the order of the day; the rest follow under their own heading. */
                 val asTimeline = state.look == TodayLook.TIMELINE
                 val timed = if (asTimeline) tasks.due.filter { it.task.dueTime != null }.sortedBy { it.task.dueTime } else emptyList()
@@ -277,6 +288,7 @@ fun TasksScreen(
                 val dueRow: LazyListScope.(TodayItem, TimelineSpot?) -> Unit = { item, spot ->
                     item(key = "due-${item.task.id.value}") {
                         DueRow(
+                            modifier = Modifier.animateItem(),
                             item = item,
                             today = today,
                             stepsArrow = later.stepsArrow(item.task.id),
@@ -300,7 +312,7 @@ fun TasksScreen(
                 val nowBefore = (nowMark as? NowMark.Before)?.index
                 val nowInside = nowMark as? NowMark.Inside
                 val nowLine: LazyListScope.() -> Unit = {
-                    item(key = "now") { TimelineNow(now, first = nowBefore == 0, last = nowBefore == timed.size) }
+                    item(key = "now") { TimelineNow(now, first = nowBefore == 0, last = nowBefore == timed.size, modifier = Modifier.animateItem()) }
                 }
                 timed.forEachIndexed { index, item ->
                     if (index == nowBefore) nowLine()
@@ -314,7 +326,7 @@ fun TasksScreen(
                 }
                 if (timed.isNotEmpty() && nowBefore == timed.size) nowLine()
                 if (timed.isNotEmpty() && anyTime.isNotEmpty()) {
-                    item(key = "any-time-title") { SectionTitle(stringResource(R.string.today_any_time)) }
+                    item(key = "any-time-title") { SectionTitle(stringResource(R.string.today_any_time), modifier = Modifier.animateItem()) }
                 }
                 anyTime.forEach { item -> dueRow(item, null) }
             }
@@ -324,11 +336,11 @@ fun TasksScreen(
 
             if (tasks != null && tasks.done.isNotEmpty()) {
                 item(key = "done-title") {
-                    DoneHeader(count = tasks.done.size, expanded = showDone, onToggle = { showDone = !showDone })
+                    DoneHeader(count = tasks.done.size, expanded = showDone, onToggle = { showDone = !showDone }, modifier = Modifier.animateItem())
                 }
                 if (showDone) {
                     items(tasks.done, key = { "done-${it.key}" }) { entry ->
-                        DoneRow(entry, onReopen = { entry.taskId?.let(viewModel::reopen) })
+                        DoneRow(entry, onReopen = { entry.taskId?.let(viewModel::reopen) }, modifier = Modifier.animateItem())
                     }
                 }
             }
@@ -336,7 +348,7 @@ fun TasksScreen(
 
         /** While rows are selected their bar takes the place of the add button, so the two never sit on each other. */
         if (selection.isActive) {
-            val everyTask = (todayTasks + later.tasks).distinctBy { it.id }
+            val everyTask = (if (searchText != null) found else todayTasks + later.tasks).distinctBy { it.id }
             SelectionBar(
                 selection = selection,
                 onSelectAll = { selection.take(everyTask.map { it.id }) },
@@ -367,18 +379,19 @@ fun TasksScreen(
 
     when (overlay) {
         TodayOverlay.NONE -> Unit
-        TodayOverlay.DECIDE -> if (overlayTask != null) {
+        TodayOverlay.DECIDE -> {
+            val overdue = tasks?.needsDecision?.map { it.task }.orEmpty()
             val move = { date: LocalDate ->
-                viewModel.moveTo(overlayTask, date, countsAsCarry = true)
+                viewModel.moveAll(overdue, date)
                 closeOverlay()
             }
             DecideSheet(
-                task = overlayTask,
+                count = overdue.size,
                 onToday = { move(today) },
                 onTomorrow = { move(today.plusDays(1)) },
                 onNextWeek = { move(today.plusWeeks(1)) },
                 onDrop = {
-                    viewModel.delete(overlayTask)
+                    viewModel.deleteAll(overdue)
                     closeOverlay()
                 },
                 onDismiss = closeOverlay,
@@ -402,7 +415,8 @@ fun TasksScreen(
             )
         }
         TodayOverlay.RESCHEDULE -> if (overlayTask != null) {
-            DatePickDialog(
+            DateSheet(
+                title = stringResource(R.string.today_stuck_reschedule),
                 initial = today.plusDays(1),
                 /** A day the user picks on purpose is a fresh start, so the carry count is not raised. */
                 onPicked = { viewModel.moveTo(overlayTask, it, countsAsCarry = false) },
@@ -412,7 +426,7 @@ fun TasksScreen(
     }
 
     /** If the task a sheet was opened for has left today's list (done elsewhere, moved), the sheet has nothing to act on. */
-    val needsTask = overlay == TodayOverlay.STUCK || overlay == TodayOverlay.RESCHEDULE || overlay == TodayOverlay.DECIDE
+    val needsTask = overlay == TodayOverlay.STUCK || overlay == TodayOverlay.RESCHEDULE
     LaunchedEffect(needsTask, overlayTask == null, tasks == null) {
         if (needsTask && overlayTask == null && tasks != null) closeOverlay()
     }
@@ -450,8 +464,9 @@ private fun DueRow(
     onHold: () -> Unit,
     stepsArrow: (@Composable () -> Unit)? = null,
     timeline: TimelineSpot? = null,
+    modifier: Modifier = Modifier,
 ) {
-    Column {
+    Column(modifier = modifier) {
         val row: @Composable () -> Unit = {
             TaskRow(
                 task = item.task,
@@ -487,17 +502,17 @@ private fun DueRow(
     }
 }
 
-/** The answers for a task whose day has passed. They are kept off the list, where four chips a row were too much to look at. */
+/** The answers for every task whose day has passed, given once for them all. They are kept off the list, where a prompt under each row was too much to look at. */
 @Composable
 private fun DecideSheet(
-    task: Task,
+    count: Int,
     onToday: () -> Unit,
     onTomorrow: () -> Unit,
     onNextWeek: () -> Unit,
     onDrop: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AnujBottomSheet(onDismiss = onDismiss, title = task.name) {
+    AnujBottomSheet(onDismiss = onDismiss, title = pluralStringResource(R.plurals.today_overdue_sheet, count, count)) {
         Text(
             stringResource(R.string.today_decide_body),
             style = MaterialTheme.typography.bodyLarge,
@@ -521,9 +536,9 @@ private fun DecideSheet(
 }
 
 @Composable
-private fun DoneHeader(count: Int, expanded: Boolean, onToggle: () -> Unit) {
+private fun DoneHeader(count: Int, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = MinTouchTarget)
             .clip(PressShape)
@@ -546,10 +561,10 @@ private fun DoneHeader(count: Int, expanded: Boolean, onToggle: () -> Unit) {
 }
 
 @Composable
-private fun DoneRow(entry: DoneEntry, onReopen: () -> Unit) {
+private fun DoneRow(entry: DoneEntry, onReopen: () -> Unit, modifier: Modifier = Modifier) {
     val reopenLabel = stringResource(R.string.today_reopen)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .then(if (entry.taskId != null) Modifier.clip(PressShape).clickable(onClickLabel = reopenLabel, onClick = onReopen) else Modifier)

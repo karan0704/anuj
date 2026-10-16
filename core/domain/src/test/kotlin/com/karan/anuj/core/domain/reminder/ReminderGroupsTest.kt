@@ -72,6 +72,24 @@ class ReminderGroupsTest {
     }
 
     @Test
+    fun `while asleep an ordinary reminder is held, an important one rings, and waking shows what was held`() = runTest {
+        val w = ReminderWorld().apply { clock.now = moment(MONDAY, 12) }
+        w.givenReminder("Tablet", schedule = ReminderSchedule.AtTimes(listOf(LocalTime.of(14, 0))))
+        w.givenReminder("Medicine", schedule = ReminderSchedule.AtTimes(listOf(LocalTime.of(14, 0))))
+        w.change("Medicine") { it.copy(important = true) }
+        w.sleep.begin(moment(MONDAY, 13))
+
+        w.syncAt(moment(MONDAY, 14))
+        assertEquals("only the important one rang", 1, w.notifier.shown.size)
+        assertTrue(w.notifier.summaries.isEmpty())
+
+        w.sleep.end()
+        w.clock.now = moment(MONDAY, 15)
+        w.sync(releaseHeld = true)
+        assertEquals(listOf(listOf("Tablet")), w.notifier.summaries)
+    }
+
+    @Test
     fun `a clock time with a gap of its own repeats at that gap and the others at the reminder's`() = runTest {
         val w = world()
         w.clock.now = moment(MONDAY, 6)

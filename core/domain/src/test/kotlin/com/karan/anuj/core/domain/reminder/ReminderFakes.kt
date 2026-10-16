@@ -7,6 +7,7 @@ import com.karan.anuj.core.domain.task.Repetition
 import com.karan.anuj.core.domain.task.Task
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.task.TaskWorld
+import com.karan.anuj.core.domain.track.SleepNowStore
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -100,9 +101,10 @@ class ReminderWorld(settings: ReminderSettings = ReminderSettings(autoRemindTime
     val notifier = FakeNotifier()
     val alarms = FakeAlarms()
     private val zones = ZoneSource { INDIA }
+    val sleep = FakeSleepNow()
 
     val sync = SyncRemindersUseCase(
-        reminders, world.tasks, this.settings, notifier, alarms, zones, clock, world.ids,
+        reminders, world.tasks, this.settings, notifier, alarms, zones, clock, world.ids, sleep,
     )
     val answer = AnswerReminderUseCase(
         reminders,
@@ -165,5 +167,18 @@ class ReminderWorld(settings: ReminderSettings = ReminderSettings(autoRemindTime
     suspend fun syncAt(now: Long) {
         clock.now = now
         sync()
+    }
+}
+
+/** "Asleep" as the Sleep tracker keeps it, held in memory. */
+class FakeSleepNow : SleepNowStore {
+    override val since = MutableStateFlow<Long?>(null)
+
+    override suspend fun begin(atMillis: Long) {
+        since.value = atMillis
+    }
+
+    override suspend fun end() {
+        since.value = null
     }
 }

@@ -36,6 +36,7 @@
     <string name="action_later">Later</string>
     <string name="timer_start">Start · %1$s</string>
     <string name="timer_stop">Stop</string>
+    <string name="timer_close">Close</string>
     <string name="timer_running">Counting down</string>
     <string name="timer_over">Done</string>
     <string name="timer_done_title">%1$s: done</string>

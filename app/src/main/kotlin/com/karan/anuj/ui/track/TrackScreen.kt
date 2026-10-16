@@ -22,6 +22,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.karan.anuj.R
+import com.karan.anuj.core.domain.reminder.SyncRemindersUseCase
 import com.karan.anuj.core.domain.track.DeleteTrackEntryUseCase
 import com.karan.anuj.core.domain.track.ObserveTrackedDaysUseCase
 import com.karan.anuj.core.domain.track.RecordTrackEntryUseCase
@@ -123,6 +124,7 @@ class TrackViewModel @Inject constructor(
     private val restHistory: PhoneRestHistory,
     private val goalStore: TrackGoalStore,
     private val sleepNow: SleepNowStore,
+    private val syncReminders: SyncRemindersUseCase,
 ) : ViewModel() {
 
     private val lastWeek = LastWeek()
@@ -142,8 +144,11 @@ class TrackViewModel @Inject constructor(
     /** When the sleep under way began, if the user has said they are going to sleep and not yet that they are awake. */
     val sleepingSince: StateFlow<Long?> = sleepNow.since.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** "I am going to sleep now": the moment is kept, and nothing is recorded until waking. */
-    fun sleepNow() = writes.launch { sleepNow.begin(System.currentTimeMillis()) }
+    /** "I am going to sleep now": the moment is kept, and nothing is recorded until waking. Reminders are held from now. */
+    fun sleepNow() = writes.launch {
+        sleepNow.begin(System.currentTimeMillis())
+        syncReminders()
+    }
 
     /** "I am awake": the stretch from going to sleep until now becomes one entry of sleep, and the moment is let go. */
     fun awake() = writes.launch {
@@ -151,6 +156,8 @@ class TrackViewModel @Inject constructor(
         val until = System.currentTimeMillis()
         record.sleep(from, until, sleepLabel(from, until))
         sleepNow.end()
+        /** What was held back while asleep is shown now, in one summary. */
+        syncReminders(releaseHeld = true)
     }
 
     /** The goals the user has set; a tracker not in it is measured against its usual goal. */

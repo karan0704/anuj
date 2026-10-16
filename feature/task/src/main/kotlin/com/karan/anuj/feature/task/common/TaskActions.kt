@@ -49,6 +49,11 @@ sealed interface TaskUndo {
         val previousCarryCount: Int,
         val previousMissedAt: Long?,
     ) : TaskUndo
+
+    /** Several tasks moved to another day in one go; undoing puts every one back where it was. */
+    data class MovedMany(val moves: List<Moved>) : TaskUndo {
+        override val taskName: String get() = moves.size.toString()
+    }
 }
 
 /**
@@ -89,6 +94,9 @@ class TaskActions @Inject constructor(
         return TaskUndo.Moved(task.name, task.id, task.dueDate, task.carryCount, task.missedAt)
     }
 
+    suspend fun moveAll(tasks: List<Task>, date: LocalDate): TaskUndo? =
+        tasks.map { moveTo(it, date, countsAsCarry = true) as TaskUndo.Moved }.takeIf { it.isNotEmpty() }?.let { TaskUndo.MovedMany(it) }
+
     suspend fun reopen(id: TaskId) = reopenTask(id)
 
     suspend fun undo(action: TaskUndo) = when (action) {
@@ -96,9 +104,12 @@ class TaskActions @Inject constructor(
         is TaskUndo.CompletedMany -> action.undos.forEach { undoCompletion(it) }
         is TaskUndo.Deleted -> restoreTask(action.id)
         is TaskUndo.DeletedMany -> action.ids.forEach { restoreTask(it) }
-        is TaskUndo.Moved -> updateTask(action.id) {
-            it.copy(dueDate = action.previousDate, carryCount = action.previousCarryCount, missedAt = action.previousMissedAt)
-        }
+        is TaskUndo.Moved -> putBack(action)
+        is TaskUndo.MovedMany -> action.moves.forEach { putBack(it) }
+    }
+
+    private suspend fun putBack(move: TaskUndo.Moved) = updateTask(move.id) {
+        it.copy(dueDate = move.previousDate, carryCount = move.previousCarryCount, missedAt = move.previousMissedAt)
     }
 }
 
@@ -120,6 +131,8 @@ abstract class TaskActionsViewModel(private val actions: TaskActions) : ViewMode
     fun completeAll(tasks: List<Task>) = act { actions.completeAll(tasks) }
 
     fun moveTo(task: Task, date: LocalDate?, countsAsCarry: Boolean) = act { actions.moveTo(task, date, countsAsCarry) }
+
+    fun moveAll(tasks: List<Task>, date: LocalDate) = act { actions.moveAll(tasks, date) }
 
     fun reopen(id: TaskId) = act {
         actions.reopen(id)
@@ -170,6 +183,7 @@ fun UndoSnackbars(
                         is TaskUndo.Deleted -> R.string.task_deleted_message
                         is TaskUndo.DeletedMany -> R.string.tasks_deleted_message
                         is TaskUndo.Moved -> R.string.task_moved_message
+                        is TaskUndo.MovedMany -> R.string.tasks_moved_message
                     },
                     action.taskName,
                 )

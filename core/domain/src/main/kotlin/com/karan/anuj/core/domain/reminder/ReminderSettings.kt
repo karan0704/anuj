@@ -155,10 +155,12 @@ object NotificationPolicy {
     /**
      * @param shownToday reminders that have already interrupted today and count toward the limit
      * @param time the clock time on the phone now
+     * @param asleep the user has said they are going to sleep and not yet that they are awake;
+     * it holds reminders back as quiet hours do, whatever the clock says
      */
-    fun decide(category: CategorySettings, settings: ReminderSettings, shownToday: Int, time: LocalTime): Verdict {
+    fun decide(category: CategorySettings, settings: ReminderSettings, shownToday: Int, time: LocalTime, asleep: Boolean = false): Verdict {
         val limitReached = settings.dailyLimit > 0 && shownToday >= settings.dailyLimit
-        val quietNow = settings.calmMode || settings.quietHours.covers(time)
+        val quietNow = settings.calmMode || settings.quietHours.covers(time) || asleep
         return when {
             !category.enabled -> Verdict.DROP
             category.delivery == Delivery.SUMMARY -> Verdict.HOLD

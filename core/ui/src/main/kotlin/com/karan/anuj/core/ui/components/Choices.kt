@@ -1,6 +1,5 @@
 package com.karan.anuj.core.ui.components
 
-import com.karan.anuj.core.ui.components.PressShape
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.Spring
@@ -41,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,7 +58,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -68,7 +70,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.karan.anuj.core.ui.R
+import com.karan.anuj.core.ui.components.PressShape
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.drop
 
 private val PickShape = RoundedCornerShape(12.dp)
 private val PopupShape = RoundedCornerShape(24.dp)
@@ -80,7 +85,14 @@ private const val POPUP_STARTS_AT = 0.9f
 private const val POPUP_ARRIVES_IN_MILLIS = 160
 
 private val WheelRowHeight: Dp = 44.dp
-private const val WHEEL_ROWS = 3
+private const val WHEEL_ROWS = 5
+
+/** Lines above and below the band, so the first and last choice can rest in it. */
+private const val WHEEL_SIDE_ROWS = WHEEL_ROWS / 2
+
+/** How much each line away from the band fades and shrinks, as on a turning drum. */
+private const val WHEEL_FADE_PER_ROW = 0.3f
+private const val WHEEL_SHRINK_PER_ROW = 0.06f
 
 /**
  * True inside a bottom sheet. A sheet is already the place a choice was
@@ -407,8 +419,10 @@ private class WheelSettle(
 /**
  * A choice of one among several as a wheel: the choices run up and down
  * behind a band in the middle, and the one resting in the band is the one
- * chosen. Turning the wheel and letting go takes the choice it settles on;
- * tapping a choice turns the wheel to it.
+ * chosen. While it turns, the line in the band is drawn as the chosen one
+ * and each line passing the band gives a light tick, so the wheel follows
+ * the finger; the lines away from the band fade, as on a drum. Letting go
+ * takes the choice it settles on; tapping a choice turns the wheel to it.
  */
 @Composable
 fun <T> WheelPicker(
@@ -444,26 +458,40 @@ fun <T> WheelPicker(
     val decay = rememberSplineBasedDecay<Float>()
     val settle = remember(scroll, rowPx, options.size, decay) { WheelSettle(scroll, rowPx, options.lastIndex, decay) }
 
+    /** The line in the band right now, which changes as the finger turns the wheel. */
+    val inBand by remember(options.size) { derivedStateOf { (scroll.value / rowPx).roundToInt().coerceIn(options.indices) } }
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(scroll, options.size) {
+        snapshotFlow { inBand }.drop(1).collect { if (scroll.isScrollInProgress) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    }
+
     val band = MaterialTheme.colorScheme.primaryContainer
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(WheelRowHeight * WHEEL_ROWS)
             .drawBehind {
-                drawRoundRect(band, topLeft = Offset(0f, rowPx), size = Size(size.width, rowPx), cornerRadius = CornerRadius(rowPx / 3))
+                drawRoundRect(band, topLeft = Offset(0f, rowPx * WHEEL_SIDE_ROWS), size = Size(size.width, rowPx), cornerRadius = CornerRadius(rowPx / 3))
             },
     ) {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(scroll, flingBehavior = settle)) {
-            Spacer(Modifier.height(WheelRowHeight))
-            options.forEach { option ->
-                val isChosen = option == selected
+            Spacer(Modifier.height(WheelRowHeight * WHEEL_SIDE_ROWS))
+            options.forEachIndexed { index, option ->
+                val isChosen = index == inBand
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(WheelRowHeight)
+                        .graphicsLayer {
+                            val away = abs(index - scroll.value / rowPx)
+                            alpha = (1f - away * WHEEL_FADE_PER_ROW).coerceAtLeast(0f)
+                            val shrink = 1f - away * WHEEL_SHRINK_PER_ROW
+                            scaleX = shrink
+                            scaleY = shrink
+                        }
                         .clip(PressShape)
-                        .selectable(selected = isChosen, role = Role.RadioButton, onClick = { onSelect(option) }),
+                        .selectable(selected = option == selected, role = Role.RadioButton, onClick = { onSelect(option) }),
                 ) {
                     Text(
                         label(option),
@@ -475,7 +503,7 @@ fun <T> WheelPicker(
                     )
                 }
             }
-            Spacer(Modifier.height(WheelRowHeight))
+            Spacer(Modifier.height(WheelRowHeight * WHEEL_SIDE_ROWS))
         }
     }
 }

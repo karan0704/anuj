@@ -178,6 +178,9 @@ Added as he corrects; the newest last. Read before building any screen.
 * **2026-10-16, a side menu that stuttered.** Nothing is rebuilt while it is being dragged or animated: never key a screen part on a value that changes mid-gesture (`targetValue`, an offset); reset it after the movement settles.
 * **2026-10-16, a side menu almost as wide as the screen.** The side menu (`ModalDrawerSheet`) is three quarters of the screen width, at most 320 dp, so the screen behind it stays in view.
 * **2026-10-16, a drawing left out when sharing.** Sharing anything sends all of it: a note goes with its photos and drawings, in every form it is shared in (text, picture, PDF).
+* **2026-10-16, slow sheets made the app feel slow.** A sheet closes in about 150 to 200 ms, from a short pull (20 %) or a light flick, and its shade fades with it. Nothing opens as a dialog over a sheet: a calendar or clock opens inside the sheet.
+* **2026-10-16, an overwhelming task screen.** A thing's own words (a name, a description) are written in place, never in a sheet. Its few common values are one line of chips; the rest is under More; nothing floats over the page.
+* **2026-10-16, dates and times (his choice, overrides "No chips for choosing" for this sheet only).** The When sheet has quick chips for days and parts of the day, a month calendar inside the sheet, and hour and minute wheels; it keeps a draft until OK.
 
 ## One Page, One Job (agreed with the developer on 2026-10-08)
 The developer found the screens overwhelming: every option was on the page at once. These rules came out of that and apply to every screen, old and new.

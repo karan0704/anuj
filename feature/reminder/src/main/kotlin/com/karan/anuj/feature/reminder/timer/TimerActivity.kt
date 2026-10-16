@@ -106,8 +106,16 @@ class TimerActivity : ComponentActivity() {
     }
 }
 
+/**
+ * A timer counting down: its name, the time left in large figures and a
+ * ring that empties, with Stop. Used on its own screen and inside the
+ * reminder's ringing screen.
+ *
+ * @param onOver called a moment after the time is up
+ * @param overActions what is offered once the time is up, such as Close; nothing by default
+ */
 @Composable
-private fun TimerScreen(timer: RunningTimer, onStop: () -> Unit, onOver: () -> Unit) {
+internal fun TimerScreen(timer: RunningTimer, onStop: () -> Unit, onOver: () -> Unit, overActions: @Composable () -> Unit = {}) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val left = (timer.endsAt - now).coerceAtLeast(0)
     val total = (timer.seconds * ReminderTimer.MILLIS_PER_SECOND).coerceAtLeast(1)
@@ -143,7 +151,7 @@ private fun TimerScreen(timer: RunningTimer, onStop: () -> Unit, onOver: () -> U
             )
         }
         Spacer(Modifier.height(GroupGap))
-        if (left > 0) SecondaryButton(text = stringResource(R.string.timer_stop), icon = Icons.Filled.Stop, onClick = onStop)
+        if (left > 0) SecondaryButton(text = stringResource(R.string.timer_stop), icon = Icons.Filled.Stop, onClick = onStop) else overActions()
         Spacer(Modifier.height(RowGap))
     }
 }

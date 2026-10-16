@@ -1,6 +1,5 @@
 package com.karan.anuj.feature.task.detail
 
-import com.karan.anuj.core.ui.components.PressShape
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -9,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +21,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.filled.NoteAdd
@@ -29,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -37,22 +41,27 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -60,12 +69,17 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -76,8 +90,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -93,21 +110,19 @@ import com.karan.anuj.core.domain.task.Task
 import com.karan.anuj.core.domain.task.TaskDetail
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.task.TaskPreferences
-import com.karan.anuj.core.ui.components.ActionDock
 import com.karan.anuj.core.ui.components.ActionLine
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.AnujPopup
 import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.ChoiceRow
-import com.karan.anuj.core.ui.components.DockAction
 import com.karan.anuj.core.ui.components.FieldCardInset
 import com.karan.anuj.core.ui.components.FieldRow
-import com.karan.anuj.core.ui.components.LocalOneHand
 import com.karan.anuj.core.ui.components.MinTouchTarget
 import com.karan.anuj.core.ui.components.MoreRow
 import com.karan.anuj.core.ui.components.OneHandColumn
 import com.karan.anuj.core.ui.components.OneHandList
 import com.karan.anuj.core.ui.components.PickField
+import com.karan.anuj.core.ui.components.PressShape
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SectionTitle
@@ -125,40 +140,43 @@ import com.karan.anuj.feature.task.common.RepeatSheet
 import com.karan.anuj.feature.task.common.SwipeActions
 import com.karan.anuj.feature.task.common.TagsSheet
 import com.karan.anuj.feature.task.common.TextEditSheet
+import com.karan.anuj.feature.task.common.TickCircle
+import com.karan.anuj.feature.task.common.TickRoom
 import com.karan.anuj.feature.task.common.UndoSnackbars
 import com.karan.anuj.feature.task.common.carryOverLabel
 import com.karan.anuj.feature.task.common.dateLabel
 import com.karan.anuj.feature.task.common.dueLabel
 import com.karan.anuj.feature.task.common.energyLabel
 import com.karan.anuj.feature.task.common.estimateLabel
+import com.karan.anuj.feature.task.common.priorityColour
 import com.karan.anuj.feature.task.common.priorityLabel
 import com.karan.anuj.feature.task.common.repetitionLabel
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Room left under the last row, so the dock floating over the page never hides it. */
-private val DockClearance = 112.dp
-
 /** Which sheet is open over the task. */
-private enum class DetailSheet { NONE, NAME, DESCRIPTION, DUE, REPEAT, TAGS, CARRY, ADD_NOTE, EDIT_NOTE, MOVE, HISTORY }
+private enum class DetailSheet { NONE, DUE, REPEAT, PRIORITY, TAGS, CARRY, ADD_NOTE, EDIT_NOTE, MOVE, HISTORY }
+
+/** How long after the last key a name or description written in place is saved. */
+private const val SAVE_AFTER_MILLIS = 600L
 
 /**
- * One task with everything that belongs to it.
+ * One task with everything that belongs to it, kept short so it does not
+ * overwhelm on opening.
  *
- * It opens with the few things that are set most often: the name, what it
- * is about, when, how it repeats, its reminder and its steps. The values set
- * less often (priority, tags, energy, time needed, what happens when it is
- * not done) are one tap away under "More", whose line says what is already
- * set there.
+ * The name and what the task is about are written in place, as in Google
+ * Tasks: tap the words and type. Under them one line of chips says when,
+ * how it repeats, its priority and its tags, each opening its sheet. Then
+ * come the steps, and the notes and photos once there are any. What is set
+ * less often (energy, time needed, what happens when it is not done, the
+ * task it is part of) is one tap away under "More".
  *
- * The page is a list of fields and nothing else: every value is one field
- * of the same shape with an icon, changed by tapping it and choosing. What
- * is done to the task is kept off the list: adding a note or a photo and
- * copying float in a dock under the thumb, and the history and the trash
- * are icons in the bar.
+ * Adding a note or a photo, copying, the history and deleting are in the
+ * bar's ⋮ menu, so nothing floats over the page.
  *
  * @param onOpenTask opens another task: the parent, a step, or a fresh copy
  * @param onPlaySteps opens the task's steps one at a time; when null the button is not shown
@@ -203,7 +221,7 @@ fun TaskDetailScreen(
                 }
             }
             is TaskDetailUiState.Loaded ->
-                LoadedTask(current.detail, current.day, current.preferences, viewModel, onBack, onOpenTask, onPlaySteps, extraFields)
+                LoadedTask(current.detail, current.day, current.preferences, viewModel, snackbar, onBack, onOpenTask, onPlaySteps, extraFields)
         }
     }
 }
@@ -232,6 +250,7 @@ private fun LoadedTask(
     day: Day,
     preferences: TaskPreferences,
     viewModel: TaskDetailViewModel,
+    snackbar: SnackbarHostState,
     onBack: () -> Unit,
     onOpenTask: (TaskId) -> Unit,
     onPlaySteps: ((TaskId) -> Unit)?,
@@ -258,38 +277,23 @@ private fun LoadedTask(
     val photo = rememberPhotoActions(viewModel)
     var choosingPhoto by rememberSaveable { mutableStateOf(false) }
 
-    /**
-     * What is added to a task, for its dock: a note, a photo, a copy. They
-     * float in the corner under the thumb, so none of them takes a line of
-     * the page and the page stays a list of fields to read.
-     */
-    val dock = listOf(
-        DockAction(Icons.AutoMirrored.Filled.NoteAdd, stringResource(R.string.dock_note), primary = true) { sheet = DetailSheet.ADD_NOTE },
-        DockAction(Icons.Filled.PhotoCamera, stringResource(R.string.detail_photo)) { choosingPhoto = true },
-        DockAction(Icons.Filled.ContentCopy, stringResource(R.string.dock_copy)) { viewModel.duplicate({ copyName }, onOpenTask) },
-    )
-
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
     Box(modifier = Modifier.fillMaxSize()) {
         OneHandList(
             title = title,
             onBack = onBack,
-            /** Looked at or used once in a while, so they sit in the bar as icons and out of the way of the thumb. */
             actions = {
-                IconButton(onClick = { sheet = DetailSheet.HISTORY }) {
-                    Icon(Icons.Filled.History, contentDescription = stringResource(R.string.detail_history))
-                }
-                /** No "Undo" message here: the screen closes with the task, and the trash is where it can be brought back from. */
-                IconButton(onClick = { viewModel.moveToTrash(task, onDone = onBack) }) {
-                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.detail_delete))
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.tasks_menu))
                 }
             },
-            bottomSpace = DockClearance,
         ) {
             item(key = "name") {
                 NameRow(
                     task = task,
                     onToggleDone = { if (task.isOpen) viewModel.complete(task) else viewModel.reopen(task.id) },
-                    onEdit = { sheet = DetailSheet.NAME },
+                    onRename = { text -> viewModel.update { it.copy(name = text) } },
                 )
             }
 
@@ -304,29 +308,30 @@ private fun LoadedTask(
                 }
             }
 
-            /** What the task is about stands right under its name, where it is read first, and not among the things under More. */
+            /** What the task is about stands right under its name, written in place like the name. */
             item(key = "description") {
-                FieldRow(
-                    label = stringResource(R.string.detail_description),
-                    value = task.description.ifBlank { stringResource(R.string.detail_description_empty) },
-                    onClick = { sheet = DetailSheet.DESCRIPTION },
-                    icon = Icons.AutoMirrored.Filled.Notes,
+                InPlaceText(
+                    saved = task.description,
+                    hint = stringResource(R.string.detail_description_empty),
+                    style = MaterialTheme.typography.bodyLarge,
+                    singleLine = false,
+                    onSave = { text -> viewModel.update { it.copy(description = text.trim()) } },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = ScreenPadding + TickRoom, end = ScreenPadding, bottom = RowGap),
                 )
             }
-
-            item(key = "fields") {
-                Column {
-                    FieldRow(
-                        label = stringResource(R.string.detail_when),
-                        value = dueLabel(task.dueDate, task.dueTime, today) ?: stringResource(R.string.task_no_date),
-                        onClick = { sheet = DetailSheet.DUE },
-                        icon = Icons.Filled.Event,
-                    )
-                    FieldRow(
-                        label = stringResource(R.string.detail_repeat),
-                        value = repetitionLabel(task.repetition, task.daysOff),
-                        onClick = { sheet = DetailSheet.REPEAT },
-                        icon = Icons.Filled.Repeat,
+            item(key = "chips") {
+                Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {
+                    DetailChips(
+                        due = dueLabel(task.dueDate, task.dueTime, today),
+                        repeat = task.repetition?.let { repetitionLabel(task.repetition, task.daysOff) },
+                        priority = task.priority,
+                        tags = detail.allTags.filter { it.id in task.tagIds }.joinToString(", ") { it.name },
+                        onDue = { sheet = DetailSheet.DUE },
+                        onRepeat = { sheet = DetailSheet.REPEAT },
+                        onPriority = { sheet = DetailSheet.PRIORITY },
+                        onTags = { sheet = DetailSheet.TAGS },
                     )
                     extraFields(task)
                 }
@@ -396,21 +401,6 @@ private fun LoadedTask(
                 item(key = "more") {
                     Column {
                         PickField(
-                            title = stringResource(R.string.detail_priority),
-                            options = Priority.entries,
-                            selected = task.priority,
-                            label = { priorityLabel(it) },
-                            onSelect = { choice -> viewModel.update { it.copy(priority = choice) } },
-                            icon = Icons.Filled.Flag,
-                        )
-                        FieldRow(
-                            label = stringResource(R.string.detail_tags),
-                            value = detail.allTags.filter { it.id in task.tagIds }.joinToString(", ") { it.name }
-                                .ifEmpty { stringResource(R.string.detail_tags_none) },
-                            onClick = { sheet = DetailSheet.TAGS },
-                            icon = Icons.AutoMirrored.Filled.Label,
-                        )
-                        PickField(
                             title = stringResource(R.string.detail_energy),
                             options = listOf<Energy?>(null) + Energy.entries,
                             selected = task.energy,
@@ -446,7 +436,37 @@ private fun LoadedTask(
                 }
             }
         }
-        ActionDock(dock, modifier = Modifier.align(LocalOneHand.current.hand.corner).padding(ScreenPadding))
+    }
+
+    if (menuOpen) {
+        val close = { menuOpen = false }
+        val deletedMessage = stringResource(R.string.task_deleted_message, task.name)
+        val undoLabel = stringResource(R.string.task_undo)
+        AnujPopup(onDismiss = close) {
+            ActionLine(text = stringResource(R.string.dock_note), icon = Icons.AutoMirrored.Filled.NoteAdd, onClick = {
+                close()
+                sheet = DetailSheet.ADD_NOTE
+            })
+            ActionLine(text = stringResource(R.string.detail_photo), icon = Icons.Filled.PhotoCamera, onClick = {
+                close()
+                choosingPhoto = true
+            })
+            ActionLine(text = stringResource(R.string.dock_copy), icon = Icons.Filled.ContentCopy, onClick = {
+                close()
+                viewModel.duplicate({ copyName }, onOpenTask)
+            })
+            ActionLine(text = stringResource(R.string.detail_history), icon = Icons.Filled.History, onClick = {
+                close()
+                sheet = DetailSheet.HISTORY
+            })
+            /** The screen closes with the task; the message with Undo is shown on the screen under it. */
+            ActionLine(text = stringResource(R.string.detail_delete), icon = Icons.Filled.Delete, onClick = {
+                close()
+                viewModel.moveToTrash(task, onDone = onBack, askUndo = {
+                    snackbar.showSnackbar(deletedMessage, undoLabel, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed
+                })
+            })
+        }
     }
 
     if (choosingPhoto) {
@@ -472,32 +492,38 @@ private fun LoadedTask(
 
     when (sheet) {
         DetailSheet.NONE -> Unit
-        DetailSheet.NAME -> TextEditSheet(
-            title = stringResource(R.string.detail_name),
-            initial = task.name,
-            hint = stringResource(R.string.quick_add_name),
-            singleLine = true,
-            onSave = { text -> viewModel.update { it.copy(name = text) } },
-            onDismiss = closeSheet,
-        )
-        DetailSheet.DESCRIPTION -> TextEditSheet(
-            title = stringResource(R.string.detail_description),
-            initial = task.description,
-            hint = stringResource(R.string.detail_description_empty),
-            singleLine = false,
-            onSave = { text -> viewModel.update { it.copy(description = text.trim()) } },
-            onDismiss = closeSheet,
-        )
+        DetailSheet.PRIORITY -> AnujBottomSheet(onDismiss = closeSheet, title = stringResource(R.string.detail_priority)) {
+            Priority.entries.forEach { choice ->
+                ChoiceRow(
+                    title = priorityLabel(choice),
+                    onClick = {
+                        viewModel.update { it.copy(priority = choice) }
+                        closeSheet()
+                    },
+                    /** The chosen one shows a tick in place of its flag. */
+                    leading = {
+                        if (choice == task.priority) {
+                            Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        } else {
+                            Icon(Icons.Filled.Flag, contentDescription = null, tint = priorityColour(choice))
+                        }
+                    },
+                )
+            }
+        }
         DetailSheet.DUE -> DueSheet(
             date = task.dueDate,
             time = task.dueTime,
             today = today,
             /** A repeating task always needs a day to repeat from. */
             allowNoDate = task.repetition == null,
-            /** A day chosen here is a deliberate plan, so the missed mark and nothing else is cleared; the carry count stays. */
-            onDateChange = { date -> viewModel.update { it.copy(dueDate = date, missedAt = null) } },
-            /** A time picked on a task with no day is a time today. */
-            onTimeChange = { time -> viewModel.update { it.copy(dueTime = time, dueDate = it.dueDate ?: today.takeIf { time != null }) } },
+            /**
+             * A day chosen here is a deliberate plan, so the missed mark and nothing else is cleared; the carry count stays.
+             * A time picked with no day is a time today.
+             */
+            onSave = { date, time ->
+                viewModel.update { it.copy(dueDate = date ?: today.takeIf { time != null }, dueTime = time, missedAt = if (date != it.dueDate) null else it.missedAt) }
+            },
             onDismiss = closeSheet,
             dayParts = preferences.dayParts,
         )
@@ -623,9 +649,9 @@ private const val HISTORY_LINES_SHOWN = 20
 @Composable
 private fun moreSummary(detail: TaskDetail): String {
     val task = detail.task
+    /** Priority and tags are chips at the top now, so the line names only what is under it. */
     val set = buildList {
-        if (task.priority != Priority.NONE) add(stringResource(R.string.detail_priority_is, priorityLabel(task.priority)))
-        addAll(detail.allTags.filter { it.id in task.tagIds }.map { it.name })
+        task.energy?.let { add(energyLabel(it)) }
         task.estimatedMinutes?.let { add(estimateLabel(it)) }
     }
     return set.joinToString(" · ").ifEmpty { stringResource(R.string.detail_more_hint) }
@@ -642,35 +668,117 @@ private fun inheritLabel(task: Task, hasParent: Boolean): String = stringResourc
 )
 
 @Composable
-private fun NameRow(task: Task, onToggleDone: () -> Unit, onEdit: () -> Unit) {
-    val checkLabel = stringResource(R.string.task_mark_done, task.name)
-    val editLabel = stringResource(R.string.detail_edit_name)
+private fun NameRow(task: Task, onToggleDone: () -> Unit, onRename: (String) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = MinTouchTarget)
-            .padding(start = ScreenPadding - 12.dp, end = ScreenPadding),
+            .padding(start = ScreenPadding - (TickRoom - TickInRoom) / 2, end = ScreenPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(
-            checked = task.isDone,
-            onCheckedChange = { onToggleDone() },
-            modifier = Modifier.semantics { contentDescription = checkLabel },
-        )
-        Text(
-            text = task.name,
-            style = MaterialTheme.typography.headlineSmall,
-            textDecoration = if (task.isDone) TextDecoration.LineThrough else null,
+        TickCircle(done = task.isDone, priority = task.priority, label = stringResource(R.string.task_mark_done, task.name), onToggle = onToggleDone)
+        InPlaceText(
+            saved = task.name,
+            hint = stringResource(R.string.quick_add_name),
+            style = MaterialTheme.typography.headlineSmall.copy(textDecoration = if (task.isDone) TextDecoration.LineThrough else null),
+            singleLine = false,
+            /** A task keeps a name: clearing it all is not saved. */
+            onSave = { text -> text.trim().takeIf { it.isNotEmpty() }?.let(onRename) },
             modifier = Modifier
                 .weight(1f)
-                .clip(PressShape)
-                .clickable(onClickLabel = editLabel, onClick = onEdit)
                 .padding(vertical = RowGap / 2),
         )
     }
 }
 
-/** The title over a task's steps, with the way to do them one at a time at its end when there is a step left. */
+/** How wide the tick circle itself is inside its touch room, so the name row lines up with the page. */
+private val TickInRoom = 22.dp
+
+/**
+ * Words written in place, with no box and no sheet: the field saves a short
+ * moment after the last key and again when the screen is left, and it takes
+ * up any change saved elsewhere while it is not being written in.
+ */
+@Composable
+private fun InPlaceText(saved: String, hint: String, style: TextStyle, singleLine: Boolean, onSave: (String) -> Unit, modifier: Modifier = Modifier) {
+    var text by rememberSaveable { mutableStateOf(saved) }
+    var writing by remember { mutableStateOf(false) }
+    val latest by rememberUpdatedState(text)
+    val stored by rememberUpdatedState(saved)
+    val save by rememberUpdatedState(onSave)
+    LaunchedEffect(saved) { if (!writing) text = saved }
+    LaunchedEffect(text) {
+        if (text == saved) return@LaunchedEffect
+        delay(SAVE_AFTER_MILLIS)
+        save(text)
+    }
+    DisposableEffect(Unit) { onDispose { if (latest != stored) save(latest) } }
+    BasicTextField(
+        value = text,
+        onValueChange = { text = it },
+        textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        singleLine = singleLine,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = modifier.onFocusChanged {
+            writing = it.isFocused
+            if (!it.isFocused && text != saved) save(text)
+        },
+        decorationBox = { field ->
+            Box {
+                if (text.isEmpty()) Text(hint, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                field()
+            }
+        },
+    )
+}
+
+/**
+ * The task's values set most often, as one line of chips: when, how it
+ * repeats, its priority and its tags. A chip with nothing set says what it
+ * is for; each one opens its sheet.
+ */
+@Composable
+private fun DetailChips(
+    due: String?,
+    repeat: String?,
+    priority: Priority,
+    tags: String,
+    onDue: () -> Unit,
+    onRepeat: () -> Unit,
+    onPriority: () -> Unit,
+    onTags: () -> Unit,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(ChipSpacing),
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = ScreenPadding),
+    ) {
+        DetailChip(due ?: stringResource(R.string.task_no_date), Icons.Filled.Event, set = due != null, onClick = onDue)
+        DetailChip(repeat ?: stringResource(R.string.detail_repeat), Icons.Filled.Repeat, set = repeat != null, onClick = onRepeat)
+        DetailChip(
+            if (priority == Priority.NONE) stringResource(R.string.detail_priority) else priorityLabel(priority),
+            Icons.Filled.Flag,
+            set = priority != Priority.NONE,
+            tint = priorityColour(priority).takeIf { priority != Priority.NONE },
+            onClick = onPriority,
+        )
+        DetailChip(tags.ifEmpty { stringResource(R.string.detail_tags) }, Icons.AutoMirrored.Filled.Label, set = tags.isNotEmpty(), onClick = onTags)
+    }
+}
+
+@Composable
+private fun DetailChip(text: String, icon: ImageVector, set: Boolean, onClick: () -> Unit, tint: Color? = null) {
+    AssistChip(
+        onClick = onClick,
+        label = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize), tint = tint ?: LocalContentColor.current) },
+        colors = if (set) AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else AssistChipDefaults.assistChipColors(),
+    )
+}
+
 @Composable
 private fun StepsTitle(onPlay: (() -> Unit)?) {
     Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth().padding(end = FieldCardInset)) {

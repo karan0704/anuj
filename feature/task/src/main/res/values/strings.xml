@@ -58,7 +58,12 @@
     <string name="quick_add_routine_button">Add routine</string>
 
     <!-- Today -->
-    <string name="today_decide_title">Not done on their day</string>
+    <string name="today_overdue_title">Overdue · %1$d</string>
+    <string name="today_overdue_all">Reschedule all</string>
+    <plurals name="today_overdue_sheet">
+        <item quantity="one">%1$d overdue task</item>
+        <item quantity="other">%1$d overdue tasks</item>
+    </plurals>
     <string name="today_due_title_left">Today · %1$d left</string>
     <string name="today_any_time">Any time</string>
     <string name="timeline_now">Now · %1$s</string>
@@ -73,8 +78,7 @@
     <string name="today_stuck_reschedule">Pick a new day</string>
     <string name="today_stuck_drop">Drop it</string>
     <string name="today_decide_drop">Drop it</string>
-    <string name="today_decide_ask">Not done. Choose a day</string>
-    <string name="today_decide_body">This was not done on its day. When will you do it?</string>
+    <string name="today_decide_body">These were not done on their day. When will you do them?</string>
     <string name="today_reopen">Put back on the list</string>
 
     <!-- Tasks tree -->
@@ -226,6 +230,7 @@
     <string name="tasks_select_all">Select all</string>
     <string name="tasks_done_selected">Finish the selected tasks</string>
     <string name="tasks_done_message">Tasks done: %1$s</string>
+    <string name="tasks_moved_message">Tasks moved: %1$s</string>
     <string name="tasks_delete_selected">Move the selected tasks to the trash</string>
     <string name="tasks_selection_close">Stop selecting</string>
     <string name="tasks_shown">Shown</string>
@@ -252,7 +257,6 @@
     <string name="dock_copy">Copy</string>
     <string name="detail_delete">Move to trash</string>
     <string name="detail_copy_name">%1$s (copy)</string>
-    <string name="detail_name">Name</string>
     <string name="detail_description">Description</string>
     <string name="detail_description_empty">Add a description</string>
     <string name="detail_when">When</string>
@@ -265,7 +269,7 @@
     <string name="detail_carry">If not done on its day</string>
     <string name="detail_history">History of this task</string>
     <string name="detail_history_empty">Nothing has been changed since it was made.</string>
-    <string name="detail_more_hint">Priority, tags, energy, time needed</string>
+    <string name="detail_more_hint">Energy, time needed, if not done</string>
     <string name="detail_priority_is">%1$s priority</string>
     <string name="detail_steps">Steps</string>
     <string name="detail_add_step">Add a step</string>
@@ -296,7 +300,6 @@
     <string name="detail_gone">This task no longer exists.</string>
     <string name="detail_note_remove">Remove note</string>
     <string name="detail_photo_close">Close</string>
-    <string name="detail_edit_name">Edit name</string>
 
     <!-- Priority, energy, estimate -->
     <string name="priority_none">None</string>

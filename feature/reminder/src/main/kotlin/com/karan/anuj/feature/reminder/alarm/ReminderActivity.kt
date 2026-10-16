@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +65,8 @@ import com.karan.anuj.feature.reminder.common.lengthLabel
 import com.karan.anuj.feature.reminder.platform.ReminderLinks
 import com.karan.anuj.feature.reminder.platform.ReminderRunner
 import com.karan.anuj.feature.reminder.timer.ReminderTimer
-import com.karan.anuj.feature.reminder.timer.TimerActivity
+import com.karan.anuj.feature.reminder.timer.RunningTimer
+import com.karan.anuj.feature.reminder.timer.TimerScreen
 import com.karan.anuj.feature.reminder.timer.timerText
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -88,6 +90,8 @@ data class AnswerUiState(
     val isTask: Boolean = false,
     val closed: Boolean = false,
     val timerSeconds: Int? = null,
+    /** The reminder's timer once Start is pressed; it counts down on this same screen. */
+    val running: RunningTimer? = null,
     val reminders: ReminderSettings = ReminderSettings(),
     val app: AppSettings = AppSettings(),
 )
@@ -110,10 +114,11 @@ class ReminderAnswerViewModel @Inject constructor(
     )
 
     private val shown = MutableStateFlow(Shown())
+    private val counting = MutableStateFlow<RunningTimer?>(null)
 
     val state: StateFlow<AnswerUiState> =
-        combine(shown, reminderSettings.observe(), appSettings()) { now, reminderPrefs, appPrefs ->
-            AnswerUiState(now.title, now.isTask, now.closed, now.timerSeconds, reminderPrefs, appPrefs)
+        combine(shown, counting, reminderSettings.observe(), appSettings()) { now, running, reminderPrefs, appPrefs ->
+            AnswerUiState(now.title, now.isTask, now.closed, now.timerSeconds, running, reminderPrefs, appPrefs)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, AnswerUiState())
 
     fun show(id: ReminderId) {
@@ -125,14 +130,26 @@ class ReminderAnswerViewModel @Inject constructor(
 
     fun done() = respond { answer.done(it) }
 
-    /** Starts the reminder's timer; the screen then gives way to the timer's own. */
+    /** Starts the reminder's timer, which then counts down on this same screen; no second screen opens. */
     fun start() {
         val now = shown.value
         val seconds = now.timerSeconds ?: return
-        respond {
-            answer.start(it)
-            timer.start(it, now.title.orEmpty(), seconds)
+        val id = now.id ?: return
+        runner.launch {
+            answer.start(id)
+            timer.start(id, now.title.orEmpty(), seconds)
+            withContext(Dispatchers.Main) { counting.value = timer.running() }
         }
+    }
+
+    /** Stops the timer before its end, without counting the reminder as done, and closes the screen. */
+    fun stopTimer() {
+        timer.stop()
+        close()
+    }
+
+    fun close() {
+        shown.value = shown.value.copy(closed = true)
     }
 
     fun snooze(minutes: Int, reason: String?) = respond { answer.snooze(it, minutes, reason) }
@@ -181,16 +198,31 @@ class ReminderActivity : ComponentActivity() {
                 textScaleFactor = state.app.textScale.factor,
             ) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    AnswerScreen(
-                        state,
-                        onStart = {
-                            viewModel.start()
-                            startActivity(Intent(this@ReminderActivity, TimerActivity::class.java))
-                        },
-                        onDone = viewModel::done,
-                        onSnooze = viewModel::snooze,
-                        onTomorrow = viewModel::tomorrow,
-                    )
+                    val running = state.running
+                    if (running != null) {
+                        /** The screen stays on while the time runs, as on a kitchen timer. */
+                        DisposableEffect(Unit) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+                        }
+                        /** At the end the "done" notification rings; the screen waits on Close so the end is seen. */
+                        TimerScreen(
+                            timer = running,
+                            onStop = viewModel::stopTimer,
+                            onOver = {},
+                            overActions = {
+                                PrimaryButton(text = stringResource(R.string.timer_close), icon = Icons.Filled.Check, onClick = viewModel::close)
+                            },
+                        )
+                    } else {
+                        AnswerScreen(
+                            state,
+                            onStart = viewModel::start,
+                            onDone = viewModel::done,
+                            onSnooze = viewModel::snooze,
+                            onTomorrow = viewModel::tomorrow,
+                        )
+                    }
                 }
             }
         }

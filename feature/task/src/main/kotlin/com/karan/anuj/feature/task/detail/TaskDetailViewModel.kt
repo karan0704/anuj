@@ -213,12 +213,15 @@ class TaskDetailViewModel @Inject constructor(
     /**
      * Moves the task to the trash and only then reports back. The screen
      * closes on [onDone], and closing it ends this view model's work, so
-     * leaving first would cancel the delete before it was saved.
+     * leaving first would cancel the delete before it was saved. The work
+     * runs in the app's own scope, so the Undo offered by [askUndo] still
+     * works after the screen has gone.
      */
-    fun moveToTrash(task: Task, onDone: () -> Unit) {
+    fun moveToTrash(task: Task, onDone: () -> Unit, askUndo: suspend () -> Boolean) {
         actions.writes.launch {
-            actions.delete(task)
+            val undo = actions.delete(task)
             onDone()
+            if (askUndo()) actions.undo(undo)
         }
     }
 

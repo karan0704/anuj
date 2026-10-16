@@ -7,6 +7,7 @@ import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.task.TaskRepository
 import com.karan.anuj.core.domain.task.TaskTree
 import com.karan.anuj.core.domain.time.TimeSource
+import com.karan.anuj.core.domain.track.SleepNowStore
 import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
@@ -33,20 +34,27 @@ class SyncRemindersUseCase @Inject constructor(
     private val zones: ZoneSource,
     private val time: TimeSource,
     private val ids: IdGenerator,
+    private val sleep: SleepNowStore,
 ) {
     /** Two runs at once could show the same reminder twice. */
     private val oneAtATime = Mutex()
 
-    suspend operator fun invoke() = oneAtATime.withLock {
+    /**
+     * @param releaseHeld the user has just woken: what was held back while
+     * they slept is shown now, in one summary, and not at the next summary time
+     */
+    suspend operator fun invoke(releaseHeld: Boolean = false) = oneAtATime.withLock {
         val now = time.nowMillis()
         val zone = zones.zone()
         val settings = settingsRepository.settings.first()
         val openTasks = tasks.getOpen().associateBy { it.id }
+        /** While the user sleeps (they said so on the Sleep tracker), reminders are held as in quiet hours; important ones still ring. */
+        val asleep = sleep.since.first() != null
 
         addAutomaticReminders(openTasks.values, settings, now)
 
         val live = reminders.getLive()
-        val run = Run(now, zone, settings, openTasks, shownToday = countShownToday(now, zone, live, settings))
+        val run = Run(now, zone, settings, openTasks, shownToday = countShownToday(now, zone, live, settings), asleep = asleep, releaseHeld = releaseHeld)
         val after = live.map { reminder -> run.settle(reminder) }
         val changed = after.filter { it.changed }.map { it.reminder }
         if (changed.isNotEmpty()) reminders.save(changed)
@@ -69,6 +77,8 @@ class SyncRemindersUseCase @Inject constructor(
         val settings: ReminderSettings,
         val openTasks: Map<TaskId, Task>,
         var shownToday: Int,
+        val asleep: Boolean,
+        val releaseHeld: Boolean,
     ) {
         val clockTime = Instant.ofEpochMilli(now).atZone(zone).toLocalTime()
 
@@ -101,7 +111,7 @@ class SyncRemindersUseCase @Inject constructor(
 
         private suspend fun fire(reminder: Reminder, due: PlannedFire, task: Task?): Reminder {
             val category = settings.category(reminder.category).forImportance(reminder.important)
-            val verdict = NotificationPolicy.decide(category, settings, shownToday, clockTime)
+            val verdict = NotificationPolicy.decide(category, settings, shownToday, clockTime, asleep)
             val isRepeat = due is PlannedFire.Nag
             val title = task?.name ?: reminder.title
 
@@ -240,9 +250,12 @@ class SyncRemindersUseCase @Inject constructor(
         val schedule = ReminderSchedule.AtTimes(times)
         val context = ScheduleContext(run.zone, task = null, allDayTime = settings.allDayTime)
 
+        val quietNow = quiet.covers(run.clockTime) || settings.calmMode
+        /** Asleep, nothing is summed up; waking runs this again with [Run.releaseHeld]. */
+        if (run.asleep) return null
         val dueAt = schedule.nextOccurrence(after = firstHeldAt, context) ?: return null
-        if (dueAt > run.now) return dueAt
-        if (quiet.covers(run.clockTime) || settings.calmMode) return schedule.nextOccurrence(after = run.now, context)
+        if (dueAt > run.now && !(run.releaseHeld && !quietNow)) return dueAt
+        if (quietNow) return schedule.nextOccurrence(after = run.now, context)
 
         notifier.showSummary(held.map { it.title }.distinct(), category)
         reminders.log(ReminderEvent(ids.newId(), title = "", kind = ReminderEventKind.SUMMARY, at = run.now))

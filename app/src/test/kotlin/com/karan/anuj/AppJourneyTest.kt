@@ -195,6 +195,12 @@ class AppJourneyTest {
         app.onAllNodesWithContentDescription(label).onFirst().performSemanticsAction(SemanticsActions.OnClick)
     }
 
+    /** Types into the text field showing [hint], for a screen with more than one field. */
+    private fun typeInto(hint: String, text: String) {
+        app.waitUntil(TIMEOUT) { app.onAllNodes(hasSetTextAction() and hasText(hint)).fetchSemanticsNodes().isNotEmpty() }
+        app.onAllNodes(hasSetTextAction() and hasText(hint)).onFirst().performTextInput(text)
+    }
+
     private fun type(text: String) {
         app.waitUntil(TIMEOUT) { app.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
         app.onAllNodes(hasSetTextAction()).onFirst().performTextInput(text)
@@ -248,15 +254,15 @@ class AppJourneyTest {
         waitForNoText("New routine")
         waitForText("Routine · Today · Every day")
 
-        // A task opens with a few rows; the rest is under "More", which says what is hidden there.
+        // A task opens with its name, a line of chips and its steps; the rest is under "More", which says what is hidden there.
         tapText("Buy milk")
         waitForText("Remind me")
-        waitForText("Priority, tags, energy, time needed")
+        waitForText("Energy, time needed, if not done")
         waitForNoText("If not done on its day")
         waitForNoText("Photos")
 
         // A step is typed straight onto the task and is a task of its own.
-        type("Take a bag")
+        typeInto("Add a step", "Take a bag")
         tapLabel("Add")
         waitForText("Take a bag")
 
@@ -269,9 +275,8 @@ class AppJourneyTest {
         waitForNoText("Keep reminding until done")
         waitForText("At the time")
 
-        // Priority is under "More"; once set, the closed "More" line names it.
-        tapText("More")
-        waitForText("If not done on its day")
+        // Priority is a chip at the top; it opens a short sheet of choices.
+        tapExactText("Priority")
         tapText("High")
         tapLabel("Back")
         waitForText("Today · 0 of 1 steps · High")
@@ -319,9 +324,19 @@ class AppJourneyTest {
         tapLabel("Close search")
 
         // Trash: delete from the task screen, find it in the trash, restore it.
+        // Deleting is in the task's menu and offers Undo, which brings the task straight back.
         tapText("Buy milk")
         waitForText("Remind me")
-        tapLabel("Move to trash")
+        tapLabel("Menu")
+        tapText("Move to trash")
+        waitForText("Moved to trash: Buy milk")
+        tapText("Undo")
+        waitForNoText("Moved to trash")
+        tapText("Buy milk")
+        waitForText("Remind me")
+        tapLabel("Menu")
+        tapText("Move to trash")
+        waitForNoText("Moved to trash")
         waitForNoText("Buy milk")
         tapLabel("Menu")
         tapText("Trash")
