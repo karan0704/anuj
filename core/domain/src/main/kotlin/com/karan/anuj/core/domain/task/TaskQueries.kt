@@ -199,3 +199,16 @@ class SuggestTaskNamesUseCase @Inject constructor(
     /** Names used recently, offered as chips so a task done before can be added again without typing. */
     suspend operator fun invoke(limit: Int = 8): List<String> = tasks.recentNames(limit)
 }
+
+/**
+ * The past rounds of one routine, the latest first, with how it has gone:
+ * the streak is the rounds done in a row up to the latest one.
+ */
+data class RoundsSoFar(val rounds: List<TaskOccurrence>) {
+    val done: Int get() = rounds.count { it.outcome == OccurrenceOutcome.DONE }
+    val streak: Int get() = rounds.takeWhile { it.outcome == OccurrenceOutcome.DONE }.size
+}
+
+class ObserveRoundsUseCase @Inject constructor(private val tasks: TaskRepository) {
+    operator fun invoke(id: TaskId): Flow<RoundsSoFar> = tasks.observeOccurrencesOf(id).map(::RoundsSoFar)
+}

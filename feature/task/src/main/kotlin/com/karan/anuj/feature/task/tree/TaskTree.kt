@@ -8,6 +8,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
@@ -27,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.karan.anuj.core.domain.task.ChildProgress
 import com.karan.anuj.core.domain.task.ObserveTaskTreeUseCase
+import com.karan.anuj.core.domain.task.ReorderStepsUseCase
 import com.karan.anuj.core.domain.task.Tag
 import com.karan.anuj.core.domain.task.TagActions
 import com.karan.anuj.core.domain.task.TagId
@@ -34,6 +36,7 @@ import com.karan.anuj.core.domain.task.Task
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.task.TaskNode
 import com.karan.anuj.core.domain.task.TaskPreferencesUseCase
+import com.karan.anuj.core.domain.task.TaskSort
 import com.karan.anuj.core.domain.task.TaskTree
 import com.karan.anuj.core.domain.task.withoutUnsorted
 import com.karan.anuj.core.ui.components.AnujBottomSheet
@@ -42,6 +45,7 @@ import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.MoreRow
 import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.feature.task.R
+import com.karan.anuj.feature.task.common.ArrangeSheet
 import com.karan.anuj.feature.task.common.Day
 import com.karan.anuj.feature.task.common.DayClock
 import com.karan.anuj.feature.task.common.SwipeActions
@@ -58,6 +62,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -81,8 +86,9 @@ data class TaskTreeUiState(
 class TaskTreeViewModel @Inject constructor(
     observeTree: ObserveTaskTreeUseCase,
     tagActions: TagActions,
-    actions: TaskActions,
-    preferences: TaskPreferencesUseCase,
+    private val actions: TaskActions,
+    private val preferences: TaskPreferencesUseCase,
+    private val reorder: ReorderStepsUseCase,
 ) : TaskActionsViewModel(actions) {
 
     /** What the user has chosen about how the tree is shown. */
@@ -130,10 +136,21 @@ class TaskTreeViewModel @Inject constructor(
     fun setShowFinished(show: Boolean) = choices.update { it.copy(showFinished = show) }
 
     fun refreshDay() = clock.refresh()
+
+    /**
+     * Keeps the order the tasks were dragged into. The hand order shows in
+     * the usual order of the list, so that order is chosen if another was.
+     */
+    fun putInOrder(inOrder: List<TaskId>) {
+        actions.writes.launch {
+            reorder(inOrder)
+            if (preferences.observe().first().sort != TaskSort.PRIORITY) preferences.setSort(TaskSort.PRIORITY)
+        }
+    }
 }
 
 /** Which sheet is open over the tree. */
-internal enum class TreeOverlay { NONE, TEMPLATES, TAG_FILTER }
+internal enum class TreeOverlay { NONE, TEMPLATES, TAG_FILTER, ARRANGE }
 
 /**
  * Every task as a tree, for the part of the Tasks screen under "Later".
@@ -244,6 +261,14 @@ class LaterTasks internal constructor(
     @Composable
     fun MenuLines(close: () -> Unit) {
         ChoiceRow(
+            title = stringResource(R.string.arrange_title),
+            leading = { Icon(Icons.Filled.DragHandle, contentDescription = null) },
+            onClick = {
+                close()
+                show(TreeOverlay.ARRANGE)
+            },
+        )
+        ChoiceRow(
             title = stringResource(R.string.tasks_templates),
             leading = { Icon(Icons.Filled.Star, contentDescription = null) },
             onClick = {
@@ -278,6 +303,12 @@ class LaterTasks internal constructor(
         when (overlay) {
             TreeOverlay.NONE -> Unit
             TreeOverlay.TEMPLATES -> TemplateSheet(onDismiss = closeSheet)
+            TreeOverlay.ARRANGE -> ArrangeSheet(
+                title = stringResource(R.string.arrange_title),
+                tasks = state.rows.filter { it.depth == 0 && it.task.isOpen }.map { it.task },
+                onSave = viewModel::putInOrder,
+                onDismiss = closeSheet,
+            )
             TreeOverlay.TAG_FILTER -> AnujBottomSheet(onDismiss = closeSheet, title = stringResource(R.string.tasks_filter_tag)) {
                 PickOne(
                     options = listOf<Tag?>(null) + state.tags,

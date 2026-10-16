@@ -1,7 +1,5 @@
 package com.karan.anuj.feature.task.quickadd
 
-import com.karan.anuj.core.ui.components.PressShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
@@ -50,6 +49,8 @@ import com.karan.anuj.core.domain.task.SuggestTaskNamesUseCase
 import com.karan.anuj.core.domain.task.TaskDraft
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.task.TaskPreferencesUseCase
+import com.karan.anuj.core.domain.task.TypedTask
+import com.karan.anuj.core.domain.task.TypedTaskParser
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.ChoiceLineHeight
 import com.karan.anuj.core.ui.components.ChoiceRow
@@ -57,9 +58,10 @@ import com.karan.anuj.core.ui.components.FieldGroup
 import com.karan.anuj.core.ui.components.IconBadge
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.core.ui.components.PickField
-import com.karan.anuj.core.ui.components.PickOne
+import com.karan.anuj.core.ui.components.PressShape
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
+import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.core.ui.components.TypeBox
 import com.karan.anuj.core.ui.components.fieldCard
 import com.karan.anuj.feature.task.R
@@ -68,7 +70,9 @@ import com.karan.anuj.feature.task.common.DayField
 import com.karan.anuj.feature.task.common.TimeField
 import com.karan.anuj.feature.task.common.Weekend
 import com.karan.anuj.feature.task.common.WriteScope
+import com.karan.anuj.feature.task.common.dueLabel
 import com.karan.anuj.feature.task.common.priorityLabel
+import com.karan.anuj.feature.task.common.repetitionLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -115,10 +119,18 @@ class QuickAddViewModel @Inject constructor(
         viewModelScope.launch { _suggestions.value = suggestNames() }
     }
 
-    fun add(name: String, parentId: TaskId?, date: LocalDate?, time: LocalTime?, priority: Priority) {
+    fun add(
+        name: String,
+        parentId: TaskId?,
+        date: LocalDate?,
+        time: LocalTime?,
+        priority: Priority,
+        repetition: Repetition? = null,
+        daysOff: Set<DayOfWeek> = emptySet(),
+    ) {
         writes.launch {
             createTask(
-                TaskDraft(name = name, parentId = parentId, dueDate = date, dueTime = time, priority = priority),
+                TaskDraft(name = name, parentId = parentId, dueDate = date, dueTime = time, priority = priority, repetition = repetition, daysOff = daysOff),
                 today = Day.now().date,
             )
         }
@@ -217,10 +229,27 @@ fun QuickAddSheet(
     val dayParts by viewModel.dayParts.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
 
+    /**
+     * Plain words for when, typed with the name ("Milk tomorrow 5pm"), are
+     * read as it is typed; what was understood is shown under the name and
+     * used over the fields below, which stay for picking by hand.
+     */
+    val typed = remember(name, today, dayParts) { TypedTaskParser.parse(name, today, dayParts) }
     val add = { taskName: String ->
         if (taskName.isNotBlank()) {
             when (kind) {
-                AddKind.TASK -> viewModel.add(taskName, parentId, date, time, priority)
+                AddKind.TASK -> {
+                    val read = if (taskName == name) typed else TypedTaskParser.parse(taskName, today, dayParts)
+                    viewModel.add(
+                        name = read.name.ifBlank { taskName },
+                        parentId = parentId,
+                        date = read.date ?: date,
+                        time = read.time ?: time,
+                        priority = if (read.priority != Priority.NONE) read.priority else priority,
+                        repetition = read.repetition,
+                        daysOff = read.daysOff,
+                    )
+                }
                 AddKind.ROUTINE -> viewModel.addRoutine(taskName, rhythm.repetition, rhythm.daysOff)
             }
             onDismiss()
@@ -249,6 +278,14 @@ fun QuickAddSheet(
             /** Say the name instead of typing it. */
             end = { LocalVoiceInput.current { spoken -> name = spoken } },
         )
+        if (kind == AddKind.TASK && typed.foundAny) {
+            Text(
+                understoodLabel(typed, today),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = SuggestionStart, vertical = TextGap),
+            )
+        }
         /** The name and the fields under it are cards of one width and one gap, so the sheet reads as one form. */
         when (kind) {
             /**
@@ -328,6 +365,14 @@ fun QuickAddSheet(
         LaunchedEffect(Unit) { focus.requestFocus() }
     }
 }
+
+/** What was read from the typed words, as one line: "Tomorrow · 5:00 pm · Every day · High". */
+@Composable
+private fun understoodLabel(typed: TypedTask, today: LocalDate): String = listOfNotNull(
+    dueLabel(typed.date, typed.time, today),
+    typed.repetition?.let { repetitionLabel(it, typed.daysOff) },
+    typed.priority.takeIf { it != Priority.NONE }?.let { priorityLabel(it) },
+).joinToString(" · ").let { stringResource(R.string.quick_add_understood, it) }
 
 /** Where a field row's icon starts inside its card, so a suggestion's icon stands under theirs. */
 private val SuggestionStart: Dp = 12.dp

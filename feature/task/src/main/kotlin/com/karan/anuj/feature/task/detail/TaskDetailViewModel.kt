@@ -12,9 +12,11 @@ import com.karan.anuj.core.domain.task.DuplicateTaskUseCase
 import com.karan.anuj.core.domain.task.MoveTaskUnderUseCase
 import com.karan.anuj.core.domain.task.Note
 import com.karan.anuj.core.domain.task.NoteActions
+import com.karan.anuj.core.domain.task.ObserveRoundsUseCase
 import com.karan.anuj.core.domain.task.ObserveTaskDetailUseCase
 import com.karan.anuj.core.domain.task.ReorderStepsUseCase
 import com.karan.anuj.core.domain.task.Repetition
+import com.karan.anuj.core.domain.task.RoundsSoFar
 import com.karan.anuj.core.domain.task.Tag
 import com.karan.anuj.core.domain.task.TagActions
 import com.karan.anuj.core.domain.task.TagId
@@ -76,6 +78,7 @@ class TaskDetailViewModel @Inject constructor(
     private val actions: TaskActions,
     preferences: TaskPreferencesUseCase,
     observeHistory: ObserveHistoryUseCase,
+    observeRounds: ObserveRoundsUseCase,
 ) : TaskActionsViewModel(actions) {
 
     private val taskId = TaskId(checkNotNull(savedState.get<String>(TASK_ID_ARG)) {
@@ -96,6 +99,10 @@ class TaskDetailViewModel @Inject constructor(
     val history: StateFlow<List<HistoryLine>> =
         observeHistory.ofTask(taskId, ZoneId.systemDefault())
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The routine's past rounds and its streak. Only read while their sheet is open. */
+    val rounds: StateFlow<RoundsSoFar> =
+        observeRounds(taskId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RoundsSoFar(emptyList()))
 
     fun historyMoment(line: HistoryLine): String = HistoryText.moment(line.at, ZoneId.systemDefault())
 

@@ -127,6 +127,8 @@ import com.karan.anuj.feature.reminder.task.TaskReminderField
 import com.karan.anuj.feature.screentext.kept.ScreenTextScreen
 import com.karan.anuj.feature.task.detail.TaskDetailScreen
 import com.karan.anuj.feature.task.detail.TaskDetailViewModel
+import com.karan.anuj.feature.task.focus.FocusScreen
+import com.karan.anuj.feature.task.focus.FocusViewModel
 import com.karan.anuj.feature.task.inbox.InboxScreen
 import com.karan.anuj.feature.task.notes.NoteEditorScreen
 import com.karan.anuj.feature.task.notes.NoteEditorViewModel
@@ -217,6 +219,11 @@ private object Routes {
     const val ROUTINE_PATTERN = "$ROUTINE/{${RoutinePlayerViewModel.TASK_ID_ARG}}"
 
     fun routine(id: TaskId) = "$ROUTINE/${id.value}"
+
+    private const val FOCUS = "focus"
+    const val FOCUS_PATTERN = "$FOCUS/{${FocusViewModel.TASK_ID_ARG}}"
+
+    fun focus(id: TaskId) = "$FOCUS/${id.value}"
 }
 
 /**
@@ -575,7 +582,14 @@ fun AnujApp(
                                     TaskReminderField(taskId = task.id, hasDay = task.dueDate != null)
                                     TaskPlaceField(taskId = task.id)
                                 },
+                                onFocus = { navController.navigate(Routes.focus(it)) },
                             )
+                        }
+                        composable(
+                            route = Routes.FOCUS_PATTERN,
+                            arguments = listOf(navArgument(FocusViewModel.TASK_ID_ARG) { type = NavType.StringType }),
+                        ) {
+                            FocusScreen(onBack = navController::popBackStack)
                         }
                         composable(
                             route = Routes.ROUTINE_PATTERN,

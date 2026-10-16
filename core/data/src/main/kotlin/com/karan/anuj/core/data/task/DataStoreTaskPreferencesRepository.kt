@@ -10,6 +10,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.karan.anuj.core.domain.task.CarryOverCodec
 import com.karan.anuj.core.domain.task.CarryOverRule
 import com.karan.anuj.core.domain.task.DayParts
+import com.karan.anuj.core.domain.task.FocusSettings
 import com.karan.anuj.core.domain.task.TaskPreferences
 import com.karan.anuj.core.domain.task.TaskPreferencesRepository
 import com.karan.anuj.core.domain.task.TaskSort
@@ -45,6 +46,7 @@ class DataStoreTaskPreferencesRepository @Inject constructor(
                 /** Stored by name; a name this version does not know falls back to the default. */
                 todayLook = TodayLook.entries.firstOrNull { it.name == prefs[TODAY_LOOK] } ?: defaults.todayLook,
                 sort = TaskSort.entries.firstOrNull { it.name == prefs[SORT] } ?: defaults.sort,
+                focus = FocusSettings.decode(prefs[FOCUS]),
             )
         }
         .distinctUntilChanged()
@@ -74,6 +76,10 @@ class DataStoreTaskPreferencesRepository @Inject constructor(
         context.taskPreferencesStore.edit { it[SORT] = sort.name }
     }
 
+    override suspend fun setFocus(settings: FocusSettings) {
+        context.taskPreferencesStore.edit { it[FOCUS] = FocusSettings.encode(settings) }
+    }
+
     /** Numbers are stored as one comma-separated line; anything unreadable is skipped. */
     private fun decodeMinutes(stored: String?): List<Int> =
         stored.orEmpty().split(SEPARATOR).mapNotNull { it.trim().toIntOrNull() }
@@ -92,6 +98,7 @@ class DataStoreTaskPreferencesRepository @Inject constructor(
         val ESTIMATE_CHOICES = stringPreferencesKey("estimate_choices")
         val TODAY_LOOK = stringPreferencesKey("today_look")
         val SORT = stringPreferencesKey("sort")
+        val FOCUS = stringPreferencesKey("focus")
         const val SEPARATOR = ","
         const val MINUTES_PER_DAY = 24 * 60
     }

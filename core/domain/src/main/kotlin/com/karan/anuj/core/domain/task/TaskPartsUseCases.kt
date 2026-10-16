@@ -138,4 +138,6 @@ class TaskPreferencesUseCase @Inject constructor(
     suspend fun setTodayLook(look: TodayLook) = repository.setTodayLook(look)
 
     suspend fun setSort(sort: TaskSort) = repository.setSort(sort)
+
+    suspend fun setFocus(settings: FocusSettings) = repository.setFocus(settings)
 }

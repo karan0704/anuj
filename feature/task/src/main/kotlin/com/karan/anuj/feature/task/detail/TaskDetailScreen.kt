@@ -1,6 +1,7 @@
 package com.karan.anuj.feature.task.detail
 
 import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -32,12 +33,15 @@ import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
@@ -45,6 +49,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material3.AlertDialog
@@ -84,6 +89,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -105,6 +111,7 @@ import com.karan.anuj.core.domain.task.Attachment
 import com.karan.anuj.core.domain.task.CarryOverRule
 import com.karan.anuj.core.domain.task.Energy
 import com.karan.anuj.core.domain.task.Note
+import com.karan.anuj.core.domain.task.OccurrenceOutcome
 import com.karan.anuj.core.domain.task.Priority
 import com.karan.anuj.core.domain.task.Task
 import com.karan.anuj.core.domain.task.TaskDetail
@@ -114,6 +121,7 @@ import com.karan.anuj.core.ui.components.ActionLine
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.AnujPopup
 import com.karan.anuj.core.ui.components.ChipSpacing
+import com.karan.anuj.core.ui.components.ChoiceLineHeight
 import com.karan.anuj.core.ui.components.ChoiceRow
 import com.karan.anuj.core.ui.components.FieldCardInset
 import com.karan.anuj.core.ui.components.FieldRow
@@ -159,7 +167,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Which sheet is open over the task. */
-private enum class DetailSheet { NONE, DUE, REPEAT, PRIORITY, TAGS, CARRY, ADD_NOTE, EDIT_NOTE, MOVE, HISTORY }
+private enum class DetailSheet { NONE, DUE, REPEAT, PRIORITY, TAGS, CARRY, ADD_NOTE, EDIT_NOTE, MOVE, HISTORY, ROUNDS }
 
 /** How long after the last key a name or description written in place is saved. */
 private const val SAVE_AFTER_MILLIS = 600L
@@ -190,6 +198,7 @@ fun TaskDetailScreen(
     onOpenTask: (TaskId) -> Unit,
     onPlaySteps: ((TaskId) -> Unit)? = null,
     extraFields: @Composable (Task) -> Unit = {},
+    onFocus: ((TaskId) -> Unit)? = null,
     viewModel: TaskDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -221,7 +230,7 @@ fun TaskDetailScreen(
                 }
             }
             is TaskDetailUiState.Loaded ->
-                LoadedTask(current.detail, current.day, current.preferences, viewModel, snackbar, onBack, onOpenTask, onPlaySteps, extraFields)
+                LoadedTask(current.detail, current.day, current.preferences, viewModel, snackbar, onBack, onOpenTask, onPlaySteps, extraFields, onFocus)
         }
     }
 }
@@ -255,6 +264,7 @@ private fun LoadedTask(
     onOpenTask: (TaskId) -> Unit,
     onPlaySteps: ((TaskId) -> Unit)?,
     extraFields: @Composable (Task) -> Unit,
+    onFocus: ((TaskId) -> Unit)?,
 ) {
     val task = detail.task
     val today = day.date
@@ -441,8 +451,15 @@ private fun LoadedTask(
     if (menuOpen) {
         val close = { menuOpen = false }
         val deletedMessage = stringResource(R.string.task_deleted_message, task.name)
+        val shared = sharedText(detail, today)
         val undoLabel = stringResource(R.string.task_undo)
         AnujPopup(onDismiss = close) {
+            onFocus?.takeIf { task.isOpen }?.let { focus ->
+                ActionLine(text = stringResource(R.string.focus_on_task), icon = Icons.Filled.Timer, onClick = {
+                    close()
+                    focus(task.id)
+                })
+            }
             ActionLine(text = stringResource(R.string.dock_note), icon = Icons.AutoMirrored.Filled.NoteAdd, onClick = {
                 close()
                 sheet = DetailSheet.ADD_NOTE
@@ -455,6 +472,17 @@ private fun LoadedTask(
                 close()
                 viewModel.duplicate({ copyName }, onOpenTask)
             })
+            ActionLine(text = stringResource(R.string.detail_share), icon = Icons.Filled.Share, onClick = {
+                close()
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, task.name).putExtra(Intent.EXTRA_TEXT, shared)
+                context.startActivity(Intent.createChooser(send, null))
+            })
+            if (task.repetition != null) {
+                ActionLine(text = stringResource(R.string.rounds_title), icon = Icons.Filled.EventRepeat, onClick = {
+                    close()
+                    sheet = DetailSheet.ROUNDS
+                })
+            }
             ActionLine(text = stringResource(R.string.detail_history), icon = Icons.Filled.History, onClick = {
                 close()
                 sheet = DetailSheet.HISTORY
@@ -552,6 +580,7 @@ private fun LoadedTask(
             onDismiss = closeSheet,
         )
         DetailSheet.HISTORY -> HistorySheet(viewModel, onDismiss = closeSheet)
+        DetailSheet.ROUNDS -> RoundsSheet(viewModel, today, onDismiss = closeSheet)
         DetailSheet.EDIT_NOTE -> detail.notes.firstOrNull { it.id == editingNoteId }?.let { note ->
             TextEditSheet(
                 title = stringResource(R.string.detail_edit_note),
@@ -623,6 +652,51 @@ private fun MoveUnderSheet(parent: Task?, viewModel: TaskDetailViewModel, onOpen
 }
 
 /** What has been changed on this task and when, to read only. */
+/**
+ * A routine's past rounds: its streak and how many were done at the top,
+ * then each round, latest first, with its day and whether it was done.
+ */
+@Composable
+private fun RoundsSheet(viewModel: TaskDetailViewModel, today: LocalDate, onDismiss: () -> Unit) {
+    val rounds by viewModel.rounds.collectAsStateWithLifecycle()
+    AnujBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.rounds_title)) {
+        if (rounds.rounds.isEmpty()) {
+            Text(stringResource(R.string.rounds_empty), style = MaterialTheme.typography.bodyLarge)
+            return@AnujBottomSheet
+        }
+        Text(
+            pluralStringResource(R.plurals.rounds_streak, rounds.streak, rounds.streak) + " · " +
+                stringResource(R.string.rounds_done_of, rounds.done, rounds.rounds.size),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(bottom = RowGap),
+        )
+        Column(modifier = Modifier.withinThumbReach().glideScroll()) {
+            rounds.rounds.forEach { round ->
+                val done = round.outcome == OccurrenceOutcome.DONE
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(RowGap),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = ChoiceLineHeight),
+                ) {
+                    Icon(
+                        if (done) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
+                        contentDescription = null,
+                        tint = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                    )
+                    Text(dateLabel(round.date, today), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text(
+                        stringResource(if (done) R.string.rounds_done else R.string.rounds_missed),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun HistorySheet(viewModel: TaskDetailViewModel, onDismiss: () -> Unit) {
     val lines by viewModel.history.collectAsStateWithLifecycle()
@@ -666,6 +740,28 @@ private fun inheritLabel(task: Task, hasParent: Boolean): String = stringResourc
         else -> R.string.carry_inherit_default
     },
 )
+
+/**
+ * The task as plain text for another app: its name, what it is about, when
+ * and how often, its steps with a box each (ticked when done) and its notes.
+ */
+@Composable
+private fun sharedText(detail: TaskDetail, today: LocalDate): String {
+    val task = detail.task
+    val due = dueLabel(task.dueDate, task.dueTime, today)
+    val repeat = task.repetition?.let { repetitionLabel(it, task.daysOff) }
+    return listOfNotNull(
+        task.name,
+        task.description.takeIf { it.isNotBlank() },
+        listOfNotNull(due, repeat).joinToString(" · ").takeIf { it.isNotEmpty() },
+        detail.children.takeIf { it.isNotEmpty() }?.joinToString(NEW_LINE) { (if (it.isDone) TICKED else OPEN) + it.name },
+        detail.notes.takeIf { it.isNotEmpty() }?.joinToString(NEW_LINE) { it.text },
+    ).joinToString(NEW_LINE + NEW_LINE)
+}
+
+private const val NEW_LINE = "\n"
+private const val OPEN = "\u2610 "
+private const val TICKED = "\u2611 "
 
 @Composable
 private fun NameRow(task: Task, onToggleDone: () -> Unit, onRename: (String) -> Unit) {
