@@ -4,7 +4,9 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
@@ -16,10 +18,11 @@ import com.karan.anuj.core.domain.note.NoteText
 import java.io.File
 
 /**
- * A note sent to another app as a picture or a PDF, for apps (a chat, an
- * email) where its look matters or plain text will not do. The file is
- * written to a folder in the cache that holds only the latest one, so
- * nothing piles up.
+ * A note sent to another app as text, a picture or a PDF. Each form carries
+ * the note's photos and drawings too: with text they go along as files, in
+ * a picture they are drawn under the words, in a PDF they get pages of their
+ * own. A made file is written to a folder in the cache that holds only the
+ * latest one, so nothing piles up.
  */
 object NoteExport {
 
@@ -42,18 +45,47 @@ object NoteExport {
 
     private const val INK = 0xFF1F1F1F.toInt()
 
+    /** Room between the words and a picture, and between pictures. */
+    private const val PICTURE_GAP = 36f
+
+    /**
+     * Shares the note's words, with its photos and drawings as files beside
+     * them, so a chat app sends the pictures with the words as their caption.
+     */
+    fun shareText(context: Context, title: String, text: String, pictures: List<File>) {
+        val words = listOf(title, NoteText.preview(text)).filter { it.isNotBlank() }.joinToString("\n\n")
+        val uris = pictures.filter { it.exists() }.map { uriOf(context, it) }
+        val send = if (uris.isEmpty()) {
+            Intent(Intent.ACTION_SEND).setType("text/plain")
+        } else {
+            Intent(Intent.ACTION_SEND_MULTIPLE)
+                .setType("image/*")
+                .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .also { intent ->
+                    val clip = ClipData.newRawUri(null, uris.first())
+                    uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+                    intent.clipData = clip
+                }
+        }
+        send.putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, words)
+        context.startActivity(Intent.createChooser(send, null))
+    }
+
     /**
      * Shares the note drawn as a picture on its own colour.
      *
      * @param background the note's colour as an ARGB value
      */
-    fun sharePicture(context: Context, title: String, text: String, background: Int) {
+    fun sharePicture(context: Context, title: String, text: String, background: Int, pictures: List<File>) {
         val width = PICTURE_WIDTH
         val inner = (width - PICTURE_MARGIN * 2).toInt()
         val titleLayout = layoutOrNull(title, inner, PICTURE_TITLE, bold = true)
         val textLayout = layout(NoteText.preview(text), inner, PICTURE_TEXT, bold = false)
         val titleHeight = titleLayout?.height?.toFloat()?.plus(GAP_UNDER_TITLE) ?: 0f
-        val height = (PICTURE_MARGIN * 2 + titleHeight + textLayout.height).toInt()
+        val drawn = pictures.mapNotNull { readPicture(it, inner) }
+        val picturesHeight = drawn.sumOf { (PICTURE_GAP + scaledHeight(it, inner)).toDouble() }.toFloat()
+        val height = (PICTURE_MARGIN * 2 + titleHeight + textLayout.height + picturesHeight).toInt()
 
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -64,6 +96,14 @@ object NoteExport {
             canvas.translate(0f, titleHeight)
         }
         textLayout.draw(canvas)
+        canvas.translate(0f, textLayout.height.toFloat())
+        drawn.forEach { picture ->
+            canvas.translate(0f, PICTURE_GAP)
+            val shownHeight = scaledHeight(picture, inner)
+            canvas.drawBitmap(picture, null, RectF(0f, 0f, inner.toFloat(), shownHeight), null)
+            canvas.translate(0f, shownHeight)
+            picture.recycle()
+        }
 
         val file = freshFile(context, "note.png")
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -72,7 +112,7 @@ object NoteExport {
     }
 
     /** Shares the note as a PDF of A4 pages, the text running on from page to page. */
-    fun sharePdf(context: Context, title: String, text: String) {
+    fun sharePdf(context: Context, title: String, text: String, pictures: List<File>) {
         val inner = (PAGE_WIDTH - PAGE_MARGIN * 2).toInt()
         val titleLayout = layoutOrNull(title, inner, PAGE_TITLE, bold = true)
         val textLayout = layout(NoteText.preview(text), inner, PAGE_TEXT, bold = false)
@@ -107,6 +147,19 @@ object NoteExport {
             pageNumber++
         } while (line < textLayout.lineCount)
 
+        /** Each photo or drawing on a page of its own, as large as the page allows. */
+        pictures.forEach { file ->
+            val picture = readPicture(file, inner) ?: return@forEach
+            val page = document.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create())
+            val scale = minOf(inner.toFloat() / picture.width, usable / picture.height)
+            val shownWidth = picture.width * scale
+            val shownHeight = picture.height * scale
+            page.canvas.drawBitmap(picture, null, RectF(PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN + shownWidth, PAGE_MARGIN + shownHeight), null)
+            document.finishPage(page)
+            picture.recycle()
+            pageNumber++
+        }
+
         val file = freshFile(context, "note.pdf")
         file.outputStream().use { document.writeTo(it) }
         document.close()
@@ -136,8 +189,27 @@ object NoteExport {
         return File(folder, name)
     }
 
+    /**
+     * A photo or drawing read at about the size it is drawn at, not its full
+     * size, so a large camera photo cannot use up the app's memory. Null when
+     * the file is missing or is not a picture.
+     */
+    private fun readPicture(file: File, width: Int): Bitmap? {
+        if (!file.exists()) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= width) sample *= 2
+        return BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+    }
+
+    private fun scaledHeight(picture: Bitmap, width: Int): Float = picture.height * (width.toFloat() / picture.width)
+
+    private fun uriOf(context: Context, file: File): Uri = FileProvider.getUriForFile(context, context.packageName + AUTHORITY_SUFFIX, file)
+
     private fun share(context: Context, file: File, type: String) {
-        val uri: Uri = FileProvider.getUriForFile(context, context.packageName + AUTHORITY_SUFFIX, file)
+        val uri: Uri = uriOf(context, file)
         val send = Intent(Intent.ACTION_SEND)
             .setType(type)
             .putExtra(Intent.EXTRA_STREAM, uri)

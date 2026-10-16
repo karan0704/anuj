@@ -1,9 +1,7 @@
 package com.karan.anuj.core.domain.note
 
-import com.karan.anuj.core.domain.note.NoteText.CheckItem
 import com.karan.anuj.core.domain.note.NoteText.LinePrefix
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,19 +9,58 @@ import org.junit.Test
 class NoteTextTest {
 
     @Test
-    fun `a checklist is read, and written with the ticked items last`() {
-        val text = "- [x] milk\n- [ ] bread\n- [ ] eggs"
-        assertTrue(NoteText.isChecklist(text))
-        assertEquals(listOf(CheckItem("milk", true), CheckItem("bread", false), CheckItem("eggs", false)), NoteText.items(text))
-        assertEquals("- [ ] bread\n- [ ] eggs\n- [x] milk", NoteText.write(NoteText.items(text)))
-        assertFalse(NoteText.isChecklist("milk\n- [ ] bread"))
+    fun `the tick-box key boxes only the cursor's line and takes the box off again`() {
+        val text = "shopping\nmilk\nbread"
+        val on = NoteText.toggleLines(TextCursor(text, 11), LinePrefix.BOX_LINE)
+        assertEquals("shopping\n- [ ] milk\nbread", on.text)
+        assertEquals(17, on.end)
+        assertEquals(text, NoteText.toggleLines(on, LinePrefix.BOX_LINE).text)
     }
 
     @Test
-    fun `turning a note into a checklist and back keeps the words`() {
-        val list = NoteText.toChecklist("milk\n\n- bread\n2. eggs")
-        assertEquals("- [ ] milk\n- [ ] bread\n- [ ] eggs", list)
-        assertEquals("milk\nbread\neggs", NoteText.fromChecklist(list))
+    fun `the tick-box key boxes each selected line and swaps a list mark for the box`() {
+        val text = "a\n- b\nc\nd"
+        val on = NoteText.toggleLines(TextCursor(text, 2, 7), LinePrefix.BOX_LINE)
+        assertEquals("a\n- [ ] b\n- [ ] c\nd", on.text)
+    }
+
+    @Test
+    fun `a tap ticks one box and a second tap clears it`() {
+        val text = "list\n- [ ] milk\n- [ ] bread"
+        val ticked = NoteText.toggleBox(text, 16)
+        assertEquals("list\n- [ ] milk\n- [x] bread", ticked)
+        assertTrue(NoteText.isTicked("- [x] bread"))
+        assertEquals(text, NoteText.toggleBox(ticked, 16))
+        assertEquals(text, NoteText.toggleBox(text, 0))
+    }
+
+    @Test
+    fun `enter on a box line starts a new box, and on an empty box ends the list`() {
+        val before = "- [x] milk"
+        val next = NoteText.continueList(before, "$before\n", before.length + 1)
+        assertEquals("- [x] milk\n- [ ] ", next?.text)
+        val ended = NoteText.continueList("- [x] milk\n- [ ] ", "- [x] milk\n- [ ] \n", 18)
+        assertEquals("- [x] milk\n", ended?.text)
+    }
+
+    @Test
+    fun `backspace just after a box takes the whole box off`() {
+        val before = "a\n- [ ] milk"
+        val after = "a\n- [ ]milk"
+        val result = NoteText.deleteBox(before, after, 7)
+        assertEquals("a\nmilk", result?.text)
+        assertEquals(2, result?.end)
+        assertNull(NoteText.deleteBox("a\n- [ ] milk", "a\n- [ ] mil", 11))
+    }
+
+    @Test
+    fun `the cursor never rests inside a box's mark`() {
+        val text = "a\n- [ ] milk"
+        assertEquals(listOf(2), NoteText.boxLines(text))
+        assertEquals(8, NoteText.outOfBox(text, 2, previous = 0))
+        assertEquals(1, NoteText.outOfBox(text, 7, previous = 8))
+        assertEquals(10, NoteText.outOfBox(text, 10, previous = 9))
+        assertEquals(6, NoteText.outOfBox("- [ ] milk", 5, previous = 6))
     }
 
     @Test

@@ -51,6 +51,8 @@ The app's name is **Anuj** (the project folder and vault folder keep their "Mast
 
 **Say, Record, Then Build**: before modifying code, tell him what was understood, write it into `rules/handover.md` (or `features.md`), then build. He reviews each step.
 
+**Follow His Words Literally (2026-10-16)**: do only what he asked for. A list of bugs or faults is a report, not a request to fix them; a request for a list gets a list. Before taking any action, say what was understood and wait for his go, unless his words already ask for that action (for example "fix", "build", "start").
+
 **Self-Audit Before Reporting Done**: before declaring a mapping, integration, or feature complete, grep every field the target (entity, UI state, voice command, notification) actually references and confirm each one traces to a real source — not a leftover mock/placeholder value. Do this on your own initiative; don't wait for the developer to ask "check again."
 
 **Graphify First**: this is always-on, not situational — before using grep/read to answer a codebase or architecture question, query the graph (`graphify query "<question>"`, or `graphify path` / `graphify explain` for relationships and concepts) against `graphify-out/graph.json` at the project root, once it exists. After modifying any code files in a session, run `graphify update .` from the project root before considering the work done. See `rules/graphify.md`.

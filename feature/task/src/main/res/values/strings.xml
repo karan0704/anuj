@@ -155,13 +155,6 @@
     <string name="notes_numbers">Numbered list</string>
     <string name="notes_checklist_on">Show tick boxes</string>
     <string name="notes_checklist_off">Hide tick boxes</string>
-    <string name="notes_add_item">List item</string>
-    <string name="notes_item_hint">List item</string>
-    <string name="notes_remove_item">Remove this item</string>
-    <plurals name="notes_ticked">
-        <item quantity="one">%1$d ticked item</item>
-        <item quantity="other">%1$d ticked items</item>
-    </plurals>
     <string name="notes_find">Find in note</string>
     <string name="notes_find_hint">Find in this note</string>
     <string name="notes_find_none">None</string>

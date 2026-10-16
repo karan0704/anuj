@@ -1,95 +1,26 @@
 package com.karan.anuj.feature.task.notes
 
-import java.time.ZoneId
-import java.time.LocalTime
-import java.time.LocalDateTime
-import com.karan.anuj.core.ui.components.LocalUnlock
-import com.karan.anuj.core.domain.reminder.Reminder
-import com.karan.anuj.core.domain.place.PlaceActions
-import com.karan.anuj.core.domain.place.Place
-import com.karan.anuj.core.domain.place.NotePlace
-import com.karan.anuj.core.domain.note.NoteVersionsUseCase
-import com.karan.anuj.core.domain.note.NoteVersion
-import com.karan.anuj.core.domain.note.NoteRemindersUseCase
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.key
-import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Alarm
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Dispatchers
-import java.io.File
-import com.karan.anuj.core.domain.note.NoteFileKind
-import com.karan.anuj.core.domain.note.NoteAttachmentsUseCase
-import com.karan.anuj.core.domain.note.NoteAttachment
-import androidx.compose.material.icons.filled.AttachFile
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import android.graphics.Bitmap
 import android.content.ActivityNotFoundException
-import com.karan.anuj.core.ui.components.PadKey
-import com.karan.anuj.core.domain.note.NoteText
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.material.icons.filled.Title
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.FormatListNumbered
-import androidx.compose.material.icons.filled.FormatItalic
-import androidx.compose.material.icons.filled.FormatBold
-import androidx.compose.material.icons.filled.CheckBox
-import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
-import kotlin.math.abs
-import com.karan.anuj.core.ui.components.fieldCard
-import com.karan.anuj.core.ui.components.UndoKeys
-import com.karan.anuj.core.ui.components.TextGap
-import com.karan.anuj.core.ui.components.ChoiceLineHeight
-import com.karan.anuj.core.domain.note.findAll
-import com.karan.anuj.core.domain.note.TextCount
-import com.karan.anuj.core.domain.note.EditHistory
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.Alignment
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
-import android.util.Patterns
-import android.net.Uri
-import com.karan.anuj.core.ui.components.PressShape
-import androidx.compose.ui.draw.clip
 import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
 import android.text.format.DateUtils
+import android.util.Patterns
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -103,17 +34,39 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FormatBold
+import androidx.compose.material.icons.filled.FormatItalic
+import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Title
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -126,59 +79,111 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.karan.anuj.core.domain.note.ChangeNotesUseCase
+import com.karan.anuj.core.domain.note.EditHistory
 import com.karan.anuj.core.domain.note.GetNoteUseCase
 import com.karan.anuj.core.domain.note.KeptNote
 import com.karan.anuj.core.domain.note.MakeTaskFromNoteUseCase
+import com.karan.anuj.core.domain.note.NoteAttachment
+import com.karan.anuj.core.domain.note.NoteAttachmentsUseCase
+import com.karan.anuj.core.domain.note.NoteFileKind
 import com.karan.anuj.core.domain.note.NoteId
+import com.karan.anuj.core.domain.note.NoteRemindersUseCase
+import com.karan.anuj.core.domain.note.NoteText
+import com.karan.anuj.core.domain.note.NoteVersion
+import com.karan.anuj.core.domain.note.NoteVersionsUseCase
 import com.karan.anuj.core.domain.note.SaveNoteUseCase
+import com.karan.anuj.core.domain.note.TextCount
 import com.karan.anuj.core.domain.note.TextCursor
+import com.karan.anuj.core.domain.note.findAll
+import com.karan.anuj.core.domain.place.NotePlace
+import com.karan.anuj.core.domain.place.Place
+import com.karan.anuj.core.domain.place.PlaceActions
+import com.karan.anuj.core.domain.reminder.Reminder
 import com.karan.anuj.core.domain.task.TagId
 import com.karan.anuj.core.ui.components.ActionLine
 import com.karan.anuj.core.ui.components.AnujPopup
+import com.karan.anuj.core.ui.components.ChoiceLineHeight
 import com.karan.anuj.core.ui.components.EditKeys
+import com.karan.anuj.core.ui.components.LocalUnlock
 import com.karan.anuj.core.ui.components.LocalVoiceInput
+import com.karan.anuj.core.ui.components.PadKey
+import com.karan.anuj.core.ui.components.PressShape
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SwipeBack
+import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.core.ui.components.ThumbBar
+import com.karan.anuj.core.ui.components.UndoKeys
+import com.karan.anuj.core.ui.components.fieldCard
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.WriteScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 import javax.inject.Inject
+import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * What the editor shows besides the typing.
@@ -540,6 +545,32 @@ private fun PlainField(
 
 private fun fieldValue(text: String) = TextFieldValue(text, TextRange(text.length))
 
+private const val TICKED_LINE = 0.55f
+private val BOX_SIZE = 1.25.em
+
+/**
+ * A tap on a tick box shown in the text ticks it, instead of putting the
+ * cursor there. The tap is caught before the text field sees it; a tap
+ * anywhere else goes on to the field as usual.
+ */
+private fun Modifier.boxTaps(layout: () -> TextLayoutResult?, boxes: BoxOffsets, onTick: (Int) -> Unit): Modifier =
+    pointerInput(boxes) {
+        awaitEachGesture {
+            val down = awaitFirstDown(pass = PointerEventPass.Initial)
+            val shown = layout() ?: return@awaitEachGesture
+            val place = shown.getOffsetForPosition(down.position)
+            val line = shown.getLineForOffset(place)
+            val lineStart = shown.getLineStart(line)
+            val boxEnd = (lineStart + BOX_SHOWN).coerceAtMost(shown.layoutInput.text.length)
+            val onBox = down.position.x <= shown.getHorizontalPosition(boxEnd, usePrimaryDirection = true)
+            val stored = boxes.boxAt(lineStart)?.takeIf { onBox } ?: return@awaitEachGesture
+            down.consume()
+            val up = waitForUpOrCancellation(pass = PointerEventPass.Initial) ?: return@awaitEachGesture
+            up.consume()
+            onTick(stored)
+        }
+    }
+
 /** What the ⋮ menu of a note offers; kept together so the screen hands them down as one. */
 private class NoteMenu(
     val archived: Boolean,
@@ -608,8 +639,10 @@ private fun findMarks(text: String): List<Marked> {
 
 /**
  * How the note's text is drawn while it is written: links underlined in the
- * main colour, and the words being looked for marked, the current one more
- * strongly. The words themselves are not changed, so the cursor keeps its place.
+ * main colour, the words being looked for marked, the current one more
+ * strongly, and each tick-box mark (`- [ ] `) drawn as one box, its line
+ * struck through and faint once ticked. Only the boxes change the shown
+ * text; [BoxOffsets] keeps the cursor in step with the stored words.
  */
 private class NoteLook(
     private val links: List<FoundLink>,
@@ -619,6 +652,8 @@ private class NoteLook(
     private val match: SpanStyle,
     private val currentMatch: SpanStyle,
     private val faint: SpanStyle,
+    private val ticked: SpanStyle,
+    private val box: SpanStyle,
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val styled = AnnotatedString.Builder(text)
@@ -635,8 +670,68 @@ private class NoteLook(
         matches.forEachIndexed { index, range ->
             if (range.last < text.length) styled.addStyle(if (index == current) currentMatch else match, range.first, range.last + 1)
         }
-        return TransformedText(styled.toAnnotatedString(), OffsetMapping.Identity)
+        val words = text.text
+        val boxes = NoteText.boxLines(words)
+        boxes.forEach { start ->
+            val end = words.indexOf('\n', start).takeIf { it >= 0 } ?: words.length
+            if (NoteText.isTicked(words.substring(start, end)) && end > start + NoteText.BOX_LENGTH) {
+                styled.addStyle(ticked, start + NoteText.BOX_LENGTH, end)
+            }
+        }
+        val full = styled.toAnnotatedString()
+        if (boxes.isEmpty()) return TransformedText(full, OffsetMapping.Identity)
+        val shown = AnnotatedString.Builder()
+        var at = 0
+        boxes.forEach { start ->
+            shown.append(full.subSequence(at, start))
+            shown.pushStyle(box)
+            shown.append(if (NoteText.isTicked(words.substring(start, start + NoteText.BOX_LENGTH))) TICKED_GLYPH else OPEN_GLYPH)
+            shown.pop()
+            shown.append(' ')
+            at = start + NoteText.BOX_LENGTH
+        }
+        shown.append(full.subSequence(at, full.length))
+        return TransformedText(shown.toAnnotatedString(), BoxOffsets(boxes))
     }
+}
+
+private const val OPEN_GLYPH = "\u2610"
+private const val TICKED_GLYPH = "\u2611"
+
+/** A box and its space take two places on screen where the stored mark takes [NoteText.BOX_LENGTH]. */
+private const val BOX_SHOWN = 2
+private const val BOX_SAVED = NoteText.BOX_LENGTH - BOX_SHOWN
+
+/**
+ * Turns places in the stored words into places on screen and back, for a
+ * text whose tick-box marks at [boxes] (line starts, first to last) are each
+ * shown as one box and a space. A place inside a mark is shown after its box.
+ */
+private class BoxOffsets(private val boxes: List<Int>) : OffsetMapping {
+    override fun originalToTransformed(offset: Int): Int {
+        boxes.forEachIndexed { index, start ->
+            val shownStart = start - BOX_SAVED * index
+            when {
+                offset <= start -> return offset - BOX_SAVED * index
+                offset < start + NoteText.BOX_LENGTH -> return shownStart + BOX_SHOWN
+            }
+        }
+        return offset - BOX_SAVED * boxes.size
+    }
+
+    override fun transformedToOriginal(offset: Int): Int {
+        boxes.forEachIndexed { index, start ->
+            val shownStart = start - BOX_SAVED * index
+            when {
+                offset <= shownStart -> return offset + BOX_SAVED * index
+                offset <= shownStart + BOX_SHOWN -> return start + NoteText.BOX_LENGTH
+            }
+        }
+        return offset + BOX_SAVED * boxes.size
+    }
+
+    /** The stored line start of the box shown at [shown], or null when no box starts there. */
+    fun boxAt(shown: Int): Int? = boxes.withIndex().firstOrNull { (index, start) -> start - BOX_SAVED * index == shown }?.value
 }
 
 /**
@@ -700,6 +795,13 @@ fun NoteEditorScreen(
             snackbar.showSnackbar(removedMessage, undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed
         }
     }
+    val noteFiles = NoteFiles(
+        attachments = attachments,
+        pathOf = viewModel::pathOf,
+        onAdd = { adding = true },
+        onOpen = { viewingId = it.id },
+        onRemove = removeFile,
+    )
 
     key(state.revision) {
     NoteEditor(
@@ -713,13 +815,7 @@ fun NoteEditorScreen(
             },
             onVersions = { showingVersions = true },
         ),
-        files = NoteFiles(
-            attachments = attachments,
-            pathOf = viewModel::pathOf,
-            onAdd = { adding = true },
-            onOpen = { viewingId = it.id },
-            onRemove = removeFile,
-        ),
+        files = noteFiles,
         onEdit = viewModel::edit,
         onPin = viewModel::togglePin,
         onColour = { choosingColour = true },
@@ -734,13 +830,7 @@ fun NoteEditorScreen(
                 onClose()
             },
             onCopy = { viewModel.duplicate(onOpenCopy) },
-            onShare = { title, text ->
-                val send = Intent(Intent.ACTION_SEND)
-                    .setType("text/plain")
-                    .putExtra(Intent.EXTRA_SUBJECT, title)
-                    .putExtra(Intent.EXTRA_TEXT, listOf(title, text).filter { it.isNotBlank() }.joinToString("\n\n"))
-                context.startActivity(Intent.createChooser(send, null))
-            },
+            onShare = { title, text -> NoteExport.shareText(context, title, text, noteFiles.pictures()) },
             onMakeTask = {
                 viewModel.makeTask { snackbar.showSnackbar(madeTask) }
                 onClose()
@@ -841,7 +931,10 @@ private class NoteFiles(
     val onAdd: () -> Unit,
     val onOpen: (NoteAttachment) -> Unit,
     val onRemove: (NoteAttachment) -> Unit,
-)
+) {
+    /** The note's photos and drawings as files, in the order they were added, for sharing; recordings are left out, as in Google Keep. */
+    fun pictures(): List<File> = attachments.filter { it.kind != NoteFileKind.RECORDING }.map { File(pathOf(it.fileName)) }
+}
 
 /** The two parts of a note, held together as one step of the undo history. */
 private typealias NoteWords = Pair<TextFieldValue, TextFieldValue>
@@ -905,7 +998,18 @@ private fun NoteEditor(
         } else {
             null
         }
-        val it = continued ?: typed
+        /** A delete inside a box's mark takes the whole box; a cursor never rests inside one. */
+        val boxGone = if (continued == null && typed.selection.collapsed) {
+            NoteText.deleteBox(body.text, typed.text, typed.selection.start)?.let { TextFieldValue(it.text, TextRange(it.end)) }
+        } else {
+            null
+        }
+        val changed = continued ?: boxGone ?: typed
+        val it = if (changed.selection.collapsed) {
+            changed.copy(selection = TextRange(NoteText.outOfBox(changed.text, changed.selection.start, body.selection.start)))
+        } else {
+            changed
+        }
         if (it.text != body.text) {
             step(title to body, it.text.length - body.text.length, endsLine = it.text.count { c -> c == '\n' } != body.text.count { c -> c == '\n' })
             onEdit(title.text, it.text)
@@ -947,43 +1051,7 @@ private fun NoteEditor(
     val linkHere = links.firstOrNull { body.selection.collapsed && body.selection.start in it.range.first..it.range.last + 1 }
     val count = remember(body.text) { TextCount.of(body.text) }
 
-    /**
-     * A checklist note shows one row per item. The item being written keeps
-     * its own cursor in [itemValue]; the others are drawn from the text.
-     * Every change is written back to the note's text, which stays the one record.
-     */
-    val checklist = NoteText.isChecklist(body.text)
-    val items = if (checklist) NoteText.items(body.text) else emptyList()
-    var item by remember { mutableStateOf<Int?>(null) }
-    var itemValue by remember { mutableStateOf(TextFieldValue()) }
-    var itemWanted by remember { mutableStateOf<Int?>(null) }
     var sharing by rememberSaveable { mutableStateOf(false) }
-    val setItems: (List<NoteText.CheckItem>, Int?) -> Unit = { list, focus ->
-        setBody(fieldValue(NoteText.write(list)))
-        if (focus == null) item = null else itemWanted = focus
-    }
-
-    /** Enter in an item splits it, the words after the cursor going to a new item below. */
-    val changeItem: (Int, TextFieldValue) -> Unit = { index, value ->
-        val current = items.getOrNull(index)
-        if (current != null) {
-            if ('\n' in value.text) {
-                val before = value.text.substringBefore('\n')
-                val after = value.text.substringAfter('\n').replace('\n', ' ')
-                val list = items.toMutableList()
-                list[index] = current.copy(text = before)
-                list.add(index + 1, NoteText.CheckItem(after, current.done))
-                itemValue = TextFieldValue(after, TextRange(0))
-                setItems(list, index + 1)
-            } else {
-                itemValue = value
-                if (value.text != current.text) {
-                    setBody(fieldValue(NoteText.write(items.mapIndexed { i, it -> if (i == index) it.copy(text = value.text) else it })))
-                }
-            }
-        }
-    }
-
     /** Whether the pad of editing keys is out. Back closes find, then puts the pad away, before it leaves the note; the keyboard closes before any of these, by Android itself. */
     var keysShown by rememberSaveable { mutableStateOf(true) }
     BackHandler {
@@ -1022,7 +1090,10 @@ private fun NoteEditor(
         match = SpanStyle(background = MaterialTheme.colorScheme.tertiaryContainer),
         currentMatch = SpanStyle(background = MaterialTheme.colorScheme.tertiary, color = MaterialTheme.colorScheme.onTertiary),
         faint = SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = FAINT_MARK)),
+        ticked = SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = TICKED_LINE), textDecoration = TextDecoration.LineThrough),
+        box = SpanStyle(color = MaterialTheme.colorScheme.primary, fontSize = BOX_SIZE),
     )
+    val boxes = remember(body.text) { BoxOffsets(NoteText.boxLines(body.text)) }
 
     /** A swipe right anywhere on the note goes back to the list, unless the text took it (a selection handle). */
     SwipeBack(enabled = true, onBack = onClose, fromAnywhere = true) {
@@ -1094,7 +1165,6 @@ private fun NoteEditor(
                                     if (it.isFocused) {
                                         part = NotePart.TITLE
                                         titleWanted = false
-                                        item = null
                                     }
                                 },
                         )
@@ -1117,31 +1187,7 @@ private fun NoteEditor(
                 if (files.attachments.isNotEmpty()) {
                     NoteAttachmentStrip(attachments = files.attachments, pathOf = files.pathOf, onOpenPicture = files.onOpen, onRemove = files.onRemove)
                 }
-                if (checklist) {
-                    ChecklistRows(
-                        items = items,
-                        focused = item,
-                        focusedValue = itemValue,
-                        focusWanted = itemWanted,
-                        onFocusDone = { itemWanted = null },
-                        onFocus = { index ->
-                            part = NotePart.TEXT
-                            item = index
-                            itemValue = fieldValue(items[index].text)
-                        },
-                        onChange = changeItem,
-                        onToggle = { index -> setItems(items.mapIndexed { i, it -> if (i == index) it.copy(done = !it.done) else it }, null) },
-                        onRemove = { index ->
-                            val left = items.filterIndexed { i, _ -> i != index }.ifEmpty { listOf(NoteText.CheckItem("", false)) }
-                            setItems(left, (index - 1).coerceAtLeast(0))
-                        },
-                        onAdd = {
-                            val open = items.count { !it.done }
-                            setItems(items + NoteText.CheckItem("", false), open)
-                        },
-                    )
-                } else {
-                    PlainField(
+                PlainField(
                         value = body,
                         onValueChange = setBody,
                         hint = stringResource(R.string.notes_field_text),
@@ -1153,9 +1199,11 @@ private fun NoteEditor(
                             .heightIn(min = TextBoxLeast)
                             .padding(horizontal = ScreenPadding, vertical = RowGap / 2)
                             .bringIntoViewRequester(cursorView)
-                            .onFocusChanged { if (it.isFocused) part = NotePart.TEXT },
+                            .onFocusChanged { if (it.isFocused) part = NotePart.TEXT }
+                            .boxTaps(layout = { bodyLayout }, boxes = boxes, onTick = { lineStart ->
+                                setBody(body.copy(text = NoteText.toggleBox(body.text, lineStart)))
+                            }),
                     )
-                }
             }
             if (labelNames.isNotEmpty()) {
                 Text(
@@ -1189,20 +1237,8 @@ private fun NoteEditor(
                 })
             }
             if (keysShown) {
-                val onItem = checklist && part == NotePart.TEXT && item != null
-                val padValue = when {
-                    part == NotePart.TITLE -> title
-                    onItem -> itemValue
-                    else -> body
-                }
-                val padChange: (TextFieldValue) -> Unit = { value ->
-                    val index = item
-                    when {
-                        part == NotePart.TITLE -> setTitle(value)
-                        onItem && index != null -> changeItem(index, value)
-                        else -> setBody(value)
-                    }
-                }
+                val padValue = if (part == NotePart.TITLE) title else body
+                val padChange: (TextFieldValue) -> Unit = { value -> if (part == NotePart.TITLE) setTitle(value) else setBody(value) }
                 val format: (TextCursor.() -> TextCursor) -> Unit = { change ->
                     val after = TextCursor(padValue.text, padValue.selection.start, padValue.selection.end).change()
                     padChange(TextFieldValue(after.text, TextRange(after.start, after.end)))
@@ -1219,27 +1255,24 @@ private fun NoteEditor(
                         {
                             PadKey(Icons.Filled.FormatBold, stringResource(R.string.notes_bold)) { format { NoteText.toggleWrap(this, NoteText.BOLD) } }
                             PadKey(Icons.Filled.FormatItalic, stringResource(R.string.notes_italic)) { format { NoteText.toggleWrap(this, NoteText.ITALIC) } }
-                            if (!checklist) {
-                                PadKey(Icons.Filled.Title, stringResource(R.string.notes_heading)) {
-                                    format { NoteText.toggleLines(this, NoteText.LinePrefix.HEADING_LINE) }
-                                }
-                                PadKey(Icons.AutoMirrored.Filled.FormatListBulleted, stringResource(R.string.notes_bullets)) {
-                                    format { NoteText.toggleLines(this, NoteText.LinePrefix.BULLET_LINE) }
-                                }
-                                PadKey(Icons.Filled.FormatListNumbered, stringResource(R.string.notes_numbers)) {
-                                    format { NoteText.toggleLines(this, NoteText.LinePrefix.NUMBERED_LINE) }
-                                }
+                            PadKey(Icons.Filled.Title, stringResource(R.string.notes_heading)) {
+                                format { NoteText.toggleLines(this, NoteText.LinePrefix.HEADING_LINE) }
+                            }
+                            PadKey(Icons.AutoMirrored.Filled.FormatListBulleted, stringResource(R.string.notes_bullets)) {
+                                format { NoteText.toggleLines(this, NoteText.LinePrefix.BULLET_LINE) }
+                            }
+                            PadKey(Icons.Filled.FormatListNumbered, stringResource(R.string.notes_numbers)) {
+                                format { NoteText.toggleLines(this, NoteText.LinePrefix.NUMBERED_LINE) }
                             }
                             PadKey(Icons.Filled.AttachFile, stringResource(R.string.notes_add_to)) { files.onAdd() }
+                            /** Like the list keys, the tick box goes on the cursor's line or the selected lines, and comes off them again. */
+                            val boxHere = NoteText.isBoxLine(body.text.substring(body.text.lastIndexOf('\n', body.selection.min - 1) + 1))
                             PadKey(
                                 Icons.Filled.CheckBox,
-                                stringResource(if (checklist) R.string.notes_checklist_off else R.string.notes_checklist_on),
-                                on = checklist,
+                                stringResource(if (boxHere) R.string.notes_checklist_off else R.string.notes_checklist_on),
+                                on = boxHere,
                             ) {
-                                item = null
-                                val next = if (checklist) NoteText.fromChecklist(body.text) else NoteText.toChecklist(body.text)
-                                setBody(fieldValue(next))
-                                if (!checklist) itemWanted = 0
+                                format { NoteText.toggleLines(this, NoteText.LinePrefix.BOX_LINE) }
                             }
                         }
                     },
@@ -1258,11 +1291,11 @@ private fun NoteEditor(
             })
             ActionLine(text = stringResource(R.string.notes_share_picture), icon = Icons.Filled.Image, onClick = {
                 close()
-                NoteExport.sharePicture(context, title.text, body.text, pictureColour)
+                NoteExport.sharePicture(context, title.text, body.text, pictureColour, files.pictures())
             })
             ActionLine(text = stringResource(R.string.notes_share_pdf), icon = Icons.Filled.PictureAsPdf, onClick = {
                 close()
-                NoteExport.sharePdf(context, title.text, body.text)
+                NoteExport.sharePdf(context, title.text, body.text, files.pictures())
             })
         }
     }

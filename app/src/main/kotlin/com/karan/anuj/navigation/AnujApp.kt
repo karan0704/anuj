@@ -1,9 +1,5 @@
 package com.karan.anuj.navigation
 
-import com.karan.anuj.core.ui.components.Unlocker
-import com.karan.anuj.core.ui.components.LocalUnlock
-import com.karan.anuj.notes.NoteRequest
-import com.karan.anuj.notes.SharedNoteViewModel
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -18,8 +14,10 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,6 +36,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,37 +60,24 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.Modifier
-import com.karan.anuj.core.domain.note.NoteId
-import com.karan.anuj.core.domain.voice.VoiceSettingsUseCase
-import com.karan.anuj.core.domain.voice.VoiceSettings
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import javax.inject.Inject
-import dagger.hilt.android.lifecycle.HiltViewModel
-import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.text.font.FontWeight
-import com.karan.anuj.core.ui.components.rememberThumbPull
-import kotlin.math.roundToInt
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.runtime.key
-import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -101,9 +88,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.karan.anuj.R
+import com.karan.anuj.core.domain.note.NoteId
 import com.karan.anuj.core.domain.settings.ThemeMode
 import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.track.Tracker
+import com.karan.anuj.core.domain.voice.VoiceSettings
+import com.karan.anuj.core.domain.voice.VoiceSettingsUseCase
 import com.karan.anuj.core.ui.components.AnujScaffold
 import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.ChoiceLineHeight
@@ -114,13 +104,16 @@ import com.karan.anuj.core.ui.components.LocalBarExtras
 import com.karan.anuj.core.ui.components.LocalBarMenu
 import com.karan.anuj.core.ui.components.LocalThumbCalls
 import com.karan.anuj.core.ui.components.LocalThumbRest
+import com.karan.anuj.core.ui.components.LocalUnlock
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SectionTitle
 import com.karan.anuj.core.ui.components.SwipeBack
 import com.karan.anuj.core.ui.components.ThumbRest
+import com.karan.anuj.core.ui.components.Unlocker
 import com.karan.anuj.core.ui.components.glideScroll
+import com.karan.anuj.core.ui.components.rememberThumbPull
 import com.karan.anuj.feature.place.settings.PlacesScreen
 import com.karan.anuj.feature.place.task.TaskPlaceField
 import com.karan.anuj.feature.reminder.health.ReminderCheckScreen
@@ -142,6 +135,8 @@ import com.karan.anuj.feature.task.quickadd.AddSheet
 import com.karan.anuj.feature.task.search.TrashScreen
 import com.karan.anuj.feature.voice.dictate.DictationButton
 import com.karan.anuj.feature.voice.settings.VoiceSettingsScreen
+import com.karan.anuj.notes.NoteRequest
+import com.karan.anuj.notes.SharedNoteViewModel
 import com.karan.anuj.steps.KeepWatching
 import com.karan.anuj.ui.agenda.AgendaScreen
 import com.karan.anuj.ui.backup.BackupNudge
@@ -161,9 +156,16 @@ import com.karan.anuj.ui.settings.SettingsViewModel
 import com.karan.anuj.ui.track.TrackScreen
 import com.karan.anuj.ui.track.TrackViewModel
 import com.karan.anuj.ui.track.TrackerScreen
+import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import javax.inject.Inject
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
@@ -335,6 +337,14 @@ fun AnujApp(
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
+    /**
+     * Counts the times the side menu has come to rest shut. The menu is made
+     * afresh on each count, out of sight, never while it slides: rebuilding
+     * it mid-swipe made the swipe stutter.
+     */
+    var menuClosings by remember { mutableIntStateOf(0) }
+    LaunchedEffect(drawer.currentValue) { if (drawer.currentValue == DrawerValue.Closed) menuClosings++ }
+
     /** Closes the side menu and then goes where the tapped line leads. */
     val leave: (() -> Unit) -> Unit = { go ->
         scope.launch { drawer.close() }
@@ -356,7 +366,7 @@ fun AnujApp(
             CompositionLocalProvider(LocalThumbRest provides thumbRest) {
                 SideMenu(
                     name = menuName,
-                    opening = drawer.targetValue == DrawerValue.Open,
+                    closings = menuClosings,
                     places = listOf(
                         SideLine(Icons.Filled.Event, R.string.agenda_title, openAgenda),
                         SideLine(Icons.Filled.Inbox, R.string.nav_inbox, openInbox),
@@ -634,10 +644,12 @@ private class SideLine(val icon: ImageVector, @StringRes val label: Int, val go:
  * app in one list, for getting anywhere in two taps from any tab.
  */
 @Composable
-private fun SideMenu(name: String, opening: Boolean, places: List<SideLine>, settings: List<SideLine>, onPick: (SideLine) -> Unit) {
-    ModalDrawerSheet {
-        /** Made afresh on each opening, so the menu opens at the height the screens were last left at. */
-        key(opening) {
+private fun SideMenu(name: String, closings: Int, places: List<SideLine>, settings: List<SideLine>, onPick: (SideLine) -> Unit) {
+    /** Three quarters of the screen at most, so the screen it came over stays in view beside it. */
+    val width = (LocalConfiguration.current.screenWidthDp.dp * SIDE_MENU_SHARE).coerceAtMost(SideMenuMostWidth)
+    ModalDrawerSheet(modifier = Modifier.width(width)) {
+        /** Made afresh after each closing, so the menu opens at the height the screens were last left at. */
+        key(closings) {
             val pull = rememberThumbPull()
             Box(modifier = Modifier.fillMaxSize().clipToBounds().nestedScroll(pull.connection)) {
                 Column(
@@ -681,6 +693,8 @@ private fun SideMenuLine(line: SideLine, onPick: (SideLine) -> Unit) {
 }
 
 private val SideLineCorner = 12.dp
+private const val SIDE_MENU_SHARE = 0.75f
+private val SideMenuMostWidth = 320.dp
 private const val HALF_BRIGHT = 0.5f
 private val AddInBarSize = 44.dp
 
