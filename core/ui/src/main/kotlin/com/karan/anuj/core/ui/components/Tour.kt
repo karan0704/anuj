@@ -19,7 +19,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,6 +51,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -93,6 +96,8 @@ import kotlinx.coroutines.delay
  *
  * @property target the key a control was marked with ([tourTarget]); null shows the card alone, in the middle
  * @property place where the app must go before this stop (a tab, a screen); handed to the app, which knows its routes
+ * @property waitFor an action the user does on the real control (see [TourEvents]); the tour moves on when the app
+ *   reports it, and taps inside the highlight reach the control. Null: the card's Next moves on
  * @property picture drawn on the card above the words, for something that cannot be pointed at on the screen
  */
 class TourStep(
@@ -100,16 +105,76 @@ class TourStep(
     val body: String,
     val target: String? = null,
     val place: String? = null,
+    val waitFor: String? = null,
     val picture: (@Composable () -> Unit)? = null,
 )
 
-/** A tour: its stops, in order. */
-class Tour(val steps: List<TourStep>)
+/**
+ * A tour: its stops, in order.
+ *
+ * @property practice the name of a practice item the tour has the user make (a task, a place); the add sheets
+ *   start with it typed in, and the item's row is marked so the tour can point at it
+ */
+class Tour(val steps: List<TourStep>, val practice: String? = null)
 
-/** The tour under way, if any, and where every marked control is on the screen. */
+/** The actions a tour can wait for; the screens report them with [TourState.report]. */
+object TourEvents {
+    const val ADD_OPENED = "add.opened"
+    const val TASK_CHOSEN = "task.chosen"
+    const val NOTE_OPENED = "note.opened"
+    const val WHEN_SET = "when.set"
+    const val PRIORITY_SET = "priority.set"
+    const val TASK_ADDED = "task.added"
+    const val TASK_DONE = "task.done"
+    const val TRACK_SHEET = "track.sheet"
+    const val TRACK_ADDED = "track.added"
+    const val PLACE_SHEET = "place.sheet"
+    const val PLACE_SAVED = "place.saved"
+}
+
+/** The keys the shared screens mark their controls with, so tours in the app can point at them. */
+object TourTargets {
+    const val ADD = "add"
+    const val ADD_TASK = "add.task"
+    const val ADD_NOTE = "add.note"
+    const val QUICK_NAME = "quick.name"
+    const val QUICK_TIME = "quick.time"
+    const val QUICK_PRIORITY = "quick.priority"
+    const val QUICK_ADD = "quick.add"
+    const val PRACTICE_TICK = "practice.tick"
+    const val DOCK = "dock"
+    const val TRACK_AMOUNT = "track.amount"
+    const val TRACK_FIELD = "track.field"
+    const val TRACK_SAVE = "track.save"
+    const val PLACE_SAVE = "place.save"
+}
+
+/** The words of the tip card, in the user's language; handed in by the app. */
+class TourLabels(
+    val next: String,
+    val done: String,
+    val back: String,
+    val notNow: String,
+    val skip: String,
+    val tapIt: String,
+    val stepOf: (Int, Int) -> String,
+)
+
+/** Where a marked control is: the window (layer) it is drawn in, and its bounds in that window. */
+internal class TourSpot(val layer: Int, val bounds: Rect)
+
+/**
+ * The tour under way, if any, and where every marked control is on the
+ * screen. The app's window is layer 0; every bottom sheet is a window of
+ * its own and a layer above it, so the tour draws in whichever is on top.
+ */
 @Stable
 class TourState {
-    internal val targets = mutableStateMapOf<String, Rect>()
+    internal val targets = mutableStateMapOf<String, TourSpot>()
+    internal val layers = mutableStateListOf(0)
+    private var nextLayer = 1
+    internal var labels by mutableStateOf<TourLabels?>(null)
+
     var tour by mutableStateOf<Tour?>(null)
         private set
     var index by mutableIntStateOf(0)
@@ -118,6 +183,9 @@ class TourState {
     /** Counts the tours finished, so each finish sets off the confetti once. */
     var finished by mutableIntStateOf(0)
         private set
+
+    /** The practice item's name while its tour runs; null otherwise. */
+    val practice: String? get() = tour?.practice
 
     fun start(tour: Tour) {
         this.tour = tour
@@ -141,16 +209,55 @@ class TourState {
     fun stop() {
         tour = null
     }
+
+    /** An action happened on a real control; the stop waiting for it moves on. */
+    fun report(event: String) {
+        val running = tour ?: return
+        if (running.steps.getOrNull(index)?.waitFor == event) next()
+    }
+
+    internal fun openLayer(): Int = nextLayer++.also { layers.add(it) }
+
+    internal fun closeLayer(layer: Int) {
+        layers.remove(layer)
+        targets.entries.removeAll { it.value.layer == layer }
+    }
 }
 
 /** The app's one tour, handed down so any screen can mark its controls. */
 val LocalTour = staticCompositionLocalOf<TourState?> { null }
 
+/** The window a composable is drawn in, for the tour: 0 for the app, another number inside each sheet. */
+val LocalTourLayer = staticCompositionLocalOf { 0 }
+
 /** Marks a control so a tour can point at it by [key]. Does nothing where no tour is provided. */
 fun Modifier.tourTarget(key: String): Modifier = composed {
     val tour = LocalTour.current ?: return@composed this
-    DisposableEffect(tour, key) { onDispose { tour.targets.remove(key) } }
-    onGloballyPositioned { tour.targets[key] = it.boundsInWindow() }
+    val layer = LocalTourLayer.current
+    DisposableEffect(tour, key) { onDispose { if (tour.targets[key]?.layer == layer) tour.targets.remove(key) } }
+    onGloballyPositioned { tour.targets[key] = TourSpot(layer, it.boundsInWindow()) }
+}
+
+/**
+ * A sheet's own layer of the tour: [content] is drawn with its controls
+ * marked in this layer, and the tour draws over it while the sheet is the
+ * window on top.
+ */
+@Composable
+fun TourSheetLayer(content: @Composable () -> Unit) {
+    val tour = LocalTour.current
+    if (tour == null) {
+        content()
+        return
+    }
+    val layer = remember { tour.openLayer() }
+    DisposableEffect(layer) { onDispose { tour.closeLayer(layer) } }
+    CompositionLocalProvider(LocalTourLayer provides layer) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            content()
+            TourLayer(tour, layer)
+        }
+    }
 }
 
 private val HolePadding = 8.dp
@@ -168,45 +275,55 @@ private const val TARGET_WAIT_MILLIS = 1500L
 private val HoleSpring = spring<Rect>(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow)
 
 /**
- * Draws the tour over the whole app. Sits last in the app's root box so it
- * covers everything; while no tour runs it draws only the confetti of the
- * last finish.
+ * Draws the tour over the app's own window. Sits last in the app's root
+ * box so it covers the bars and the side menu too; while no tour runs it
+ * draws only the confetti of the last finish.
  *
  * @param onPlace goes where a stop asks before pointing at its control
- * @param backLabel the card's way back; on the first stop it reads [notNowLabel] and ends the tour
  */
 @Composable
-fun TourOverlay(
-    state: TourState,
-    onPlace: (String) -> Unit,
-    nextLabel: String,
-    doneLabel: String,
-    backLabel: String,
-    notNowLabel: String,
-    skipLabel: String,
-    stepOf: (Int, Int) -> String,
-) {
+fun TourOverlay(state: TourState, labels: TourLabels, onPlace: (String) -> Unit) {
+    SideEffect { state.labels = labels }
     Confetti(state.finished)
     val tour = state.tour ?: return
+    val step = tour.steps[state.index.coerceIn(tour.steps.indices)]
+    LaunchedEffect(tour, state.index) { step.place?.let(onPlace) }
+    TourLayer(state, layer = 0)
+}
+
+/**
+ * The tour in one window: drawn only while that window is the one on top.
+ * The shade has a hole over the stop's control, with a pulsing ring; the
+ * card sits in the half of the window the hole is not in. Outside the hole
+ * every touch is held; inside it, a stop that waits for an action lets the
+ * touch reach the control, and any other stop moves on.
+ */
+@Composable
+private fun TourLayer(state: TourState, layer: Int) {
+    val tour = state.tour ?: return
+    val labels = state.labels ?: return
+    if (state.layers.lastOrNull() != layer) return
     val step = tour.steps[state.index.coerceIn(tour.steps.indices)]
 
     var origin by remember { mutableStateOf(Offset.Zero) }
     var waited by remember(tour, state.index) { mutableStateOf(false) }
     LaunchedEffect(tour, state.index) {
-        step.place?.let(onPlace)
         delay(TARGET_WAIT_MILLIS)
         waited = true
     }
 
     val padPx = with(LocalDensity.current) { HolePadding.toPx() }
-    val found = step.target?.let { state.targets[it] }?.translate(-origin)?.inflate(padPx)
+    val spot = step.target?.let { state.targets[it] }?.takeIf { it.layer == layer }
+    val found = spot?.bounds?.translate(-origin)?.inflate(padPx)
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .onGloballyPositioned { origin = it.positionInWindow() },
     ) {
-        val middle = Rect(Offset(constraints.maxWidth / 2f, constraints.maxHeight / 2f), Size.Zero)
+        val width = constraints.maxWidth.toFloat()
+        val height = constraints.maxHeight.toFloat()
+        val middle = Rect(Offset(width / 2f, height / 2f), Size.Zero)
         val hole = remember { Animatable(found ?: middle, Rect.VectorConverter) }
         LaunchedEffect(found) { hole.animateTo(found ?: middle, HoleSpring) }
 
@@ -221,7 +338,7 @@ fun TourOverlay(
         val ringWidth = with(LocalDensity.current) { 3.dp.toPx() }
         val ringGrow = with(LocalDensity.current) { 14.dp.toPx() }
 
-        /** The shade with its hole; a tap in the hole moves on, a tap elsewhere is held so nothing under it reacts. */
+        /** The shade itself takes no touch; the blockers round the hole do. */
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -241,14 +358,21 @@ fun TourOverlay(
                         )
                         drawRoundRect(ring, shown.topLeft, shown.size, CornerRadius(cornerPx), style = Stroke(ringWidth))
                     }
-                }
-                .pointerInput(Unit) {
-                    detectTapGestures { tap -> if (hole.value.width > 1f && hole.value.contains(tap)) state.next() }
                 },
         )
+        val shown = hole.value
+        if (shown.width > 1f) {
+            Blocker(Rect(0f, 0f, width, shown.top))
+            Blocker(Rect(0f, shown.bottom, width, height))
+            Blocker(Rect(0f, shown.top, shown.left, shown.bottom))
+            Blocker(Rect(shown.right, shown.top, width, shown.bottom))
+            if (step.waitFor == null) Blocker(shown, onTap = state::next)
+        } else {
+            Blocker(Rect(0f, 0f, width, height))
+        }
 
-        /** The card goes to the half of the screen the hole is not in. */
-        val holeInTop = found != null && found.center.y < constraints.maxHeight / 2f
+        /** The card goes to the half of the window the hole is not in. */
+        val holeInTop = found != null && found.center.y < height / 2f
         Box(
             contentAlignment = when {
                 found == null -> Alignment.Center
@@ -267,21 +391,48 @@ fun TourOverlay(
                 label = "tip",
             ) { index ->
                 val shownStep = tour.steps[index.coerceIn(tour.steps.indices)]
+                val waits = shownStep.waitFor != null
                 TipCard(
                     step = shownStep,
                     index = index,
                     count = tour.steps.size,
-                    stepOf = stepOf,
-                    skipLabel = skipLabel,
+                    stepOf = labels.stepOf,
+                    skipLabel = labels.skip,
                     onSkip = state::stop,
-                    negative = if (index == 0) notNowLabel else backLabel,
+                    negative = if (index == 0) labels.notNow else labels.back,
                     onNegative = { if (index == 0) state.stop() else state.back() },
-                    positive = if (index == tour.steps.lastIndex) doneLabel else nextLabel,
+                    positive = when {
+                        waits -> labels.tapIt
+                        index == tour.steps.lastIndex -> labels.done
+                        else -> labels.next
+                    },
                     onPositive = state::next,
+                    positiveEnabled = !waits,
                 )
             }
         }
     }
+}
+
+/** A part of the window that holds every touch while a tour runs, so only the highlighted control can be used. */
+@Composable
+private fun Blocker(area: Rect, onTap: (() -> Unit)? = null) {
+    if (area.width <= 0f || area.height <= 0f) return
+    val density = LocalDensity.current
+    Box(
+        modifier = Modifier
+            .offset { IntOffset(area.left.roundToInt(), area.top.roundToInt()) }
+            .size(with(density) { area.width.toDp() }, with(density) { area.height.toDp() })
+            .pointerInput(onTap) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { it.consume() }
+                        if (onTap != null && event.changes.any { it.changedToUp() }) onTap()
+                    }
+                }
+            },
+    )
 }
 
 @Composable
@@ -296,6 +447,7 @@ private fun TipCard(
     onNegative: () -> Unit,
     positive: String,
     onPositive: () -> Unit,
+    positiveEnabled: Boolean,
 ) {
     Surface(
         shape = RoundedCornerShape(CardCorner),
@@ -319,7 +471,7 @@ private fun TipCard(
             Text(step.title, style = MaterialTheme.typography.titleLarge)
             Text(step.body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Dots(index, count)
-            ButtonPair(negative = negative, onNegative = onNegative, positive = positive, onPositive = onPositive)
+            ButtonPair(negative = negative, onNegative = onNegative, positive = positive, onPositive = onPositive, positiveEnabled = positiveEnabled)
         }
     }
 }

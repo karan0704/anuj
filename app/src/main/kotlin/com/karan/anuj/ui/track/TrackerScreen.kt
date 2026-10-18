@@ -1,5 +1,9 @@
 package com.karan.anuj.ui.track
 
+import com.karan.anuj.core.ui.components.tourTarget
+import com.karan.anuj.core.ui.components.TourTargets
+import com.karan.anuj.core.ui.components.TourEvents
+import com.karan.anuj.core.ui.components.LocalTour
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -250,6 +254,15 @@ fun TrackerScreen(
         }
     }
 
+    /** A tour waiting for an entry moves on when the day gains one, however it was added. */
+    val tour = LocalTour.current
+    val entryCount = day?.entries?.size ?: 0
+    var lastCount by remember { mutableStateOf(entryCount) }
+    LaunchedEffect(entryCount) {
+        if (entryCount > lastCount) tour?.report(TourEvents.TRACK_ADDED)
+        lastCount = entryCount
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         OneHandList(title = name, onBack = onBack, actions = gear, bottomSpace = DockClearance) {
             item(key = "week") { WeekStrip(viewModel.days, picked, viewModel::pick) }
@@ -313,7 +326,7 @@ fun TrackerScreen(
                 it.id
             }) { entry -> EntryLine(entry, words, onDelete = { viewModel.delete(entry) }) }
         }
-        ActionDock(dock, modifier = Modifier.align(LocalOneHand.current.hand.corner).padding(ScreenPadding))
+        ActionDock(dock, modifier = Modifier.align(LocalOneHand.current.hand.corner).padding(ScreenPadding).tourTarget(TourTargets.DOCK))
     }
 }
 
@@ -332,15 +345,20 @@ internal fun AddSheet(
 ) {
     var typed by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    val tour = LocalTour.current
+    LaunchedEffect(Unit) {
+        tour?.report(TourEvents.TRACK_SHEET)
+        focus.requestFocus()
+    }
     AnujBottomSheet(onDismiss = onClose, title = stringResource(words.name)) {
         Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {
             if (tracker.quickAmounts.size > 1) {
                 Column {
-                    tracker.quickAmounts.forEach { amount ->
+                    tracker.quickAmounts.forEachIndexed { index, amount ->
                         ActionLine(
                             text = stringResource(R.string.track_add_amount, pluralStringResource(words.unit, amount.toInt(), AmountFormat.format(amount))),
                             onClick = { onAmount(amount) },
+                            modifier = if (index == tracker.quickAmounts.size / 2) Modifier.tourTarget(TourTargets.TRACK_AMOUNT) else Modifier,
                         )
                     }
                 }
@@ -358,9 +376,16 @@ internal fun AddSheet(
                 trailingIcon = { LocalVoiceInput.current { spoken -> onSaid(spoken) } },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .focusRequester(focus),
+                    .focusRequester(focus)
+                    .tourTarget(TourTargets.TRACK_FIELD),
             )
-            PrimaryButton(text = stringResource(R.string.track_save), icon = Icons.Filled.Check, onClick = { onSaid(typed) }, enabled = typed.isNotBlank())
+            PrimaryButton(
+                text = stringResource(R.string.track_save),
+                icon = Icons.Filled.Check,
+                onClick = { onSaid(typed) },
+                enabled = typed.isNotBlank(),
+                modifier = Modifier.tourTarget(TourTargets.TRACK_SAVE),
+            )
         }
     }
 }

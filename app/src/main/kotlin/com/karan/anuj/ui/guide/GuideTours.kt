@@ -26,8 +26,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import com.karan.anuj.R
 import com.karan.anuj.core.ui.components.Tour
+import com.karan.anuj.core.ui.components.TourEvents
 import com.karan.anuj.core.ui.components.TourPictureHeight
 import com.karan.anuj.core.ui.components.TourStep
+import com.karan.anuj.core.ui.components.TourTargets
 
 /** The tours the guide offers, each a short walk through one part of the app. */
 enum class TourKey(@StringRes val title: Int) {
@@ -44,46 +46,78 @@ enum class TourKey(@StringRes val title: Int) {
 /*
  * The places a stop can ask the app to go to before it points; the app
  * turns them into its routes (AnujApp). The targets are the keys the
- * screens mark their controls with.
+ * screens mark their controls with (TourTargets, and the Places and Track
+ * keys below).
  */
 const val TOUR_PLACE_TASKS = "tab.HOME"
 const val TOUR_PLACE_NOTES = "tab.NOTES"
 const val TOUR_PLACE_PLACES = "places"
 const val TOUR_PLACE_TRACK = "track"
 const val TOUR_PLACE_TRACKER = "tracker."
-const val TOUR_TARGET_ADD = "add"
 
 @Composable
-private fun step(@StringRes title: Int, @StringRes body: Int, target: String? = null, place: String? = null, picture: (@Composable () -> Unit)? = null) =
-    TourStep(stringResource(title), stringResource(body), target, place, picture)
+private fun step(
+    @StringRes title: Int,
+    @StringRes body: Int,
+    target: String? = null,
+    place: String? = null,
+    waitFor: String? = null,
+    picture: (@Composable () -> Unit)? = null,
+) = TourStep(stringResource(title), stringResource(body), target, place, waitFor, picture)
 
-/** Every tour, with its words in the user's language. */
+/**
+ * Making a practice task by hand: the plus button, Task, the name already
+ * typed, a time, a priority, Add task. Each stop waits for the tap.
+ */
+@Composable
+private fun makeTask() = listOf(
+    step(R.string.tour_make_1_title, R.string.tour_make_1_body, target = TourTargets.ADD, place = TOUR_PLACE_TASKS, waitFor = TourEvents.ADD_OPENED),
+    step(R.string.tour_make_2_title, R.string.tour_make_2_body, target = TourTargets.ADD_TASK, waitFor = TourEvents.TASK_CHOSEN),
+    step(R.string.tour_make_3_title, R.string.tour_make_3_body, target = TourTargets.QUICK_NAME),
+    step(R.string.tour_make_4_title, R.string.tour_make_4_body, target = TourTargets.QUICK_TIME, waitFor = TourEvents.WHEN_SET),
+    step(R.string.tour_make_5_title, R.string.tour_make_5_body, target = TourTargets.QUICK_PRIORITY, waitFor = TourEvents.PRIORITY_SET),
+    step(R.string.tour_make_6_title, R.string.tour_make_6_body, target = TourTargets.QUICK_ADD, waitFor = TourEvents.TASK_ADDED),
+)
+
+/** Every tour, with its words in the user's language. Most are practice: the user does each step on the real controls. */
 @Composable
 fun rememberTours(): Map<TourKey, Tour> {
-    val tasks = listOf(
-        step(R.string.tour_tasks_1_title, R.string.tour_tasks_1_body, target = TOUR_PLACE_TASKS, place = TOUR_PLACE_TASKS),
-        step(R.string.tour_tasks_2_title, R.string.tour_tasks_2_body, target = TOUR_TARGET_ADD),
-        step(R.string.tour_tasks_3_title, R.string.tour_tasks_3_body),
-        step(R.string.tour_tasks_4_title, R.string.tour_tasks_4_body),
+    val practiceTask = stringResource(R.string.tour_practice_task)
+    val tasks = makeTask() + listOf(
+        step(R.string.tour_tick_title, R.string.tour_tick_body, target = TourTargets.PRACTICE_TICK, place = TOUR_PLACE_TASKS, waitFor = TourEvents.TASK_DONE),
+        step(R.string.tour_tasks_end_title, R.string.tour_tasks_end_body),
     )
+    val add = makeTask() + step(R.string.tour_add_end_title, R.string.tour_add_end_body)
     val notes = listOf(
-        step(R.string.tour_notes_1_title, R.string.tour_notes_1_body, target = TOUR_PLACE_NOTES, place = TOUR_PLACE_NOTES),
-        step(R.string.tour_notes_2_title, R.string.tour_notes_2_body, target = TOUR_TARGET_ADD),
+        step(R.string.tour_make_1_title, R.string.tour_notes_1_body, target = TourTargets.ADD, place = TOUR_PLACE_NOTES, waitFor = TourEvents.ADD_OPENED),
+        step(R.string.tour_notes_2_title, R.string.tour_notes_2_body, target = TourTargets.ADD_NOTE, waitFor = TourEvents.NOTE_OPENED),
         step(R.string.tour_notes_3_title, R.string.tour_notes_3_body),
-    )
-    val add = listOf(
-        step(R.string.tour_add_1_title, R.string.tour_add_1_body, target = TOUR_TARGET_ADD, place = TOUR_PLACE_TASKS),
-        step(R.string.tour_add_2_title, R.string.tour_add_2_body),
-        step(R.string.tour_add_3_title, R.string.tour_add_3_body),
+        step(R.string.tour_notes_4_title, R.string.tour_notes_4_body),
     )
     val places = listOf(
         step(R.string.tour_places_1_title, R.string.tour_places_1_body, target = "places.map", place = TOUR_PLACE_PLACES),
-        step(R.string.tour_places_2_title, R.string.tour_places_2_body, target = "places.save"),
-        step(R.string.tour_places_3_title, R.string.tour_places_3_body, target = "places.gear"),
+        step(R.string.tour_places_2_title, R.string.tour_places_2_body, target = "places.save", waitFor = TourEvents.PLACE_SHEET),
+        step(R.string.tour_places_3_title, R.string.tour_places_3_body, target = TourTargets.PLACE_SAVE, waitFor = TourEvents.PLACE_SAVED),
+        step(R.string.tour_places_4_title, R.string.tour_places_4_body, target = "places.gear"),
     )
-    val steps = trackerTour("STEPS", R.string.tour_steps_1_title, R.string.tour_steps_1_body, R.string.tour_steps_2_title, R.string.tour_steps_2_body)
-    val sleep = trackerTour("SLEEP", R.string.tour_sleep_1_title, R.string.tour_sleep_1_body, R.string.tour_sleep_2_title, R.string.tour_sleep_2_body)
-    val water = trackerTour("WATER", R.string.tour_water_1_title, R.string.tour_water_1_body, R.string.tour_water_2_title, R.string.tour_water_2_body)
+    val steps = listOf(
+        step(R.string.tour_steps_1_title, R.string.tour_steps_1_body, target = "track.STEPS", place = TOUR_PLACE_TRACK),
+        step(R.string.tour_steps_2_title, R.string.tour_steps_2_body, target = TourTargets.DOCK, place = TOUR_PLACE_TRACKER + "STEPS", waitFor = TourEvents.TRACK_SHEET),
+        step(R.string.tour_steps_3_title, R.string.tour_steps_3_body, target = TourTargets.TRACK_FIELD),
+        step(R.string.tour_steps_4_title, R.string.tour_steps_4_body, target = TourTargets.TRACK_SAVE, waitFor = TourEvents.TRACK_ADDED),
+        step(R.string.tour_entry_end_title, R.string.tour_entry_end_body),
+    )
+    val sleep = listOf(
+        step(R.string.tour_sleep_1_title, R.string.tour_sleep_1_body, target = "track.SLEEP", place = TOUR_PLACE_TRACK),
+        step(R.string.tour_sleep_2_title, R.string.tour_sleep_2_body, target = TourTargets.DOCK, place = TOUR_PLACE_TRACKER + "SLEEP", waitFor = TourEvents.TRACK_SHEET),
+        step(R.string.tour_sleep_3_title, R.string.tour_sleep_3_body, target = TourTargets.TRACK_AMOUNT, waitFor = TourEvents.TRACK_ADDED),
+        step(R.string.tour_entry_end_title, R.string.tour_entry_end_body),
+    )
+    val water = listOf(
+        step(R.string.tour_water_1_title, R.string.tour_water_1_body, target = "track.WATER", place = TOUR_PLACE_TRACK),
+        step(R.string.tour_water_2_title, R.string.tour_water_2_body, target = TourTargets.DOCK, place = TOUR_PLACE_TRACKER + "WATER", waitFor = TourEvents.TRACK_ADDED),
+        step(R.string.tour_entry_end_title, R.string.tour_entry_end_body),
+    )
     val screenText = listOf(
         step(R.string.tour_text_1_title, R.string.tour_text_1_body, picture = { ScreenTextDemo(phase = 0) }),
         step(R.string.tour_text_2_title, R.string.tour_text_2_body, picture = { ScreenTextDemo(phase = 1) }),
@@ -91,10 +125,10 @@ fun rememberTours(): Map<TourKey, Tour> {
         step(R.string.tour_text_4_title, R.string.tour_text_4_body),
     )
     return mapOf(
-        TourKey.TASKS to Tour(tasks),
+        TourKey.TASKS to Tour(tasks, practice = practiceTask),
         TourKey.NOTES to Tour(notes),
-        TourKey.ADD_TASK to Tour(add),
-        TourKey.PLACES to Tour(places),
+        TourKey.ADD_TASK to Tour(add, practice = practiceTask),
+        TourKey.PLACES to Tour(places, practice = stringResource(R.string.tour_practice_place)),
         TourKey.STEPS to Tour(steps),
         TourKey.SLEEP to Tour(sleep),
         TourKey.WATER to Tour(water),
@@ -102,19 +136,13 @@ fun rememberTours(): Map<TourKey, Tour> {
     )
 }
 
-/** A tracker's tour: its row on Track, then its own page. */
-@Composable
-private fun trackerTour(key: String, @StringRes rowTitle: Int, @StringRes rowBody: Int, @StringRes pageTitle: Int, @StringRes pageBody: Int) = listOf(
-    step(rowTitle, rowBody, target = "track.$key", place = TOUR_PLACE_TRACK),
-    step(pageTitle, pageBody, place = TOUR_PLACE_TRACKER + key),
-)
-
-/** The first tour, offered once: a welcome, then tasks and notes, then where the other tours are. */
+/** The first tour, offered once: a welcome, then the practice task, then where the other tours are. */
 @Composable
 fun rememberWelcomeTour(tours: Map<TourKey, Tour>): Tour {
     val hello = step(R.string.tour_welcome_title, R.string.tour_welcome_body)
     val more = step(R.string.tour_more_title, R.string.tour_more_body)
-    return Tour(listOf(hello) + tours.getValue(TourKey.TASKS).steps + tours.getValue(TourKey.NOTES).steps + more)
+    val tasks = tours.getValue(TourKey.TASKS)
+    return Tour(listOf(hello) + tasks.steps + more, practice = tasks.practice)
 }
 
 /**

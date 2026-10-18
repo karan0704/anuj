@@ -1,5 +1,9 @@
 package com.karan.anuj.feature.task.common
 
+import com.karan.anuj.core.ui.components.tourTarget
+import com.karan.anuj.core.ui.components.TourTargets
+import com.karan.anuj.core.ui.components.TourEvents
+import com.karan.anuj.core.ui.components.LocalTour
 import android.view.SoundEffectConstants
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -256,7 +260,19 @@ private fun HeldRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (timeline == null) {
-            TickCircle(done = task.isDone, priority = task.priority, label = checkLabel, onToggle = onToggleDone)
+            /** The practice task of a tour has its circle marked, and ticking it tells the tour. */
+            val tour = LocalTour.current
+            val practice = tour != null && task.name == tour.practice
+            TickCircle(
+                done = task.isDone,
+                priority = task.priority,
+                label = checkLabel,
+                onToggle = {
+                    onToggleDone()
+                    if (practice && task.isOpen) tour?.report(TourEvents.TASK_DONE)
+                },
+                modifier = if (practice) Modifier.tourTarget(TourTargets.PRACTICE_TICK) else Modifier,
+            )
         } else {
             /** The mark is the tick box of a timeline row: a ring while the task is open, filled once it is done. */
             Box(

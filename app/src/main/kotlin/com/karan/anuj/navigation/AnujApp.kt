@@ -161,7 +161,9 @@ import com.karan.anuj.ui.guide.GuideScreen
 import com.karan.anuj.ui.guide.TOUR_PLACE_PLACES
 import com.karan.anuj.ui.guide.TOUR_PLACE_TRACK
 import com.karan.anuj.ui.guide.TOUR_PLACE_TRACKER
-import com.karan.anuj.ui.guide.TOUR_TARGET_ADD
+import com.karan.anuj.core.ui.components.TourEvents
+import com.karan.anuj.core.ui.components.TourLabels
+import com.karan.anuj.core.ui.components.TourTargets
 import com.karan.anuj.ui.guide.rememberTours
 import com.karan.anuj.ui.guide.rememberWelcomeTour
 import com.karan.anuj.core.ui.components.LocalTour
@@ -472,7 +474,12 @@ fun AnujApp(
                     CompactNavigationBar {
                         TopLevelDestination.entries.forEachIndexed { index, destination ->
                             /** The add button sits in the middle of the bar, between the two pairs of tabs, where either thumb reaches it. */
-                            if (index == TopLevelDestination.entries.size / 2) AddInBar(onClick = { adding = true })
+                            if (index == TopLevelDestination.entries.size / 2) {
+                                AddInBar(onClick = {
+                                    adding = true
+                                    tour.report(TourEvents.ADD_OPENED)
+                                })
+                            }
                             val open = currentDestination?.hierarchy?.any { it.route == destination.route } == true
                             CompactNavItem(
                                 modifier = Modifier.tourTarget(TAB_PREFIX + destination.name),
@@ -709,7 +716,9 @@ fun AnujApp(
                             onClick = {
                                 close()
                                 openNote(null)
+                                tour.report(TourEvents.NOTE_OPENED)
                             },
+                            modifier = Modifier.tourTarget(TourTargets.ADD_NOTE),
                         )
                         ChoiceRow(
                             title = stringResource(R.string.add_track),
@@ -733,13 +742,16 @@ fun AnujApp(
     BackHandler(enabled = tour.tour != null) { tour.stop() }
     TourOverlay(
         state = tour,
+        labels = TourLabels(
+            next = stringResource(R.string.tour_next),
+            done = stringResource(R.string.tour_done),
+            back = stringResource(R.string.tour_back),
+            notNow = stringResource(R.string.tour_not_now),
+            skip = stringResource(R.string.tour_skip),
+            tapIt = stringResource(R.string.tour_tap_it),
+            stepOf = { at, of -> context.getString(R.string.tour_step_of, at, of) },
+        ),
         onPlace = tourPlace,
-        nextLabel = stringResource(R.string.tour_next),
-        doneLabel = stringResource(R.string.tour_done),
-        backLabel = stringResource(R.string.tour_back),
-        notNowLabel = stringResource(R.string.tour_not_now),
-        skipLabel = stringResource(R.string.tour_skip),
-        stepOf = { at, of -> context.getString(R.string.tour_step_of, at, of) },
     )
     }
     }
@@ -836,7 +848,7 @@ private fun AddInBar(onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .tourTarget(TOUR_TARGET_ADD)
+            .tourTarget(TourTargets.ADD)
             .padding(horizontal = ChipSpacing)
             .size(AddInBarSize)
             .shadow(4.dp, CircleShape)

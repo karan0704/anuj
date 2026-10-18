@@ -1,5 +1,8 @@
 package com.karan.anuj.feature.place.settings
 
+import com.karan.anuj.core.ui.components.TourTargets
+import com.karan.anuj.core.ui.components.TourEvents
+import com.karan.anuj.core.ui.components.LocalTour
 import android.Manifest
 import android.content.Context
 import android.text.format.DateUtils
@@ -277,6 +280,7 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
     var shownMap by remember { mutableStateOf<MapLibreMap?>(null) }
     var download by remember { mutableStateOf<AreaDownload?>(null) }
     val dark = MaterialTheme.colorScheme.surface.luminance() < HALF_BRIGHT
+    val tour = LocalTour.current
 
     LifecycleResumeEffect(Unit) {
         viewModel.refreshPermissions()
@@ -373,7 +377,10 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
                     SettingsLink(
                         label = stringResource(R.string.places_save_here),
                         value = null,
-                        onClick = { sheet = PlacesSheet.SAVE_HERE },
+                        onClick = {
+                            sheet = PlacesSheet.SAVE_HERE
+                            tour?.report(TourEvents.PLACE_SHEET)
+                        },
                         detail = state.message?.let { stringResource(it.text) },
                         icon = Icons.Filled.AddLocationAlt,
                     )
@@ -425,7 +432,11 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
             title = stringResource(R.string.places_save_here),
             place = null,
             noHomeYet = state.places.none { it.isHome },
-            onSave = { name, home, _ -> viewModel.saveHere(name, home) },
+            onSave = { name, home, _ ->
+                viewModel.saveHere(name, home)
+                tour?.report(TourEvents.PLACE_SAVED)
+            },
+            startName = tour?.practice.orEmpty(),
             onRemove = null,
             onDismiss = close,
         )
@@ -568,6 +579,7 @@ private fun shortWhen(context: Context, millis: Long): String =
  * @param place null when the place is being made from where the phone is now
  * @param onRemove null hides "Remove"
  * @param closeUp the place on a small map, shown at the top; null leaves it out
+ * @param startName the name a new place starts with (a tour's practice place)
  */
 @Composable
 private fun PlaceSheet(
@@ -578,8 +590,9 @@ private fun PlaceSheet(
     onSave: (name: String, isHome: Boolean, kind: PlaceKind) -> Unit,
     onRemove: (() -> Unit)?,
     onDismiss: () -> Unit,
+    startName: String = "",
 ) {
-    var name by rememberSaveable { mutableStateOf(place?.name.orEmpty()) }
+    var name by rememberSaveable { mutableStateOf(place?.name ?: startName) }
     var home by rememberSaveable { mutableStateOf(place?.isHome ?: noHomeYet) }
     var kind by rememberSaveable { mutableStateOf(place?.kind?.takeIf { it != PlaceKind.NOTICED } ?: PlaceKind.SAVED) }
 
@@ -619,6 +632,7 @@ private fun PlaceSheet(
         }
         Spacer(Modifier.height(RowGap))
         ButtonPair(
+            modifier = Modifier.tourTarget(TourTargets.PLACE_SAVE),
             negative = stringResource(if (onRemove != null) R.string.place_remove_short else R.string.map_cancel),
             onNegative = {
                 onRemove?.invoke()

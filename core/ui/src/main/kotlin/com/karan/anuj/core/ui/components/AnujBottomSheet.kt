@@ -216,6 +216,8 @@ fun AnujBottomSheet(
         /** The window's own shade cannot follow the sheet, so it is turned off and the sheet draws its own. */
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.setDimAmount(0f) }
+        /** The sheet is a window of its own, so a running tour draws over it from inside. */
+        TourSheetLayer {
         Box(modifier = Modifier.fillMaxSize()) {
             /** Everything round the sheet closes it when tapped. Its shade lightens as the sheet is pulled down and goes with it. */
             Box(
@@ -286,6 +288,7 @@ fun AnujBottomSheet(
                     CompositionLocalProvider(LocalInSheet provides true) { content() }
                 }
             }
+        }
         }
     }
 }

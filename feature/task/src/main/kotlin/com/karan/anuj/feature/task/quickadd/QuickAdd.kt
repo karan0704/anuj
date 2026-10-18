@@ -1,5 +1,10 @@
 package com.karan.anuj.feature.task.quickadd
 
+import com.karan.anuj.core.ui.components.tourTarget
+import com.karan.anuj.core.ui.components.TourTargets
+import com.karan.anuj.core.ui.components.TourEvents
+import com.karan.anuj.core.ui.components.LocalTour
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -166,6 +171,7 @@ fun AddSheet(
 ) {
     var kind by rememberSaveable { mutableStateOf<AddKind?>(null) }
     val chosen = kind
+    val tour = LocalTour.current
     if (chosen != null) {
         QuickAddSheet(parentId = null, defaultDate = defaultDate, onDismiss = onDismiss, kind = chosen)
         return
@@ -175,7 +181,11 @@ fun AddSheet(
             title = stringResource(R.string.kind_task),
             detail = stringResource(R.string.add_kind_task_detail),
             leading = { Icon(Icons.Filled.Check, contentDescription = null) },
-            onClick = { kind = AddKind.TASK },
+            onClick = {
+                kind = AddKind.TASK
+                tour?.report(TourEvents.TASK_CHOSEN)
+            },
+            modifier = Modifier.tourTarget(TourTargets.ADD_TASK),
         )
         ChoiceRow(
             title = stringResource(R.string.kind_routine),
@@ -219,7 +229,11 @@ fun QuickAddSheet(
 ) {
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val today = remember { Day.now().date }
-    var name by rememberSaveable { mutableStateOf("") }
+
+    /** During a practice tour the practice task's name is typed in already, so the tour can go straight to the fields. */
+    val tour = LocalTour.current
+    val practice = tour?.practice?.takeIf { parentId == null && kind == AddKind.TASK }
+    var name by rememberSaveable { mutableStateOf(practice.orEmpty()) }
 
     /** Stored as a day number because a LocalDate cannot be saved across rotation as it is. */
     var dateDay by rememberSaveable { mutableStateOf(defaultDate?.toEpochDay()) }
@@ -244,6 +258,7 @@ fun QuickAddSheet(
             when (kind) {
                 AddKind.TASK -> {
                     val read = if (taskName == name) typed else TypedTaskParser.parse(taskName, today, dayParts)
+                    tour?.report(TourEvents.TASK_ADDED)
                     viewModel.add(
                         name = read.name.ifBlank { taskName },
                         parentId = parentId,
@@ -284,7 +299,7 @@ fun QuickAddSheet(
             onValueChange = { name = it },
             hint = stringResource(R.string.quick_add_name),
             onDone = { add(name) },
-            modifier = Modifier.focusRequester(focus),
+            modifier = Modifier.focusRequester(focus).tourTarget(TourTargets.QUICK_NAME),
             icon = Icons.Filled.Edit,
             /** Say the name instead of typing it. */
             end = { LocalVoiceInput.current { spoken -> name = spoken } },
@@ -310,26 +325,37 @@ fun QuickAddSheet(
                         DayField(date = date, today = today, onChange = {
                             dayChosen = true
                             dateDay = it?.toEpochDay()
+                            tour?.report(TourEvents.WHEN_SET)
                         }, card = false)
                     },
                     {
-                        TimeField(
-                            time = time,
-                            onChange = { picked -> timeMinute = picked?.let { it.hour * MINUTES_IN_HOUR + it.minute } },
-                            parts = dayParts,
-                            card = false,
-                        )
+                        Box(Modifier.tourTarget(TourTargets.QUICK_TIME)) {
+                            TimeField(
+                                time = time,
+                                onChange = { picked ->
+                                    timeMinute = picked?.let { it.hour * MINUTES_IN_HOUR + it.minute }
+                                    tour?.report(TourEvents.WHEN_SET)
+                                },
+                                parts = dayParts,
+                                card = false,
+                            )
+                        }
                     },
                     {
-                        PickField(
-                            title = stringResource(R.string.detail_priority),
-                            options = Priority.entries,
-                            selected = priority,
-                            label = { priorityLabel(it) },
-                            onSelect = { priority = it },
-                            icon = Icons.Filled.Flag,
-                            card = false,
-                        )
+                        Box(Modifier.tourTarget(TourTargets.QUICK_PRIORITY)) {
+                            PickField(
+                                title = stringResource(R.string.detail_priority),
+                                options = Priority.entries,
+                                selected = priority,
+                                label = { priorityLabel(it) },
+                                onSelect = {
+                                    priority = it
+                                    tour?.report(TourEvents.PRIORITY_SET)
+                                },
+                                icon = Icons.Filled.Flag,
+                                card = false,
+                            )
+                        }
                     },
                 ),
             )
@@ -376,6 +402,7 @@ fun QuickAddSheet(
             text = stringResource(if (kind == AddKind.ROUTINE) R.string.quick_add_routine_button else R.string.quick_add_button), icon = Icons.Filled.Add,
             onClick = { add(name) },
             enabled = name.isNotBlank(),
+            modifier = Modifier.tourTarget(TourTargets.QUICK_ADD),
         )
 
         LaunchedEffect(Unit) { focus.requestFocus() }
