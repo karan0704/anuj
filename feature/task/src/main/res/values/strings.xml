@@ -463,4 +463,21 @@
     <string name="tick_sound">Sound when a task is ticked</string>
     <string name="tick_vibrate">Vibrate when a task is ticked</string>
     <string name="today_all_done">All done for today</string>
+    <string name="chai_description">Chai, the orange cartoon cat, is %1$s</string>
+    <string name="chai_doing_waking">waking up</string>
+    <string name="chai_doing_looking">looking around</string>
+    <string name="chai_doing_wandering">wandering</string>
+    <string name="chai_doing_ball">playing with the yarn ball</string>
+    <string name="chai_doing_washing">washing a paw</string>
+    <string name="chai_doing_stretching">stretching and yawning</string>
+    <string name="chai_doing_loafing">loafing</string>
+    <string name="chai_doing_napping">napping</string>
+    <string name="chai_doing_butterfly">watching a butterfly</string>
+    <string name="chai_doing_tail">chasing its tail</string>
+    <string name="companion_show">Show Chai on the focus screen</string>
+    <string name="companion_show_detail">Chai, the cat, plays by itself above the timer and never asks for you</string>
+    <string name="companion_sound">Sounds</string>
+    <string name="companion_sound_off">Off</string>
+    <string name="companion_sound_rare">Rare</string>
+    <string name="companion_sound_normal">Normal</string>
 </resources>

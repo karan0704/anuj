@@ -176,7 +176,7 @@ The number after each feature is the phase it is built in.
 | Feature | Phase |
 |---|---|
 | Forgiving streaks | 9 |
-| Growing companion | 9 |
+| Growing companion (first step built 2026-10-18: Chai, the cat, plays on the focus screen; switch and sounds in Settings > Companion; more animals later) | 9 |
 | Achievements page | 9 |
 | Estimated vs actual time | 9 |
 | Daily plan and evening review (uses the "ask me" carry-over rule) | 9 |

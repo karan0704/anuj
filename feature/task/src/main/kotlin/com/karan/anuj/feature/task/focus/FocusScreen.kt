@@ -63,6 +63,7 @@ import com.karan.anuj.core.ui.components.glideScroll
 import com.karan.anuj.core.ui.components.withinThumbReach
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.WriteScope
+import com.karan.anuj.feature.task.focus.chai.ChaiRoom
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.delay
@@ -223,6 +224,10 @@ fun FocusScreen(onBack: () -> Unit, viewModel: FocusViewModel = hiltViewModel())
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
+            if (settings.companion) {
+                Spacer(Modifier.height(RowGap))
+                ChaiRoom(sound = settings.companionSound)
+            }
             Spacer(Modifier.height(GroupGap))
             Box(contentAlignment = Alignment.Center, modifier = Modifier.size(RingSize)) {
                 CircularProgressIndicator(

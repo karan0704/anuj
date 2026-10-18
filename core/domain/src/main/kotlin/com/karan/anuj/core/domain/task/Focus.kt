@@ -3,12 +3,17 @@ package com.karan.anuj.core.domain.task
 /** A stretch of a focus session: working, or a break. */
 enum class FocusPhase { FOCUS, SHORT_BREAK, LONG_BREAK }
 
+/** How often the companion animal on the focus screen (Chai, the cat, for now) makes a sound while it plays. */
+enum class CompanionSound { OFF, RARE, NORMAL }
+
 /**
  * How a focus session runs, all of it the user's to change.
  *
  * @property roundsBeforeLongBreak how many focus rounds come before a long break instead of a short one
  * @property breaksStartThemselves a break begins as soon as a focus round ends, without a tap
  * @property focusStartsItself the next focus round begins as soon as a break ends, without a tap
+ * @property companion the companion animal (Chai, the cat, for now) plays in a room on the focus screen
+ * @property companionSound how often the companion makes a sound while it plays
  */
 data class FocusSettings(
     val focusMinutes: Int = 25,
@@ -19,6 +24,8 @@ data class FocusSettings(
     val vibrate: Boolean = true,
     val breaksStartThemselves: Boolean = true,
     val focusStartsItself: Boolean = false,
+    val companion: Boolean = true,
+    val companionSound: CompanionSound = CompanionSound.RARE,
 ) {
     fun minutesOf(phase: FocusPhase): Int = when (phase) {
         FocusPhase.FOCUS -> focusMinutes
@@ -33,16 +40,21 @@ data class FocusSettings(
         const val MOST_MINUTES = 180
         const val MOST_ROUNDS = 12
 
-        /** Stored as one line of numbers and switches: "25,5,15,4,1,1,1,0". */
+        /** Stored as one line of numbers and switches: "25,5,15,4,1,1,1,0,1,1". */
         fun encode(settings: FocusSettings): String = with(settings) {
-            listOf(focusMinutes, shortBreakMinutes, longBreakMinutes, roundsBeforeLongBreak, sound.bit, vibrate.bit, breaksStartThemselves.bit, focusStartsItself.bit)
+            listOf(focusMinutes, shortBreakMinutes, longBreakMinutes, roundsBeforeLongBreak, sound.bit, vibrate.bit, breaksStartThemselves.bit, focusStartsItself.bit, companion.bit, companionSound.ordinal)
                 .joinToString(",")
         }
 
-        /** Text that cannot be read gives the usual settings. */
+        /**
+         * Text that cannot be read gives the usual settings. A line saved
+         * before the companion came has only the first eight parts; its two then
+         * take their defaults.
+         */
         fun decode(text: String?): FocusSettings {
             val n = text.orEmpty().split(",").map { it.trim().toIntOrNull() }
             if (n.size < STORED_PARTS || n.any { it == null }) return FocusSettings()
+            val usual = FocusSettings()
             return FocusSettings(
                 focusMinutes = n[0]!!.coerceIn(1, MOST_MINUTES),
                 shortBreakMinutes = n[1]!!.coerceIn(1, MOST_MINUTES),
@@ -52,6 +64,8 @@ data class FocusSettings(
                 vibrate = n[5] == 1,
                 breaksStartThemselves = n[6] == 1,
                 focusStartsItself = n[7] == 1,
+                companion = n.getOrNull(8)?.let { it == 1 } ?: usual.companion,
+                companionSound = n.getOrNull(9)?.let { CompanionSound.entries.getOrNull(it) } ?: usual.companionSound,
             )
         }
 

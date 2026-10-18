@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.ManageSearch
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
@@ -55,6 +56,7 @@ import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.SwitchRow
 import com.karan.anuj.core.ui.theme.AnujPalette
 import com.karan.anuj.feature.reminder.settings.ReminderSettingsRows
+import com.karan.anuj.feature.task.settings.CompanionSettingsRows
 import com.karan.anuj.feature.task.settings.TaskSettingsRows
 
 /**
@@ -73,6 +75,7 @@ enum class SettingsSection(
     REMINDERS("settings/reminders", R.string.settings_section_reminders, R.string.settings_summary_reminders, Icons.Filled.Notifications),
     PLACES("settings/places", R.string.settings_section_places, R.string.settings_summary_places, Icons.Filled.Place),
     VOICE("settings/voice", R.string.settings_section_voice, R.string.settings_summary_voice, Icons.Filled.Mic),
+    COMPANION("settings/companion", R.string.settings_section_companion, R.string.settings_summary_companion, Icons.Filled.Pets),
     LOCK("settings/lock", R.string.settings_section_lock, R.string.settings_summary_lock, Icons.Filled.Lock),
     BACKUP("settings/backup", R.string.settings_section_backup, R.string.settings_summary_backup, Icons.Filled.Backup),
     STORAGE("settings/storage", R.string.settings_section_storage, R.string.settings_summary_storage, Icons.Filled.Storage),
@@ -132,6 +135,7 @@ fun SettingsSectionScreen(
                 onOpenRegular = onOpenRegularReminders,
                 onOpenCheck = onOpenReminderCheck,
             )
+            SettingsSection.COMPANION -> CompanionSettingsRows()
             SettingsSection.LOCK -> LockSettingsRows(lockAvailable, onAppLockToggled)
             SettingsSection.BACKUP -> BackupSettingsRows()
             SettingsSection.STORAGE -> StorageSettingsRows(onOpenHistory)
