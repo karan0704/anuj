@@ -10,6 +10,8 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -166,6 +168,10 @@ private class SheetMotion(startDown: Float, private val scope: CoroutineScope, p
  * same height and the thumb finds their parts in the same place. A sheet
  * with two heights opens at that height and is pulled up for the rest.
  *
+ * Its content scrolls when it is taller than the room there is, as with
+ * the phone held sideways, so the last line can always be reached; a list
+ * of its own inside it keeps to the thumb height and scrolls first.
+ *
  * It opens fully in one motion (no half-open stop), closes on a swipe down,
  * a tap outside or the back button, and its content moves up with the
  * keyboard. It is the app's own and not the library's, because the
@@ -258,6 +264,7 @@ fun AnujBottomSheet(
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .imePadding()
+                        .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFling())
                         .padding(horizontal = SheetEdge)
                         .padding(bottom = ScreenPadding),
                 ) {

@@ -393,14 +393,21 @@ fun rememberThumbPull(): ThumbPull {
     return pull
 }
 
-/** Keeps a sheet's scrolling content no taller than the part of the screen below the thumb line. */
+/**
+ * Keeps a sheet's scrolling content no taller than the part of the screen
+ * below the thumb line. Inside a sheet it is always kept so: the sheet
+ * itself scrolls, and a list with no height of its own inside it could not
+ * be measured.
+ */
 @Composable
 fun Modifier.withinThumbReach(): Modifier {
     val oneHand = LocalOneHand.current
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val thumbHeight = LocalConfiguration.current.screenHeightDp.dp * (1f - oneHand.reachFraction)
+    if (LocalInSheet.current) return heightIn(max = thumbHeight)
     /** With the keyboard open there is too little room left to give any of it away. */
     if (!oneHand.lowerLists || keyboardOpen) return this
-    return heightIn(max = LocalConfiguration.current.screenHeightDp.dp * (1f - oneHand.reachFraction))
+    return heightIn(max = thumbHeight)
 }
 
 /**
