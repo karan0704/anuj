@@ -3,7 +3,7 @@
 This file is the hand-over between sessions and between coding tools. It holds what would otherwise live only in one tool's private memory. Update it at the end of every session that changes the state below.
 
 ## START HERE: State At The End Of 2026-10-18 (read this first)
-* Branch `screen-text`. Last commits of the day: `006b8ab` Chai in the app, `00e3a3f` settings like Discord + focus timer that keeps running, `cda226a` Chai's room scrolls, `3bde263` Chai expressions/fur/moves + focus ends when its task is done. **Not yet committed when the chat was compacted:** the Places map (`feature/place/.../settings/PlaceMap.kt`, `PlaceMapStore.kt`, MapLibre 11.13.5 + OkHttp 4.12.0 in `libs.versions.toml` and `feature/place/build.gradle.kts`, strings `map_*`) and Chai's real sounds (`res/raw/chai_purr2-3`, `chai_sniff1-2`, `chai_jingle1-3`, `chai_squeak`; made-up sounds deleted). `:feature:place:compileDebugKotlin` passed; the full check (`./gradlew :core:domain:test testDebugUnitTest :app:assembleDebug`) was running. **First thing next session:** run the full check, fix anything it finds, install, commit with the commit format, update graphify.
+* Branch `screen-text`. Last commits of the day: `006b8ab` Chai in the app, `00e3a3f` settings like Discord + focus timer that keeps running, `cda226a` Chai's room scrolls, `3bde263` Chai expressions/fur/moves + focus ends when its task is done. `db0d28c` the Places map (MapLibre 11.13.5 + OpenFreeMap, offline areas) and Chai's real CC0 sounds: full check passed, installed on the phone.
 * **Everything built and not built is listed in the doc "Anuj: Built and Not Built (18 Oct 2026)": https://claude.ai/code/artifact/21627198-48c9-40a2-875c-ec6e8bf71535** (19 open items as tick boxes, 5 questions, 8 checks for the phone). A comment there asks whether the Tasks and Notes menus come first.
 * **His last instruction (2026-10-18, before sleeping): "Implement what is remaining, like what is critical bugs."** So next session builds the open items, critical bugs first, in this order unless he answers otherwise:
   1. Critical bugs: focus end sound ignores quiet hours / calm mode / sleep; a phone restart loses the focus end alarm (add a boot receiver that sets it again, as reminders do); the focus timer follows the wall clock (use elapsed time since boot for the end alarm); no warning when notifications are blocked; the old task name in the focus notification; starting focus on a second task asks "Switch focus to this task?".
@@ -11,6 +11,16 @@ This file is the hand-over between sessions and between coding tools. It holds w
   3. **Tasks page menus and Notes menu and their other bottom sheets in the Discord style** (he said the Tasks and Notes "menus" were not updated: he meant the menus and sheets inside those pages, not only Settings). Reference photos: Discord > Settings > Voice and Data & Privacy (grey headers, one card per group, choices in place, a switch's explanation under the card).
   4. The five points: one sheet height from Display > Thumb reach (long content scrolls inside); the same sheet everywhere and good sideways layout; button pair (negative outlined in the main colour, positive filled); edit or delete a recorded sleep; edit or delete a water entry.
   5. Settings > Companion and the other settings pages to the Discord layout.
+* **2026-10-18, PLACES BUGS FOUND (asked: "places bug find"; a report, nothing changed yet):**
+  1. **Crash on opening Places** (4 times in the phone's crash log): `SecurityException: Permission denied (missing INTERNET permission?)` on an OkHttp thread. The app manifest removes INTERNET on purpose (`tools:node="remove"`, so ML Kit cannot send usage figures), and features.md says Place must need no internet and rules out online maps. The map was built without checking either. Needs his decision: allow internet for the map, an offline-only map from a file, or no map.
+  2. Even with the permission, a per-app network block (MIUI's "Restrict data usage", or a firewall) gives the same SecurityException and crashes: the OkHttp interceptor in `PlaceMapStore` must turn it into an IOException.
+  3. With location off or denied and no map seen before, the map opens on the whole world (zoom 0).
+  4. The blue dot is read once when the screen opens and does not move while the screen stays open.
+  5. A tap on a saved map area deletes it at once, with no confirm or undo.
+  6. One failed tile during "Download this area" shows "could not be saved" while the download goes on.
+  7. An area saved in the light map is not used in the dark map (each theme has its own style); switching theme with no internet shows a blank map.
+  8. Untested: dragging the map up or down inside the scrolling Places screen may scroll the page instead of the map.
+  * **Rule learnt:** before adding anything that uses the network, read the app manifest and features.md; the app is built to stay offline.
 * **Still to ask him:** which Tasks/Notes bugs he means ("fix all the bugs inside Task Note"); maps for tasks, reminders, notes and their space budget; the guide's form (spotlight tour with Chai from ⋮ > Guide).
 
 ## The Developer
