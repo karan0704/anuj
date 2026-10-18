@@ -19,8 +19,19 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The sounds Chai can make; each is a clip in `res/raw`. */
+/** The sounds Chai can make with its voice; each is a clip in `res/raw`. */
 internal enum class ChaiClip { CHIRP1, CHIRP2, CHIRP3, PURR }
+
+/** The sounds of Chai moving and playing; each is a clip in `res/raw`, made in code. */
+internal enum class ChaiEffect { STEP, LAND, BAT, ROLL, SWISH }
+
+/** Where Chai's sounds go: the voice now and then, by chance; the effects whenever sounds are on. */
+internal interface ChaiSounds {
+    /** Plays one of [clips] with the given chance for the "Rare" and the "Normal" setting. */
+    fun voice(clips: List<ChaiClip>, rare: Float, normal: Float)
+
+    fun effect(effect: ChaiEffect)
+}
 
 /**
  * Chai, alive: where it stands, what it is doing, and the springs that move
@@ -28,9 +39,11 @@ internal enum class ChaiClip { CHIRP1, CHIRP2, CHIRP3, PURR }
  * runs for as long as Chai is on screen and picks one thing to do after
  * another, by itself, never asking for attention.
  *
- * @param sound plays a clip with the given chance for the "Rare" and the "Normal" setting
+ * The room is wider than the box on screen; [camera] is the room's x at the
+ * box's left edge, and it glides to keep Chai in sight, unless a finger has
+ * just moved it ([pan]).
  */
-internal class Chai(private val sound: (List<ChaiClip>, Float, Float) -> Unit) {
+internal class Chai(private val sounds: ChaiSounds) {
 
     /** Bumped every frame; the drawing reads it, so only the drawing runs again. */
     var frame by mutableLongStateOf(0L)
@@ -45,7 +58,9 @@ internal class Chai(private val sound: (List<ChaiClip>, Float, Float) -> Unit) {
     private val velocity = FloatArray(Part.entries.size)
     private var stiffness = 8f
 
-    var x = 200f
+    var x = WORLD_WIDTH / 2
+        private set
+    var camera = (WORLD_WIDTH - ROOM_WIDTH) / 2
         private set
     var facing = 1f
         private set
@@ -77,6 +92,7 @@ internal class Chai(private val sound: (List<ChaiClip>, Float, Float) -> Unit) {
     private var hopping: Hop? = null
     private var nowMillis = 0L
     private var startedMillis = -1L
+    private var lookAroundUntil = 0f
 
     class Ball {
         var on = false
@@ -119,8 +135,32 @@ internal class Chai(private val sound: (List<ChaiClip>, Float, Float) -> Unit) {
         walk?.let { stepWalk(it, dt) }
         hopping?.let { stepHop(it, now) }
         stepToys(dt)
+        follow(dt)
         frame++
     }
+
+    /** The view glides after Chai once it walks out of the middle of the box; a finger's drag holds it for a while. */
+    private fun follow(dt: Float) {
+        if (time < lookAroundUntil) return
+        val middle = x + facing * (FRONT_REACH - BACK_REACH) / 2
+        val off = middle - (camera + ROOM_WIDTH / 2)
+        val target = if (abs(off) > FOLLOW_SLACK) camera + off - sign(off) * FOLLOW_SLACK else camera
+        camera += (target - camera) * minOf(1f, dt * FOLLOW_SPEED)
+        camera = camera.coerceIn(0f, WORLD_WIDTH - ROOM_WIDTH)
+    }
+
+    /** A finger dragged the room by [by] room units; the view stays where it was put for a few seconds. */
+    fun pan(by: Float) {
+        camera = (camera - by).coerceIn(0f, WORLD_WIDTH - ROOM_WIDTH)
+        lookAroundUntil = time + LOOK_AROUND_SECONDS
+    }
+
+    /**
+     * The nearest place to [target] where Chai fits in the room, head and
+     * tail, whichever way it faces: it turns on the spot (chasing its tail),
+     * so it must fit both ways round.
+     */
+    private fun fit(target: Float): Float = target.coerceIn(FRONT_REACH + EDGE, WORLD_WIDTH - FRONT_REACH - EDGE)
 
     /** Each part springs toward its goal, with a slight overshoot and settle. */
     private fun spring(dt: Float) {
@@ -144,8 +184,11 @@ internal class Chai(private val sound: (List<ChaiClip>, Float, Float) -> Unit) {
         val v = w.speed * 55 * dt
         val stride = 30f
         val stance = 0.62f
+        val before = walkPhase
         walkPhase += minOf(abs(dx), v) * stance / stride
         val s = walkPhase
+        // A paw sound each time a foot comes down, which is where its cycle starts again.
+        if (floatArrayOf(0.75f, 0.25f, 0.5f, 0f).any { (before + it).toInt() != (s + it).toInt() }) sounds.effect(ChaiEffect.STEP)
         fun legAt(offset: Float, base: Float): Pair<Float, Float> {
             val ph = (s + offset) % 1f
             if (ph < stance) return base + stride * (0.5f - ph / stance) to 0f
@@ -181,6 +224,7 @@ internal class Chai(private val sound: (List<ChaiClip>, Float, Float) -> Unit) {
         if (k >= 1) {
             jump = 0f
             hopping = null
+            sounds.effect(ChaiEffect.LAND)
             hop.done.complete(Unit)
         }
     }
@@ -194,8 +238,8 @@ internal class Chai(private val sound: (List<ChaiClip>, Float, Float) -> Unit) {
                 ball.x = 16f
                 ball.speed = abs(ball.speed) * 0.6f
             }
-            if (ball.x > ROOM_WIDTH - 16) {
-                ball.x = ROOM_WIDTH - 16
+            if (ball.x > WORLD_WIDTH - 16) {
+                ball.x = WORLD_WIDTH - 16
                 ball.speed = -abs(ball.speed) * 0.6f
             }
         }
@@ -232,7 +276,7 @@ internal class Chai(private val sound: (List<ChaiClip>, Float, Float) -> Unit) {
     }
 
     private suspend fun walkTo(target: Float, speed: Float) {
-        val tx = target.coerceIn(70f, 330f)
+        val tx = fit(target)
         facing = if (tx >= x) 1f else -1f
         val done = CompletableDeferred<Unit>()
         walk = Walk(tx, speed, done)
@@ -241,7 +285,7 @@ internal class Chai(private val sound: (List<ChaiClip>, Float, Float) -> Unit) {
 
     private suspend fun hop(target: Float, height: Float, millis: Long) {
         val done = CompletableDeferred<Unit>()
-        hopping = Hop(x, target.coerceIn(70f, 330f), height, nowMillis, millis, done)
+        hopping = Hop(x, fit(target), height, nowMillis, millis, done)
         done.await()
     }
 
@@ -259,20 +303,20 @@ internal class Chai(private val sound: (List<ChaiClip>, Float, Float) -> Unit) {
         doing = R.string.chai_doing_looking
         to(Positions.SIT, 700)
         repeat(2 + Random.nextInt(3)) {
-            val spot = Offset(rand(20f, ROOM_WIDTH - 20), rand(30f, 160f))
+            val spot = Offset(camera + rand(20f, ROOM_WIDTH - 20), rand(30f, 160f))
             look = { spot }
             to(mapOf(Part.HEAD_A to rand(-0.15f, 0.15f), Part.FACE_TURN to rand(0.4f, 1f)), 500)
             waitFor(1200, 2600)
         }
         look = null
-        sound(listOf(ChaiClip.CHIRP1, ChaiClip.CHIRP2), 0.15f, 0.4f)
+        sounds.voice(listOf(ChaiClip.CHIRP1, ChaiClip.CHIRP2), 0.15f, 0.4f)
     }
 
     private suspend fun wander() {
         doing = R.string.chai_doing_wandering
         to(Positions.STAND, 500)
-        var target = rand(80f, 320f)
-        if (abs(target - x) < 80) target = if (x > 200) rand(80f, 150f) else rand(250f, 320f)
+        var target = rand(FRONT_REACH, WORLD_WIDTH - FRONT_REACH)
+        if (abs(target - x) < 120) target = if (x > WORLD_WIDTH / 2) x - rand(150f, 300f) else x + rand(150f, 300f)
         walkTo(target, rand(0.8f, 1.2f))
         to(if (Random.nextFloat() < 0.6f) Positions.SIT else Positions.STAND, 700)
         waitFor(800, 1800)
@@ -281,9 +325,12 @@ internal class Chai(private val sound: (List<ChaiClip>, Float, Float) -> Unit) {
     private suspend fun playBall() {
         doing = R.string.chai_doing_ball
         if (!ball.on) {
+            // The ball comes in from the side with more room, rolling toward Chai.
+            val side = if (x < WORLD_WIDTH / 2) 1f else -1f
             ball.on = true
-            ball.x = if (x < 200) ROOM_WIDTH - 30 else 30f
-            ball.speed = if (x < 200) -3.2f else 3.2f
+            ball.x = x + side * BALL_START
+            ball.speed = -side * 3.2f
+            sounds.effect(ChaiEffect.ROLL)
         }
         look = { Offset(ball.x, FLOOR - 10) }
         to(Positions.SIT, 500)
@@ -305,7 +352,9 @@ internal class Chai(private val sound: (List<ChaiClip>, Float, Float) -> Unit) {
             }
             to(Positions.CROUCH, 160)
             ball.speed = facing * rand(2.5f, 5f)
-            sound(listOf(ChaiClip.CHIRP1, ChaiClip.CHIRP3), 0.2f, 0.5f)
+            sounds.effect(ChaiEffect.BAT)
+            sounds.effect(ChaiEffect.ROLL)
+            sounds.voice(listOf(ChaiClip.CHIRP1, ChaiClip.CHIRP3), 0.2f, 0.5f)
             waitFor(300, 600)
             // A couple of paw bats while chasing it.
             faceToward(ball.x)
@@ -315,6 +364,8 @@ internal class Chai(private val sound: (List<ChaiClip>, Float, Float) -> Unit) {
             to(mapOf(Part.NEAR_FRONT_X to 36f, Part.NEAR_FRONT_H to 30f, Part.EAR to 0.35f), 140)
             to(mapOf(Part.NEAR_FRONT_X to 32f, Part.NEAR_FRONT_H to 0f), 110)
             ball.speed = facing * rand(1.5f, 3.5f)
+            sounds.effect(ChaiEffect.BAT)
+            sounds.effect(ChaiEffect.ROLL)
             delay(400)
         }
         to(Positions.SIT + (Part.HAPPY to 1f), 700)
@@ -371,7 +422,7 @@ internal class Chai(private val sound: (List<ChaiClip>, Float, Float) -> Unit) {
         to(Positions.LOAF, 900)
         to(Positions.CURL, 1300)
         sleeping = true
-        sound(listOf(ChaiClip.PURR), 0.3f, 0.6f)
+        sounds.voice(listOf(ChaiClip.PURR), 0.3f, 0.6f)
         try {
             waitFor(12_000 + (minutes() * 600).toLong().coerceAtMost(20_000), 22_000 + (minutes() * 600).toLong().coerceAtMost(20_000))
         } finally {
@@ -391,7 +442,7 @@ internal class Chai(private val sound: (List<ChaiClip>, Float, Float) -> Unit) {
             on = true
             leaving = false
             t = 0f
-            this.x = if (this@Chai.x < 200) ROOM_WIDTH + 10 else -10f
+            this.x = if (this@Chai.x < camera + ROOM_WIDTH / 2) camera + ROOM_WIDTH + 10 else camera - 10
             y = 40f
             centreX = this@Chai.x + facing * 40
             centreY = 80f
@@ -402,6 +453,7 @@ internal class Chai(private val sound: (List<ChaiClip>, Float, Float) -> Unit) {
         repeat(1 + Random.nextInt(2)) {
             faceToward(butterfly.x)
             to(Positions.REAR, 280)
+            sounds.effect(ChaiEffect.SWISH)
             to(mapOf(Part.NEAR_FRONT_H to 64f, Part.NEAR_FRONT_X to 26f), 140)
             to(Positions.SIT, 380)
             waitFor(900, 1600)
@@ -411,7 +463,7 @@ internal class Chai(private val sound: (List<ChaiClip>, Float, Float) -> Unit) {
         delay(1800)
         look = null
         butterfly.on = false
-        sound(listOf(ChaiClip.CHIRP2), 0.15f, 0.4f)
+        sounds.voice(listOf(ChaiClip.CHIRP2), 0.15f, 0.4f)
     }
 
     private suspend fun chaseTail() {
@@ -473,4 +525,13 @@ internal class Chai(private val sound: (List<ChaiClip>, Float, Float) -> Unit) {
     }
 
     private fun rand(from: Float, until: Float) = from + Random.nextFloat() * (until - from)
+
+    private companion object {
+        /** How far Chai may walk from the middle of the box before the view follows. */
+        const val FOLLOW_SLACK = 90f
+        const val FOLLOW_SPEED = 2.2f
+        const val LOOK_AROUND_SECONDS = 4f
+        const val EDGE = 8f
+        const val BALL_START = 170f
+    }
 }

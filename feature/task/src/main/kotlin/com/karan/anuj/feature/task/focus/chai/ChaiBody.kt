@@ -9,14 +9,21 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /*
- * Chai's body plan. Everything is in room units: the room is ROOM_WIDTH by
- * ROOM_HEIGHT with the floor at FLOOR, y going down, and the cat is worked
- * out facing right with x = 0 at its hip, then flipped and moved as a whole.
+ * Chai's body plan. Everything is in room units, y going down, the floor at
+ * FLOOR. The box on screen shows ROOM_WIDTH by ROOM_HEIGHT of a room that is
+ * WORLD_WIDTH wide; the view glides along it to keep Chai in sight. The cat
+ * is worked out facing right with x = 0 at its hip, then flipped and moved
+ * as a whole.
  */
 
 internal const val ROOM_WIDTH = 400f
 internal const val ROOM_HEIGHT = 250f
+internal const val WORLD_WIDTH = 800f
 internal const val FLOOR = 214f
+
+/** How far the cat reaches in front of its hip (head and whiskers, curled up) and behind it (the tail). */
+internal const val FRONT_REACH = 150f
+internal const val BACK_REACH = 115f
 
 private const val FRONT_UPPER = 31f
 private const val FRONT_LOWER = 29f

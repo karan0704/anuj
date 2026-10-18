@@ -1,5 +1,6 @@
 package com.karan.anuj.feature.task.focus.chai
 
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -40,6 +41,7 @@ private object Coat {
     val wingTop = Color(0xFFF7C948)
     val wingBottom = Color(0xFFEF8AA5)
     val bug = Color(0xFF3A2A1A)
+    val leaf = Color(0xFF6FA86B)
 }
 
 /** The theme's colours the room is drawn in. */
@@ -47,18 +49,47 @@ internal class RoomColours(val wall: Color, val floor: Color, val rug: Color, va
 
 private const val DEG = (180 / PI).toFloat()
 
-/** Draws the whole room for one frame, scaled from room units to the canvas. */
+/**
+ * Draws the part of the room the box shows for one frame, scaled from room
+ * units to the canvas. The room is wider than the box; everything in it is
+ * moved by the view's place ([Chai.camera]), so the room slides as the view
+ * follows Chai.
+ */
 internal fun DrawScope.drawChaiRoom(chai: Chai, colours: RoomColours) {
     val k = size.width / ROOM_WIDTH
     scale(k, k, pivot = Offset.Zero) {
         drawRect(colours.wall, size = Size(ROOM_WIDTH, ROOM_HEIGHT))
         drawRect(colours.floor, topLeft = Offset(0f, FLOOR - 6), size = Size(ROOM_WIDTH, ROOM_HEIGHT - FLOOR + 6))
-        oval(colours.rug, Offset(ROOM_WIDTH / 2, FLOOR + 12), 150f, 14f)
-        drawBall(chai, colours)
-        drawCat(chai, colours)
-        drawButterfly(chai)
+        translate(-chai.camera, 0f) {
+            drawFurniture(colours)
+            drawBall(chai, colours)
+            drawCat(chai, colours)
+            drawButterfly(chai)
+        }
     }
 }
+
+/** A window, a rug, a cushion and a plant: enough in the room to see it slide as the view moves. */
+private fun DrawScope.drawFurniture(colours: RoomColours) {
+    val frame = colours.rug
+    val pane = colours.floor
+    drawRoundRect(frame, topLeft = Offset(WINDOW_X - 44, 40f), size = Size(88f, 92f), cornerRadius = CornerRadius(8f))
+    drawRoundRect(pane, topLeft = Offset(WINDOW_X - 38, 46f), size = Size(76f, 80f), cornerRadius = CornerRadius(5f))
+    drawRect(frame, topLeft = Offset(WINDOW_X - 2, 46f), size = Size(4f, 80f))
+    drawRect(frame, topLeft = Offset(WINDOW_X - 38, 84f), size = Size(76f, 4f))
+    oval(colours.rug, Offset(WORLD_WIDTH / 2, FLOOR + 12), 150f, 14f)
+    oval(colours.rug, Offset(CUSHION_X, FLOOR - 2), 46f, 11f)
+    oval(colours.accent.copy(alpha = 0.35f), Offset(CUSHION_X, FLOOR - 5), 40f, 8f)
+    // A plant in a pot: three leaves over a rounded pot.
+    for ((dx, angle) in listOf(-9f to -0.5f, 0f to 0f, 9f to 0.5f)) {
+        turnedOval(Coat.leaf, Offset(PLANT_X + dx, FLOOR - 62), 8f, 22f, angle)
+    }
+    drawRoundRect(frame, topLeft = Offset(PLANT_X - 18, FLOOR - 40), size = Size(36f, 40f), cornerRadius = CornerRadius(7f))
+}
+
+private const val WINDOW_X = 250f
+private const val CUSHION_X = 150f
+private const val PLANT_X = 690f
 
 private fun DrawScope.oval(colour: Color, centre: Offset, rx: Float, ry: Float) =
     drawOval(colour, topLeft = Offset(centre.x - rx, centre.y - ry), size = Size(rx * 2, ry * 2))
