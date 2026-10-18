@@ -107,6 +107,9 @@ interface LocationSource {
 
     /** One fresh reading, or null when none could be had (indoors with no signal, location switched off). */
     suspend fun current(): LocationFix?
+
+    /** The last position the phone already knows, at once and without asking for a new one; null when it has none. */
+    suspend fun lastKnown(): LocationFix? = null
 }
 
 /**

@@ -21,12 +21,17 @@ import org.maplibre.android.offline.OfflineRegionError
 import org.maplibre.android.offline.OfflineRegionStatus
 import org.maplibre.android.offline.OfflineTilePyramidRegionDefinition
 
-/** One map area kept on the phone for use with no internet. */
-data class SavedArea(val id: Long, val name: String, val bytes: Long, val complete: Boolean)
+/**
+ * One map area kept on the phone for use with no internet. It is saved once
+ * for the light map and once for the dark one, so [ids] holds both; the
+ * tiles themselves are shared, only the look is kept twice.
+ */
+data class SavedArea(val ids: List<Long>, val name: String, val bytes: Long, val complete: Boolean)
 
 /** How a "Download this area" went: under way with its share done, finished, or why it could not start or go on. */
 sealed interface AreaDownload {
-    data class Going(val done: Float) : AreaDownload
+    /** @property waiting a part could not be fetched just now; the map engine keeps trying on its own */
+    data class Going(val done: Float, val waiting: Boolean = false) : AreaDownload
     data object Finished : AreaDownload
     data object TooBig : AreaDownload
     data class Failed(val reason: String) : AreaDownload
@@ -113,18 +118,27 @@ class PlaceMapStore private constructor(private val context: Context) {
                         onList(emptyList())
                         return
                     }
-                    val found = sortedMapOf<Long, SavedArea>()
+                    val found = sortedMapOf<Long, Pair<Long, Boolean>>()
+                    fun reportWhenAll() {
+                        if (found.size < regions.size) return
+                        onList(
+                            regions.groupBy(::nameOf).map { (name, group) ->
+                                val states = group.map { found.getValue(it.id) }
+                                SavedArea(group.map { it.id }, name, states.sumOf { it.first }, states.all { it.second })
+                            }.sortedBy { it.ids.min() },
+                        )
+                    }
                     regions.forEach { region ->
                         region.getStatus(
                             object : OfflineRegion.OfflineRegionStatusCallback {
                                 override fun onStatus(status: OfflineRegionStatus?) {
-                                    found[region.id] = SavedArea(region.id, nameOf(region), status?.completedResourceSize ?: 0, status?.isComplete == true)
-                                    if (found.size == regions.size) onList(found.values.toList())
+                                    found[region.id] = (status?.completedResourceSize ?: 0) to (status?.isComplete == true)
+                                    reportWhenAll()
                                 }
 
                                 override fun onError(error: String?) {
-                                    found[region.id] = SavedArea(region.id, nameOf(region), 0, false)
-                                    if (found.size == regions.size) onList(found.values.toList())
+                                    found[region.id] = 0L to false
+                                    reportWhenAll()
                                 }
                             },
                         )
@@ -136,17 +150,23 @@ class PlaceMapStore private constructor(private val context: Context) {
         )
     }
 
-    fun remove(id: Long, onDone: () -> Unit) {
+    /** Removes every part of one saved area (its light and dark copies). */
+    fun remove(ids: List<Long>, onDone: () -> Unit) {
         offline.listOfflineRegions(
             object : OfflineManager.ListOfflineRegionsCallback {
                 override fun onList(offlineRegions: Array<OfflineRegion>?) {
-                    val region = offlineRegions?.firstOrNull { it.id == id } ?: return onDone()
-                    region.delete(
-                        object : OfflineRegion.OfflineRegionDeleteCallback {
-                            override fun onDelete() = onDone()
-                            override fun onError(error: String) = onDone()
-                        },
-                    )
+                    val doomed = offlineRegions.orEmpty().filter { it.id in ids }
+                    if (doomed.isEmpty()) return onDone()
+                    var left = doomed.size
+                    val one = object : OfflineRegion.OfflineRegionDeleteCallback {
+                        override fun onDelete() = next()
+                        override fun onError(error: String) = next()
+                        fun next() {
+                            left -= 1
+                            if (left == 0) onDone()
+                        }
+                    }
+                    doomed.forEach { it.delete(one) }
                 }
 
                 override fun onError(error: String) = onDone()
@@ -159,6 +179,10 @@ class PlaceMapStore private constructor(private val context: Context) {
      * to street detail. An area of more than 3,000 tiles is refused (zoom in
      * for a smaller one); one that passes 50 MB while downloading is stopped
      * there, what came so far kept.
+     *
+     * The look of the theme in use ([dark]) is saved first, then the other
+     * one, so switching theme with no internet still shows the area. The
+     * second pass reuses the tiles already saved and fetches only the look.
      */
     fun download(bounds: LatLngBounds, zoom: Double, dark: Boolean, onProgress: (AreaDownload) -> Unit) {
         val low = floor(zoom).coerceIn(0.0, MOST_DETAIL) - LEVELS_ABOVE
@@ -167,21 +191,42 @@ class PlaceMapStore private constructor(private val context: Context) {
             onProgress(AreaDownload.TooBig)
             return
         }
+        val name = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date())
+        saveLook(bounds, from, dark, name, 0f, FIRST_SHARE) { first ->
+            if (first != AreaDownload.Finished) return@saveLook onProgress(first)
+            saveLook(bounds, from, !dark, name, FIRST_SHARE, 1f - FIRST_SHARE, onProgress)
+        }
+    }
+
+    /** Saves one look of an area; its progress is reported as the part from [base] to [base] + [share] of the whole. */
+    private fun saveLook(
+        bounds: LatLngBounds,
+        from: Double,
+        dark: Boolean,
+        name: String,
+        base: Float,
+        share: Float,
+        onProgress: (AreaDownload) -> Unit,
+    ) {
         val pixelRatio = context.resources.displayMetrics.density
         val definition = OfflineTilePyramidRegionDefinition(styleUrl(dark), bounds, from, MOST_DETAIL, pixelRatio)
-        val name = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date())
         val metadata = JSONObject().put(META_NAME, name).toString().toByteArray()
         offline.createOfflineRegion(
             definition,
             metadata,
             object : OfflineManager.CreateOfflineRegionCallback {
-                override fun onCreate(offlineRegion: OfflineRegion) = follow(offlineRegion, onProgress)
+                override fun onCreate(offlineRegion: OfflineRegion) = follow(offlineRegion) { progress ->
+                    onProgress(if (progress is AreaDownload.Going) progress.copy(done = base + progress.done * share) else progress)
+                }
+
                 override fun onError(error: String) = onProgress(AreaDownload.Failed(error))
             },
         )
     }
 
     private fun follow(region: OfflineRegion, onProgress: (AreaDownload) -> Unit) {
+        var waiting = false
+        var done = 0f
         region.setObserver(
             object : OfflineRegion.OfflineRegionObserver {
                 override fun onStatusChanged(status: OfflineRegionStatus) {
@@ -195,13 +240,18 @@ class PlaceMapStore private constructor(private val context: Context) {
                             onProgress(AreaDownload.TooBig)
                         }
                         else -> {
-                            val needed = status.requiredResourceCount.coerceAtLeast(1)
-                            onProgress(AreaDownload.Going(status.completedResourceCount.toFloat() / needed))
+                            done = status.completedResourceCount.toFloat() / status.requiredResourceCount.coerceAtLeast(1)
+                            onProgress(AreaDownload.Going(done, waiting))
+                            waiting = false
                         }
                     }
                 }
 
-                override fun onError(error: OfflineRegionError) = onProgress(AreaDownload.Failed(error.message))
+                /** A part that failed is tried again by the map engine, so the download goes on; the line only says it is waiting. */
+                override fun onError(error: OfflineRegionError) {
+                    waiting = true
+                    onProgress(AreaDownload.Going(done, waiting = true))
+                }
 
                 override fun mapboxTileCountLimitExceeded(limit: Long) {
                     region.setDownloadState(OfflineRegion.STATE_INACTIVE)
@@ -230,6 +280,9 @@ class PlaceMapStore private constructor(private val context: Context) {
         /** OpenFreeMap's tiles stop at level 14; closer views draw from those. */
         private const val MOST_DETAIL = 14.0
         private const val LEVELS_ABOVE = 3.0
+
+        /** How much of the progress the first look takes; the second fetches little beyond it. */
+        private const val FIRST_SHARE = 0.9f
         const val DEFAULT_KEPT_MB = 50
         val KEPT_CHOICES = listOf(25, 50, 100, 200)
 

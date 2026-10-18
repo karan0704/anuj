@@ -3,7 +3,7 @@
     <!-- Places screen -->
     <string name="places_title">Places</string>
     <string name="places_enable">Notice places</string>
-    <string name="places_enable_detail">Uses the phone\'s location. Works without internet, Wi-Fi or Bluetooth. Nothing leaves the phone.</string>
+    <string name="places_enable_detail">Uses the phone\'s location. Works without internet, Wi-Fi or Bluetooth. Your places never leave the phone.</string>
     <string name="places_closed">Also work while the app is closed</string>
     <string name="places_closed_detail">Choose \"Allow all the time\". Without it, places are only checked when you open the app.</string>
     <string name="places_check">Check where I am now</string>
@@ -65,7 +65,17 @@
     <string name="task_place_when_leave">Before I leave</string>
     <string name="task_place_arrive_note">The task is brought up a few minutes after you arrive, not when you only pass by.</string>
     <string name="task_place_leave_note">Tick the steps before going out. If you leave with one still open, you are told which. The ticks stay until you are back and settled.</string>
-    <string name="map_offline_note">The map you look at is kept on this phone, so it opens without the internet.</string>
+    <string name="map_offline_note">Keeps the area on the map above for use with no internet</string>
+    <string name="map_group">Map</string>
+    <string name="map_internet_note">The map\'s pictures come from OpenFreeMap over the internet; what you look at is kept on this phone, so it opens without the internet. Your places never leave the phone.</string>
+    <string name="map_downloading_waiting">Saving this area: %1$d%%. Waiting for the internet…</string>
+    <string name="map_area_remove_hint">Tap to remove</string>
+    <string name="map_space_note">How much of the map you have looked at is kept for use with no internet. The oldest is let go first.</string>
+    <string name="map_remove_title">Remove this map area?</string>
+    <string name="map_remove_body">%1$s will need the internet to show again.</string>
+    <string name="map_remove">Remove</string>
+    <string name="map_cancel">Cancel</string>
+    <string name="places_group_test">Check it works</string>
     <string name="map_downloading">Saving this area: %1$d%%</string>
     <string name="map_downloaded">This area is saved on the phone.</string>
     <string name="map_too_big">This area is too big to save at once. Zoom in to save a smaller one.</string>
@@ -73,8 +83,7 @@
     <string name="map_download_area">Download this area</string>
     <string name="map_saved_areas">Map areas on this phone</string>
     <string name="map_area">Map area</string>
-    <string name="map_area_size">%1$d MB · tap to remove</string>
-    <string name="map_area_partial">%1$d MB, not finished · tap to remove</string>
+    <string name="map_area_partial">Not finished. Tap to remove.</string>
     <string name="map_space">Map kept from browsing</string>
     <string name="map_megabytes">%1$d MB</string>
 </resources>

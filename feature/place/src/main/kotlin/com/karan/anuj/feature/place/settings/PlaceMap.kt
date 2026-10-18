@@ -1,6 +1,12 @@
 package com.karan.anuj.feature.place.settings
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.os.Bundle
+import android.view.MotionEvent
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,18 +29,23 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.karan.anuj.core.domain.place.LocationFix
 import com.karan.anuj.core.domain.place.Place
+import com.karan.anuj.core.domain.place.PlaceId
 import com.karan.anuj.core.domain.place.PlaceKind
 import com.karan.anuj.core.ui.components.FieldCardInset
+import com.karan.anuj.feature.place.R
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
@@ -49,38 +61,81 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 import org.maplibre.geojson.Polygon
 
+/** The colours of the places' badges on the map, from the app's theme. */
+private class PinColours(val accent: Int, val visited: Int, val noticed: Int, val ring: Int)
+
 /**
- * The map at the top of Places: the saved places with their circles, and a
- * dot for where the phone is with a ring for how sure the position is.
+ * A map view that keeps the finger once it lands on it: a drag up or down
+ * moves the map, not the page the map sits in.
+ */
+private class HeldMapView(context: Context) : MapView(context) {
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
+        return super.dispatchTouchEvent(event)
+    }
+}
+
+/**
+ * The map at the top of Places: every place as a badge with its icon (home,
+ * saved, only visited, new spot), its name and its circle, and a dot for
+ * where the phone is with a ring for how sure the position is. A tap on a
+ * badge opens that place.
  *
  * It opens at once where it was last left (kept on the phone), even with no
- * internet, then glides to [here] when a position comes in. Every part of
- * the map that has been seen is kept on the phone, so it shows again without
- * the internet.
+ * internet. The first time, with nothing kept, it frames the places; when a
+ * position comes in it glides there. Every part of the map that has been
+ * seen is kept on the phone, so it shows again without the internet.
  *
  * @param here the latest position, or null until one is known
  * @param onMap hands over the map, for the area download (`PlaceMapStore`)
+ * @param onPlace a place's badge was tapped
  */
 @Composable
-fun PlaceMap(places: List<Place>, here: LocationFix?, radiusMeters: Int, modifier: Modifier = Modifier, onMap: (MapLibreMap) -> Unit = {}) {
+fun PlaceMap(
+    places: List<Place>,
+    here: LocationFix?,
+    radiusMeters: Int,
+    modifier: Modifier = Modifier,
+    onMap: (MapLibreMap) -> Unit = {},
+    onPlace: (PlaceId) -> Unit = {},
+) {
     val context = LocalContext.current
     val store = remember { PlaceMapStore.get(context) }
     val dark = MaterialTheme.colorScheme.surface.luminance() < HALF
     val accent = MaterialTheme.colorScheme.primary.toArgb()
     val ink = MaterialTheme.colorScheme.onSurface.toArgb()
     val halo = MaterialTheme.colorScheme.surface.toArgb()
+    val pins = PinColours(
+        accent = accent,
+        visited = MaterialTheme.colorScheme.outline.toArgb(),
+        noticed = MaterialTheme.colorScheme.tertiary.toArgb(),
+        ring = halo,
+    )
+    val tapped by rememberUpdatedState(onPlace)
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     var centred by remember { mutableStateOf(false) }
 
+    /** True once the map has somewhere sensible to show: where it was left, the places, or the phone. */
+    var placed by remember { mutableStateOf(false) }
+
     val view = remember {
-        MapView(context).apply {
+        HeldMapView(context).apply {
             onCreate(Bundle())
             getMapAsync { ready ->
                 ready.uiSettings.isRotateGesturesEnabled = false
                 ready.uiSettings.isTiltGesturesEnabled = false
-                store.lastCamera()?.let { ready.cameraPosition = it }
-                ready.addOnCameraIdleListener { store.keepCamera(ready.cameraPosition) }
+                store.lastCamera()?.let {
+                    ready.cameraPosition = it
+                    placed = true
+                }
+                ready.addOnCameraIdleListener { if (placed) store.keepCamera(ready.cameraPosition) }
+                ready.addOnMapClickListener { point ->
+                    val id = ready.queryRenderedFeatures(ready.projection.toScreenLocation(point), PIN_LAYER)
+                        .firstNotNullOfOrNull { it.getStringProperty(ID) }
+                    id?.let { tapped(PlaceId(it)) }
+                    id != null
+                }
                 map = ready
                 onMap(ready)
             }
@@ -111,7 +166,7 @@ fun PlaceMap(places: List<Place>, here: LocationFix?, radiusMeters: Int, modifie
         val ready = map ?: return@LaunchedEffect
         style = null
         ready.setStyle(Style.Builder().fromUri(PlaceMapStore.styleUrl(dark))) { loaded ->
-            addLayers(loaded, accent, ink, halo)
+            addLayers(context, loaded, accent, ink, halo, pins)
             style = loaded
         }
     }
@@ -122,12 +177,26 @@ fun PlaceMap(places: List<Place>, here: LocationFix?, radiusMeters: Int, modifie
         loaded.getSourceAs<GeoJsonSource>(HERE)?.setGeoJson(hereCollection(here))
     }
 
+    /** With nothing kept and no position yet, the map frames the places instead of showing the whole world. */
+    LaunchedEffect(map, places) {
+        val ready = map ?: return@LaunchedEffect
+        if (placed) return@LaunchedEffect
+        val shown = places.filter { it.kind != PlaceKind.IGNORED && !it.stamps.isDeleted }.map { LatLng(it.latitude, it.longitude) }
+        when {
+            shown.isEmpty() -> return@LaunchedEffect
+            shown.size == 1 -> ready.cameraPosition = cameraOf(shown[0].latitude, shown[0].longitude, STREET_ZOOM)
+            else -> ready.moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(shown).build(), FRAME_PADDING))
+        }
+        placed = true
+    }
+
     /** The first position of this visit moves the map to it; after that the map stays where the user puts it. */
     LaunchedEffect(map, here) {
         val ready = map ?: return@LaunchedEffect
         val fix = here ?: return@LaunchedEffect
         if (centred) return@LaunchedEffect
         centred = true
+        placed = true
         val zoom = maxOf(ready.cameraPosition.zoom, STREET_ZOOM)
         ready.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(fix.latitude, fix.longitude), zoom), GLIDE_MILLIS)
     }
@@ -144,8 +213,35 @@ fun PlaceMap(places: List<Place>, here: LocationFix?, radiusMeters: Int, modifie
     )
 }
 
+/**
+ * A round badge for a place on the map: a coloured disc in a ring of the
+ * page's colour, with the place's icon in white.
+ */
+private fun badge(context: Context, @DrawableRes glyph: Int, fill: Int, ring: Int): Bitmap {
+    val density = context.resources.displayMetrics.density
+    val size = (BADGE_DP * density).roundToInt()
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val middle = size / 2f
+    paint.color = ring
+    canvas.drawCircle(middle, middle, middle, paint)
+    paint.color = fill
+    canvas.drawCircle(middle, middle, middle - RING_DP * density, paint)
+    ContextCompat.getDrawable(context, glyph)?.mutate()?.let { icon ->
+        val inset = (size * GLYPH_INSET).roundToInt()
+        icon.setBounds(inset, inset, size - inset, size - inset)
+        icon.draw(canvas)
+    }
+    return bitmap
+}
+
 /** The layers for the places and the phone, drawn on top of the map in the app's colours. */
-private fun addLayers(style: Style, accent: Int, ink: Int, halo: Int) {
+private fun addLayers(context: Context, style: Style, accent: Int, ink: Int, halo: Int, pins: PinColours) {
+    style.addImage(PIN_HOME, badge(context, R.drawable.ic_pin_home, pins.accent, pins.ring))
+    style.addImage(PIN_SAVED, badge(context, R.drawable.ic_pin_saved, pins.accent, pins.ring))
+    style.addImage(PIN_VISITED, badge(context, R.drawable.ic_pin_visited, pins.visited, pins.ring))
+    style.addImage(PIN_NOTICED, badge(context, R.drawable.ic_pin_noticed, pins.noticed, pins.ring))
     style.addSource(GeoJsonSource(PLACES, FeatureCollection.fromFeatures(emptyList())))
     style.addSource(GeoJsonSource(HERE, FeatureCollection.fromFeatures(emptyList())))
     style.addLayer(
@@ -157,29 +253,6 @@ private fun addLayers(style: Style, accent: Int, ink: Int, halo: Int) {
         LineLayer("$PLACES-edge", PLACES)
             .withFilter(Expression.eq(Expression.get(KIND), AREA))
             .withProperties(PropertyFactory.lineColor(accent), PropertyFactory.lineWidth(1.5f)),
-    )
-    style.addLayer(
-        CircleLayer("$PLACES-dot", PLACES)
-            .withFilter(Expression.eq(Expression.get(KIND), SPOT))
-            .withProperties(
-                PropertyFactory.circleRadius(6f),
-                PropertyFactory.circleColor(accent),
-                PropertyFactory.circleStrokeWidth(2f),
-                PropertyFactory.circleStrokeColor(halo),
-            ),
-    )
-    style.addLayer(
-        SymbolLayer("$PLACES-name", PLACES)
-            .withFilter(Expression.eq(Expression.get(KIND), SPOT))
-            .withProperties(
-                PropertyFactory.textField(Expression.get(NAME)),
-                PropertyFactory.textSize(13f),
-                PropertyFactory.textOffset(arrayOf(0f, 1.3f)),
-                PropertyFactory.textAnchor("top"),
-                PropertyFactory.textColor(ink),
-                PropertyFactory.textHaloColor(halo),
-                PropertyFactory.textHaloWidth(1.5f),
-            ),
     )
     style.addLayer(
         FillLayer("$HERE-ring", HERE)
@@ -196,9 +269,26 @@ private fun addLayers(style: Style, accent: Int, ink: Int, halo: Int) {
                 PropertyFactory.circleStrokeColor(WHITE),
             ),
     )
+    style.addLayer(
+        SymbolLayer(PIN_LAYER, PLACES)
+            .withFilter(Expression.eq(Expression.get(KIND), SPOT))
+            .withProperties(
+                PropertyFactory.iconImage(Expression.get(ICON)),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
+                PropertyFactory.textField(Expression.get(NAME)),
+                PropertyFactory.textSize(13f),
+                PropertyFactory.textOffset(arrayOf(0f, 1.6f)),
+                PropertyFactory.textAnchor("top"),
+                PropertyFactory.textOptional(true),
+                PropertyFactory.textColor(ink),
+                PropertyFactory.textHaloColor(halo),
+                PropertyFactory.textHaloWidth(1.5f),
+            ),
+    )
 }
 
-/** Each saved, visited or noticed place: a dot with its name, and the circle within which it counts as there. */
+/** Each saved, visited or noticed place: a badge with its icon and name, and the circle within which it counts as there. */
 private fun placesCollection(places: List<Place>, radiusMeters: Int): FeatureCollection = FeatureCollection.fromFeatures(
     places.filter { it.kind != PlaceKind.IGNORED && !it.stamps.isDeleted }.flatMap { place ->
         listOf(
@@ -208,10 +298,19 @@ private fun placesCollection(places: List<Place>, radiusMeters: Int): FeatureCol
             Feature.fromGeometry(Point.fromLngLat(place.longitude, place.latitude)).apply {
                 addStringProperty(KIND, SPOT)
                 addStringProperty(NAME, place.name)
+                addStringProperty(ID, place.id.value)
+                addStringProperty(ICON, pinOf(place))
             },
         )
     },
 )
+
+private fun pinOf(place: Place): String = when {
+    place.isHome -> PIN_HOME
+    place.kind == PlaceKind.SAVED -> PIN_SAVED
+    place.kind == PlaceKind.VISITED -> PIN_VISITED
+    else -> PIN_NOTICED
+}
 
 /** The phone's position as a dot, and a ring as wide as the position is unsure. */
 private fun hereCollection(here: LocationFix?): FeatureCollection = FeatureCollection.fromFeatures(
@@ -238,8 +337,19 @@ private const val PLACES = "anuj-places"
 private const val HERE = "anuj-here"
 private const val KIND = "kind"
 private const val NAME = "name"
+private const val ID = "id"
+private const val ICON = "icon"
 private const val AREA = "area"
 private const val SPOT = "spot"
+private const val PIN_LAYER = "$PLACES-pin"
+private const val PIN_HOME = "anuj-pin-home"
+private const val PIN_SAVED = "anuj-pin-saved"
+private const val PIN_VISITED = "anuj-pin-visited"
+private const val PIN_NOTICED = "anuj-pin-noticed"
+private const val BADGE_DP = 30
+private const val RING_DP = 2.5f
+private const val GLYPH_INSET = 0.24f
+private const val FRAME_PADDING = 120
 private const val CIRCLE_SIDES = 48
 private const val METRES_PER_DEGREE = 111_320.0
 private const val STREET_ZOOM = 15.0

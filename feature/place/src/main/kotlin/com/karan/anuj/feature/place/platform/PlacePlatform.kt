@@ -74,6 +74,16 @@ class PhoneLocationSource @Inject constructor(
     }
 
     @SuppressLint("MissingPermission")
+    override suspend fun lastKnown(): LocationFix? {
+        if (!permitted) return null
+        val manager = context.getSystemService(LocationManager::class.java) ?: return null
+        return manager.getProviders(true)
+            .mapNotNull { provider -> runCatching { manager.getLastKnownLocation(provider) }.getOrNull() }
+            .maxByOrNull { it.time }
+            ?.toFix()
+    }
+
+    @SuppressLint("MissingPermission")
     private suspend fun fromGoogle(): LocationFix? {
         if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) != ConnectionResult.SUCCESS) return null
         val request = CurrentLocationRequest.Builder()

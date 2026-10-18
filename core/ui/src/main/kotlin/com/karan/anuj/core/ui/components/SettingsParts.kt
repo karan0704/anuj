@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 
@@ -174,16 +175,18 @@ fun SettingsSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit,
 
 /**
  * A row that opens a page or a picker of its own, with what is set now at
- * its end and a ">" after it. Kept for settings a row of options cannot
+ * its end and a ">" after it, and an [icon] before the label when one helps
+ * tell rows apart. Kept for settings a row of options cannot
  * hold, such as a time or a date.
  */
 @Composable
-fun SettingsLink(label: String, value: String?, onClick: () -> Unit, detail: String? = null) {
+fun SettingsLink(label: String, value: String?, onClick: () -> Unit, detail: String? = null, icon: ImageVector? = null) {
     Row(
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick).settingsRow(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(RowGap),
     ) {
+        if (icon != null) Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         RowWords(label, detail, Modifier.weight(1f))
         if (value != null) {
             Text(

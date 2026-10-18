@@ -20,6 +20,7 @@ This file is the hand-over between sessions and between coding tools. It holds w
   6. One failed tile during "Download this area" shows "could not be saved" while the download goes on.
   7. An area saved in the light map is not used in the dark map (each theme has its own style); switching theme with no internet shows a blank map.
   8. Untested: dragging the map up or down inside the scrolling Places screen may scroll the page instead of the map.
+  * **Go given for 3-8 ("yes fix all 6"), plus:** the saved places' icons cannot be seen on the map, and "fix this page" (screenshot: Settings > Places, old full-width cards) "refer Discord code": Places moves to `SettingsParts` (groups, choices in place, no number sheets; the place editor and "Try a place" stay sheets as the typing and action exceptions). Saved places show as icon badges on the map (home, saved, visited, new spot), tapping one opens it; rows in the lists carry the same icons. Discord's app code is not public; the layout follows the Discord screenshots already used for SettingsParts.
   * **Rule learnt:** before adding anything that uses the network, read the app manifest and features.md; the app is built to stay offline.
 * **Still to ask him:** which Tasks/Notes bugs he means ("fix all the bugs inside Task Note"); maps for tasks, reminders, notes and their space budget; the guide's form (spotlight tour with Chai from ⋮ > Guide).
 
