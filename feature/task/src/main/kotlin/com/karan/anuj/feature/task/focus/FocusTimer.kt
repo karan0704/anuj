@@ -16,6 +16,8 @@ import androidx.core.app.NotificationCompat
 import com.karan.anuj.core.domain.task.FocusPhase
 import com.karan.anuj.core.domain.task.FocusPlan
 import com.karan.anuj.core.domain.task.FocusSettings
+import com.karan.anuj.core.domain.task.ObserveTaskDetailUseCase
+import com.karan.anuj.core.domain.task.TaskId
 import com.karan.anuj.core.domain.task.TaskPreferencesUseCase
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.WriteScope
@@ -26,6 +28,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -63,11 +66,16 @@ data class FocusRun(
  *
  * What is running is kept in storage, so the alarm and the notification's
  * buttons find it after the app was closed.
+ *
+ * As in other focus apps, the session belongs to its task: once the task is
+ * ticked done, moved to the trash or deleted, the session ends by itself.
  */
 @Singleton
 class FocusTimer @Inject constructor(
     @ApplicationContext private val context: Context,
     private val preferences: TaskPreferencesUseCase,
+    private val observeTask: ObserveTaskDetailUseCase,
+    private val writes: WriteScope,
 ) {
     private val memory get() = context.getSharedPreferences(MEMORY, Context.MODE_PRIVATE)
     private val notifications get() = context.getSystemService(NotificationManager::class.java)
@@ -75,6 +83,24 @@ class FocusTimer @Inject constructor(
 
     private val _run = MutableStateFlow(read())
     val run: StateFlow<FocusRun?> = _run.asStateFlow()
+
+    /** Watches the session's task, to end the session when the task is done or gone. */
+    private var watching: Job? = null
+    private var watchedTask: String? = null
+
+    init {
+        _run.value?.let { watch(it.taskId) }
+    }
+
+    private fun watch(taskId: String) {
+        if (watchedTask == taskId && watching?.isActive == true) return
+        watching?.cancel()
+        watchedTask = taskId
+        watching = writes.launch {
+            observeTask(TaskId(taskId)).first { it == null || it.task.isDone || it.task.stamps.isDeleted }
+            if (_run.value?.taskId == taskId) stop()
+        }
+    }
 
     private suspend fun settings(): FocusSettings = preferences.observe().first().focus
 
@@ -112,6 +138,9 @@ class FocusTimer @Inject constructor(
 
     /** Ends the session: no notification, no alarm, nothing kept. */
     fun stop() {
+        watching?.cancel()
+        watching = null
+        watchedTask = null
         alarms.cancel(broadcast(ACTION_END))
         notifications.cancel(NOTIFICATION)
         memory.edit().clear().apply()
@@ -163,6 +192,7 @@ class FocusTimer @Inject constructor(
         alarms.cancel(broadcast(ACTION_END))
         run.endsAt?.let(::setEndAlarm)
         show(run)
+        watch(run.taskId)
     }
 
     private fun read(): FocusRun? {

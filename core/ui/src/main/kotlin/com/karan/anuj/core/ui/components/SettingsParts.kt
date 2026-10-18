@@ -40,6 +40,26 @@ private val InsideCard = ScreenPadding - FieldCardInset
 private val RuleStart = ScreenPadding - FieldCardInset
 private const val SWITCH_SIZE = 0.85f
 
+/** A list with more options than this scrolls inside its card instead of making the page very long. */
+private const val LONG_LIST = 6
+
+/** How tall a long list's window is: five and a half rows, so the half row shows there is more below. */
+private val LongListHeight = MinTouchTarget * 5.5f
+
+/**
+ * The rows of one list. A long one sits in a window of its own that scrolls
+ * inside the card with the same glide as the app's lists; the page scrolls
+ * on once the list reaches its end.
+ */
+@Composable
+private fun ListRows(count: Int, content: @Composable ColumnScope.() -> Unit) {
+    if (count <= LONG_LIST) {
+        Column(content = content)
+    } else {
+        Column(Modifier.heightIn(max = LongListHeight).glideScroll(), content = content)
+    }
+}
+
 /**
  * One group of settings: [title] above, [content] inside one card, [note] under it.
  * Rows inside are separated with [SettingsRule].
@@ -99,18 +119,20 @@ fun <T> SettingsRadioRows(
     onSelect: (T) -> Unit,
     detail: @Composable (T) -> String? = { null },
 ) {
-    options.forEachIndexed { index, option ->
-        if (index > 0) SettingsRule()
-        Row(
-            modifier = Modifier
-                .selectable(selected = option == selected, role = Role.RadioButton, onClick = { onSelect(option) })
-                .settingsRow(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(RowGap),
-        ) {
-            RowWords(label(option), detail(option), Modifier.weight(1f))
-            /** The row handles the tap; the button only shows which is chosen. */
-            RadioButton(selected = option == selected, onClick = null)
+    ListRows(options.size) {
+        options.forEachIndexed { index, option ->
+            if (index > 0) SettingsRule()
+            Row(
+                modifier = Modifier
+                    .selectable(selected = option == selected, role = Role.RadioButton, onClick = { onSelect(option) })
+                    .settingsRow(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(RowGap),
+            ) {
+                RowWords(label(option), detail(option), Modifier.weight(1f))
+                /** The row handles the tap; the button only shows which is chosen. */
+                RadioButton(selected = option == selected, onClick = null)
+            }
         }
     }
 }
@@ -118,17 +140,19 @@ fun <T> SettingsRadioRows(
 /** Any number of options, each a row with a tick box at its end. */
 @Composable
 fun <T> SettingsCheckRows(options: List<T>, chosen: Set<T>, label: @Composable (T) -> String, onToggle: (T) -> Unit) {
-    options.forEachIndexed { index, option ->
-        if (index > 0) SettingsRule()
-        Row(
-            modifier = Modifier
-                .toggleable(value = option in chosen, role = Role.Checkbox, onValueChange = { onToggle(option) })
-                .settingsRow(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(RowGap),
-        ) {
-            RowWords(label(option), null, Modifier.weight(1f))
-            Checkbox(checked = option in chosen, onCheckedChange = null)
+    ListRows(options.size) {
+        options.forEachIndexed { index, option ->
+            if (index > 0) SettingsRule()
+            Row(
+                modifier = Modifier
+                    .toggleable(value = option in chosen, role = Role.Checkbox, onValueChange = { onToggle(option) })
+                    .settingsRow(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(RowGap),
+            ) {
+                RowWords(label(option), null, Modifier.weight(1f))
+                Checkbox(checked = option in chosen, onCheckedChange = null)
+            }
         }
     }
 }

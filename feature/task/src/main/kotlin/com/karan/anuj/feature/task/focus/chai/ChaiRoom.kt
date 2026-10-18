@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -63,11 +64,15 @@ fun ChaiRoom(sound: CompanionSound, modifier: Modifier = Modifier) {
                         CompanionSound.NORMAL -> voice.play(effect, quiet = false)
                     }
                 }
+
+                override fun flutter(on: Boolean) {
+                    voice.flutter(on && currentSound != CompanionSound.OFF, quiet = currentSound == CompanionSound.RARE)
+                }
             },
         )
     }
 
-    LaunchedEffect(chai) { chai.live() }
+    LaunchedEffect(chai) { ChaiActs(chai).live() }
     LaunchedEffect(chai) {
         var last = withFrameNanos { it }
         while (true) {
@@ -94,8 +99,14 @@ fun ChaiRoom(sound: CompanionSound, modifier: Modifier = Modifier) {
             .clip(shape)
             .border(1.5.dp, scheme.outlineVariant, shape)
             .pointerInput(chai) {
-                detectHorizontalDragGestures { change, dragAmount ->
+                // A drag moves the room under the finger; let go moving and it glides on and slows.
+                val tracker = VelocityTracker()
+                detectHorizontalDragGestures(
+                    onDragStart = { tracker.resetTracking() },
+                    onDragEnd = { chai.fling(tracker.calculateVelocity().x * ROOM_WIDTH / size.width) },
+                ) { change, dragAmount ->
                     change.consume()
+                    tracker.addPosition(change.uptimeMillis, change.position)
                     chai.pan(dragAmount * ROOM_WIDTH / size.width)
                 }
             }
@@ -130,8 +141,14 @@ private class ChaiVoice(context: Context) {
             ChaiEffect.BAT -> listOf(R.raw.chai_bat)
             ChaiEffect.ROLL -> listOf(R.raw.chai_roll)
             ChaiEffect.SWISH -> listOf(R.raw.chai_swish)
+            ChaiEffect.YAWN -> listOf(R.raw.chai_yawn)
+            ChaiEffect.LICK -> listOf(R.raw.chai_lick1, R.raw.chai_lick2)
+            ChaiEffect.SNIFF -> listOf(R.raw.chai_sniff)
         }.map { pool.load(context, it, 1) }
     }
+
+    private val wings = pool.load(context, R.raw.chai_flutter, 1)
+    private var wingsPlaying = 0
 
     fun play(clip: ChaiClip) {
         ids[clip]?.let { pool.play(it, VOLUME, VOLUME, 1, 0, 1f) }
@@ -144,6 +161,16 @@ private class ChaiVoice(context: Context) {
         pool.play(take, loud, loud, 0, 0, Random.nextDouble(LOWEST_PITCH, HIGHEST_PITCH).toFloat())
     }
 
+    /** The butterfly's wings: a soft loop, started and stopped with the butterfly. */
+    fun flutter(on: Boolean, quiet: Boolean) {
+        if (wingsPlaying != 0) pool.stop(wingsPlaying)
+        wingsPlaying = 0
+        if (on) {
+            val loud = WINGS_VOLUME * if (quiet) QUIET else 1f
+            wingsPlaying = pool.play(wings, loud, loud, 0, -1, 1f)
+        }
+    }
+
     fun release() = pool.release()
 
     private companion object {
@@ -151,6 +178,7 @@ private class ChaiVoice(context: Context) {
         const val VOLUME = 0.35f
         const val STEP_VOLUME = 0.22f
         const val EFFECT_VOLUME = 0.4f
+        const val WINGS_VOLUME = 0.18f
         const val QUIET = 0.6f
         const val LOWEST_PITCH = 0.92
         const val HIGHEST_PITCH = 1.08

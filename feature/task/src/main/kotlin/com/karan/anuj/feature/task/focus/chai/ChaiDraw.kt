@@ -20,6 +20,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sign
 import kotlin.math.sin
 
 /** Chai's own coat; the room and the toys take the app's theme. */
@@ -88,7 +89,6 @@ private fun DrawScope.drawFurniture(colours: RoomColours) {
 }
 
 private const val WINDOW_X = 250f
-private const val CUSHION_X = 150f
 private const val PLANT_X = 690f
 
 private fun DrawScope.oval(colour: Color, centre: Offset, rx: Float, ry: Float) =
@@ -150,6 +150,7 @@ private fun DrawScope.drawBody(g: BodyShape, p: FloatArray) {
         arcAt(g.hip, g.hipRadius, an + PI.toFloat(), PI.toFloat())
         close()
     }
+    drawFurTufts(g, topHip, topChest, p[Part.FLUFF])
     drawPath(body, Coat.line, style = line(4.5f))
     val top = mix(topHip, topChest, 0.5f)
     val bottom = mid + g.up * -HIP_RADIUS
@@ -172,6 +173,44 @@ private fun DrawScope.drawBody(g: BodyShape, p: FloatArray) {
     }
 }
 
+/**
+ * Little points of fur standing out along the back and at the chest, so the
+ * coat reads as fur and not a smooth shell. [fluff] makes them stand up and
+ * grow, as a startled or shaking cat's fur does.
+ */
+private fun DrawScope.drawFurTufts(g: BodyShape, topHip: Offset, topChest: Offset, fluff: Float) {
+    val f = fluff.coerceIn(0f, 1f)
+    val tall = 3.5f + f * 7f
+    val tuft = Path()
+    for (i in 0 until BACK_TUFTS) {
+        val t = (i + 0.5f) / BACK_TUFTS
+        val base = mix(topHip, topChest, t) + g.up * -1.5f
+        val half = g.along * 4.5f
+        val tip = base + g.up * (tall * (0.7f + 0.3f * ((i * 7) % 3) / 2f)) + g.along * -2f
+        tuft.moveTo(base.x - half.x, base.y - half.y)
+        tuft.lineTo(tip.x, tip.y)
+        tuft.lineTo(base.x + half.x, base.y + half.y)
+        tuft.close()
+    }
+    // The chest ruff, under the neck.
+    val ruff = g.chest + g.along * (g.chestRadius * 0.7f) + g.up * (-g.chestRadius * 0.45f)
+    val chestTuft = Path()
+    for (k in -1..1) {
+        val base = ruff + g.up * (k * 6f)
+        val tip = base + g.along * (4f + f * 6f) + g.up * (-2f + k * 1.5f)
+        chestTuft.moveTo(base.x, base.y - 3f)
+        chestTuft.lineTo(tip.x, tip.y)
+        chestTuft.lineTo(base.x, base.y + 3f)
+        chestTuft.close()
+    }
+    drawPath(tuft, Coat.line, style = line(3f))
+    drawPath(chestTuft, Coat.line, style = line(3f))
+    drawPath(tuft, Coat.furLight)
+    drawPath(chestTuft, Coat.cream)
+}
+
+private const val BACK_TUFTS = 7
+
 private fun DrawScope.drawTail(chai: Chai, g: BodyShape, p: FloatArray) {
     val segs = 12
     val seg = 7.4f
@@ -183,7 +222,9 @@ private fun DrawScope.drawTail(chai: Chai, g: BodyShape, p: FloatArray) {
         pt = Offset(pt.x - cos(phi) * seg, minOf(pt.y - sin(phi) * seg, FLOOR - 5))
         pts += pt
     }
-    fun width(i: Int) = 12 - i * 0.45f
+    // A startled cat's tail puffs up like a bottle brush.
+    val puff = p[Part.FLUFF].coerceIn(0f, 1f) * 6f
+    fun width(i: Int) = 12 - i * 0.45f + puff * (0.4f + i / segs.toFloat())
     for (i in 0 until segs) segment(Coat.line, pts[i], pts[i + 1], width(i) + 4.5f)
     for (i in 0 until segs) {
         val colour = if (i >= segs - 2 || i % 3 == 2) Coat.stripe else Coat.fur
@@ -223,9 +264,12 @@ private fun DrawScope.drawHead(chai: Chai, g: BodyShape, p: FloatArray, look: Of
                 // Ears, then the head and cheek tufts as one shape: outline first, then fill.
                 val ears = listOf(ear(fs * 0.5f - 12, -1, p[Part.EAR] + flick), ear(fs * 0.5f + 12, 1, p[Part.EAR]))
                 val head = Path().apply { addOval(Rect(-25f, -20.5f, 25f, 20.5f)) }
+                val puff = 1 + p[Part.FLUFF].coerceIn(0f, 1f) * 0.45f
                 val tufts = Path().apply {
-                    moveTo(-20f, 1f); lineTo(-29f, 13f); lineTo(-13f, 14f); close()
-                    moveTo(20f, 1f); lineTo(29f, 13f); lineTo(13f, 14f); close()
+                    moveTo(-20f, 1f); lineTo(-20f - 9f * puff, 13f * puff); lineTo(-13f, 14f); close()
+                    moveTo(20f, 1f); lineTo(20f + 9f * puff, 13f * puff); lineTo(13f, 14f); close()
+                    // A small tuft on the crown.
+                    moveTo(-5f, -19f); lineTo(fs * 0.3f, -24f - 4f * (puff - 1) * 2); lineTo(5f, -19f); close()
                 }
                 ears.forEach { drawPath(it.outer, Coat.line, style = line(4.5f)) }
                 drawPath(head, Coat.line, style = line(4.5f))
@@ -280,13 +324,22 @@ private fun DrawScope.drawHead(chai: Chai, g: BodyShape, p: FloatArray, look: Of
                                     ox = dx / d * 1.9f
                                     oy = dy / d * 1.9f
                                 }
-                                val wide = p[Part.EAR] > 0.25f && !chai.sleeping
-                                oval(Coat.pupil, Offset(x + ox, y + oy), if (wide) 3.4f else 2.3f, 5.4f * open)
+                                oval(Coat.pupil, Offset(x + ox, y + oy), 1.8f + 2f * p[Part.PUPIL].coerceIn(0f, 1f), 5.4f * open)
                                 drawCircle(Color.White, 1.8f, Offset(x - 1.8f + ox * 0.3f, y - 2.6f))
                                 drawCircle(Color.White, 0.9f, Offset(x + 1.6f + ox * 0.3f, y + 2.2f))
                             }
                             drawPath(eye, Coat.line, style = Stroke(1.8f))
                         }
+                    }
+                }
+
+                // Brows: shown only with feeling; raised at the middle when sad, lowered when cross.
+                val brow = p[Part.BROW].coerceIn(-1f, 1f)
+                if (abs(brow) > 0.08f) {
+                    for (ex in floatArrayOf(-9.5f, 9.5f)) {
+                        val inner = fs + ex - sign(ex) * 4.5f
+                        val outer = fs + ex + sign(ex) * 4.5f
+                        segment(Coat.stripe.copy(alpha = abs(brow)), Offset(inner, -11.5f - brow * 3.5f), Offset(outer, -11.5f + brow * 1.5f), 2.2f)
                     }
                 }
 
@@ -299,13 +352,23 @@ private fun DrawScope.drawHead(chai: Chai, g: BodyShape, p: FloatArray, look: Of
                 if (p[Part.MOUTH] > 0.05f) {
                     oval(Coat.mouth, Offset(fs, 11.5f), 3.8f, 5 * p[Part.MOUTH])
                 } else {
+                    // A content cat's mouth curls up at the corners.
+                    val smile = p[Part.SMILE].coerceIn(0f, 1f)
                     val mouth = Path().apply {
                         moveTo(fs, 6.4f); lineTo(fs, 8.4f)
-                        quadraticTo(fs - 2.4f, 11f, fs - 5, 9.2f)
+                        quadraticTo(fs - 2.4f, 11f + smile * 1.2f, fs - 5 - smile, 9.2f - smile * 2f)
                         moveTo(fs, 8.4f)
-                        quadraticTo(fs + 2.4f, 11f, fs + 5, 9.2f)
+                        quadraticTo(fs + 2.4f, 11f + smile * 1.2f, fs + 5 + smile, 9.2f - smile * 2f)
                     }
                     drawPath(mouth, Coat.line, style = line(1.5f))
+                }
+                val glasses = p[Part.GLASSES].coerceIn(0f, 1f)
+                if (glasses > 0.05f) {
+                    val rim = Coat.line.copy(alpha = glasses)
+                    for (ex in floatArrayOf(-9.5f, 9.5f)) drawCircle(rim, 7.6f, Offset(fs + ex, -3f), style = Stroke(1.6f))
+                    segment(rim, Offset(fs - 2f, -4f), Offset(fs + 2f, -4f), 1.6f)
+                    segment(rim, Offset(fs - 17f, -4f), Offset(fs - 23f, -7f), 1.4f)
+                    segment(rim, Offset(fs + 17f, -4f), Offset(fs + 23f, -7f), 1.4f)
                 }
                 if (p[Part.HAPPY] > 0.5f) {
                     oval(Coat.blush, Offset(fs - 15, 6f), 4f, 2.2f)
@@ -316,7 +379,8 @@ private fun DrawScope.drawHead(chai: Chai, g: BodyShape, p: FloatArray, look: Of
                     for (y in floatArrayOf(5f, 9f)) {
                         val w = Path().apply {
                             moveTo(fs + side * 9, y + 1)
-                            quadraticTo(fs + side * 20, y - 1, fs + side * 30, y + (y - 7) * 0.6f)
+                            val forward = p[Part.WHISKER].coerceIn(-1f, 1f)
+                            quadraticTo(fs + side * 20, y - 1 - forward * 2, fs + side * (30 - forward * 3), y + (y - 7) * 0.6f - forward * 5)
                         }
                         drawPath(w, whisker, style = Stroke(1f))
                     }
@@ -348,6 +412,8 @@ private val FRONT_FAR = floatArrayOf(7.6f, 5.8f, 5.2f)
 
 private fun DrawScope.drawCat(chai: Chai, colours: RoomColours) {
     val p = chai.pose.copyOf()
+    p[Part.SAG] = p[Part.SAG] + chai.belly
+    p[Part.HEAD_DY] = p[Part.HEAD_DY] + chai.bob
     val g = solve(p, chai.time, chai.breath, chai.sleeping, chai.jump)
     val look = chai.look?.invoke()?.let { Offset((it.x - chai.x) * chai.facing, it.y) }
     // Soft shadow on the floor.
@@ -378,8 +444,39 @@ private fun DrawScope.drawCat(chai: Chai, colours: RoomColours) {
             if (!tucked || p[Part.PAW] > 0.3f) drawLeg(g.nearFront, FRONT, Coat.fur)
             drawHead(chai, g, p, look, colours.dark)
             drawZ(chai, g, colours.dark)
+            if (chai.book.on) drawBook(chai.book.page, colours)
         }
     }
+}
+
+/** An open book on the floor in front of Chai's paws, in the cat's own frame; [page] turns one page over. */
+private fun DrawScope.drawBook(page: Float, colours: RoomColours) {
+    val cx = BOOK_AHEAD
+    val y = FLOOR - 3
+    oval(Color.Black.copy(alpha = 0.12f), Offset(cx, FLOOR + 2), 26f, 3f)
+    val cover = Path().apply {
+        moveTo(cx - 26, y); lineTo(cx - 22, y - 9); lineTo(cx + 22, y - 9); lineTo(cx + 26, y); close()
+    }
+    drawPath(cover, colours.accent)
+    drawPath(cover, Coat.line, style = line(1.6f))
+    val pageColour = Color(0xFFFFFBF2)
+    val left = Path().apply { moveTo(cx - 23, y - 2); lineTo(cx - 19, y - 10); lineTo(cx, y - 8); lineTo(cx, y - 1); close() }
+    val right = Path().apply { moveTo(cx, y - 1); lineTo(cx, y - 8); lineTo(cx + 19, y - 10); lineTo(cx + 23, y - 2); close() }
+    drawPath(left, pageColour)
+    drawPath(right, pageColour)
+    for (k in 1..3) {
+        segment(Coat.line.copy(alpha = 0.3f), Offset(cx - 18 + k, y - 8 + k * 1.6f), Offset(cx - 4, y - 7 + k * 1.6f), 0.7f)
+        segment(Coat.line.copy(alpha = 0.3f), Offset(cx + 4, y - 7 + k * 1.6f), Offset(cx + 18 - k, y - 8 + k * 1.6f), 0.7f)
+    }
+    if (page in 0.01f..0.99f) {
+        // The turning page lifts and falls over the spine.
+        val tipX = cx + 20 - 40 * page
+        val tipY = y - 9 - sin(page * PI.toFloat()) * 14
+        val turning = Path().apply { moveTo(cx, y - 1); lineTo(cx, y - 8); lineTo(tipX, tipY); lineTo(tipX + 2, tipY + 7); close() }
+        drawPath(turning, pageColour)
+        drawPath(turning, Coat.line.copy(alpha = 0.5f), style = line(0.8f))
+    }
+    segment(Coat.line.copy(alpha = 0.5f), Offset(cx, y - 1), Offset(cx, y - 8), 0.9f)
 }
 
 private fun DrawScope.drawBall(chai: Chai, colours: RoomColours) {

@@ -492,4 +492,9 @@
     <string name="focus_paused">Paused: %1$s, %2$s left</string>
     <string name="focus_channel">Focus timer</string>
     <string name="focus_other_running">Focus on \"%1$s\" is running. Start here to end it and focus on this task.</string>
+    <string name="chai_doing_sniffing">sniffing around</string>
+    <string name="chai_doing_scratching">scratching an ear</string>
+    <string name="chai_doing_kneading">kneading the cushion</string>
+    <string name="chai_doing_reading">reading a book</string>
+    <string name="chai_doing_zoomies">dashing about</string>
 </resources>
