@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollScope
@@ -85,6 +86,7 @@ private const val POPUP_STARTS_AT = 0.9f
 private const val POPUP_ARRIVES_IN_MILLIS = 160
 
 private val WheelRowHeight: Dp = 44.dp
+private val WheelShape = RoundedCornerShape(16.dp)
 private const val WHEEL_ROWS = 5
 
 /** Lines above and below the band, so the first and last choice can rest in it. */
@@ -466,10 +468,14 @@ fun <T> WheelPicker(
     }
 
     val band = MaterialTheme.colorScheme.primaryContainer
+    /** A border and a light ground round the whole wheel, so it is plain where the finger can turn it. */
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(WheelRowHeight * WHEEL_ROWS)
+            .clip(WheelShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, WheelShape)
             .drawBehind {
                 drawRoundRect(band, topLeft = Offset(0f, rowPx * WHEEL_SIDE_ROWS), size = Size(size.width, rowPx), cornerRadius = CornerRadius(rowPx / 3))
             },

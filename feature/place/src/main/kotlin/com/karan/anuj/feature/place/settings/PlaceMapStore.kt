@@ -33,8 +33,27 @@ sealed interface AreaDownload {
     /** @property waiting a part could not be fetched just now; the map engine keeps trying on its own */
     data class Going(val done: Float, val waiting: Boolean = false) : AreaDownload
     data object Finished : AreaDownload
+
+    /** The area on screen was already saved; it was brought up to date instead of being saved twice. */
+    data object Updated : AreaDownload
     data object TooBig : AreaDownload
     data class Failed(val reason: String) : AreaDownload
+}
+
+/**
+ * The look of the light map, one of OpenFreeMap's free styles. All three
+ * draw the same tiles, so a saved area serves each of them once its look
+ * has been fetched. The dark theme always uses OpenFreeMap's dark style.
+ */
+enum class MapLook(val path: String) {
+    /** Colourful, like a printed street map; roads, parks and water stand out. */
+    BRIGHT("bright"),
+
+    /** Softer colours, with buildings in 3D when tilted. */
+    LIBERTY("liberty"),
+
+    /** Quiet greys that let the places stand out. */
+    POSITRON("positron"),
 }
 
 /**
@@ -90,6 +109,14 @@ class PlaceMapStore private constructor(private val context: Context) {
             .putFloat(KEY_ZOOM, camera.zoom.toFloat())
             .apply()
     }
+
+    fun look(): MapLook = MapLook.entries.firstOrNull { it.name == memory.getString(KEY_LOOK, null) } ?: DEFAULT_LOOK
+
+    fun setLook(look: MapLook) {
+        memory.edit().putString(KEY_LOOK, look.name).apply()
+    }
+
+    fun styleUrl(dark: Boolean): String = STYLES + if (dark) DARK_STYLE else look().path
 
     /** How many megabytes of the map seen while browsing are kept on the phone. */
     fun keptMegabytes(): Int = memory.getInt(KEY_KEPT, DEFAULT_KEPT_MB)
@@ -183,6 +210,10 @@ class PlaceMapStore private constructor(private val context: Context) {
      * The look of the theme in use ([dark]) is saved first, then the other
      * one, so switching theme with no internet still shows the area. The
      * second pass reuses the tiles already saved and fetches only the look.
+     *
+     * When a saved area already covers what is on screen, it is brought up
+     * to date instead (only what changed is fetched again), so the same
+     * map is never kept twice.
      */
     fun download(bounds: LatLngBounds, zoom: Double, dark: Boolean, onProgress: (AreaDownload) -> Unit) {
         val low = floor(zoom).coerceIn(0.0, MOST_DETAIL) - LEVELS_ABOVE
@@ -191,34 +222,66 @@ class PlaceMapStore private constructor(private val context: Context) {
             onProgress(AreaDownload.TooBig)
             return
         }
-        val name = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date())
-        saveLook(bounds, from, dark, name, 0f, FIRST_SHARE) { first ->
-            if (first != AreaDownload.Finished) return@saveLook onProgress(first)
-            saveLook(bounds, from, !dark, name, FIRST_SHARE, 1f - FIRST_SHARE, onProgress)
-        }
+        val looks = listOf(styleUrl(dark), styleUrl(!dark))
+        offline.listOfflineRegions(
+            object : OfflineManager.ListOfflineRegionsCallback {
+                override fun onList(offlineRegions: Array<OfflineRegion>?) {
+                    val covering = offlineRegions.orEmpty().filter { covers(it, bounds, from) }
+                    val name = covering.firstOrNull()?.let(::nameOf)
+                        ?: DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date())
+                    val done = if (covering.isEmpty()) AreaDownload.Finished else AreaDownload.Updated
+                    fun step(index: Int) {
+                        if (index == looks.size) return onProgress(done)
+                        val base = if (index == 0) 0f else FIRST_SHARE
+                        val share = if (index == 0) FIRST_SHARE else 1f - FIRST_SHARE
+                        val report = { progress: AreaDownload ->
+                            when (progress) {
+                                AreaDownload.Finished -> step(index + 1)
+                                is AreaDownload.Going -> onProgress(progress.copy(done = base + progress.done * share))
+                                else -> onProgress(progress)
+                            }
+                        }
+                        val existing = covering.firstOrNull { styleOf(it) == looks[index] }
+                        if (existing != null) refresh(existing, report) else create(bounds, from, looks[index], name, report)
+                    }
+                    step(0)
+                }
+
+                override fun onError(error: String) = onProgress(AreaDownload.Failed(error))
+            },
+        )
     }
 
-    /** Saves one look of an area; its progress is reported as the part from [base] to [base] + [share] of the whole. */
-    private fun saveLook(
-        bounds: LatLngBounds,
-        from: Double,
-        dark: Boolean,
-        name: String,
-        base: Float,
-        share: Float,
-        onProgress: (AreaDownload) -> Unit,
-    ) {
+    /** True when [region] already holds all of [bounds] from level [from] down. */
+    private fun covers(region: OfflineRegion, bounds: LatLngBounds, from: Double): Boolean {
+        val definition = region.definition as? OfflineTilePyramidRegionDefinition ?: return false
+        val kept = definition.bounds ?: return false
+        return kept.latitudeNorth >= bounds.latitudeNorth && kept.latitudeSouth <= bounds.latitudeSouth &&
+            kept.longitudeEast >= bounds.longitudeEast && kept.longitudeWest <= bounds.longitudeWest &&
+            definition.minZoom <= from
+    }
+
+    private fun styleOf(region: OfflineRegion): String? = (region.definition as? OfflineTilePyramidRegionDefinition)?.styleURL
+
+    /** Marks what [region] holds as old, then downloads it again; whatever has not changed comes back as "not modified". */
+    private fun refresh(region: OfflineRegion, onProgress: (AreaDownload) -> Unit) {
+        region.invalidate(
+            object : OfflineRegion.OfflineRegionInvalidateCallback {
+                override fun onInvalidate() = follow(region, onProgress)
+                override fun onError(error: String) = follow(region, onProgress)
+            },
+        )
+    }
+
+    private fun create(bounds: LatLngBounds, from: Double, style: String, name: String, onProgress: (AreaDownload) -> Unit) {
         val pixelRatio = context.resources.displayMetrics.density
-        val definition = OfflineTilePyramidRegionDefinition(styleUrl(dark), bounds, from, MOST_DETAIL, pixelRatio)
+        val definition = OfflineTilePyramidRegionDefinition(style, bounds, from, MOST_DETAIL, pixelRatio)
         val metadata = JSONObject().put(META_NAME, name).toString().toByteArray()
         offline.createOfflineRegion(
             definition,
             metadata,
             object : OfflineManager.CreateOfflineRegionCallback {
-                override fun onCreate(offlineRegion: OfflineRegion) = follow(offlineRegion) { progress ->
-                    onProgress(if (progress is AreaDownload.Going) progress.copy(done = base + progress.done * share) else progress)
-                }
-
+                override fun onCreate(offlineRegion: OfflineRegion) = follow(offlineRegion, onProgress)
                 override fun onError(error: String) = onProgress(AreaDownload.Failed(error))
             },
         )
@@ -271,6 +334,10 @@ class PlaceMapStore private constructor(private val context: Context) {
         private const val KEY_LON = "lon"
         private const val KEY_ZOOM = "zoom"
         private const val KEY_KEPT = "kept_mb"
+        private const val KEY_LOOK = "look"
+        private const val STYLES = "https://tiles.openfreemap.org/styles/"
+        private const val DARK_STYLE = "dark"
+        val DEFAULT_LOOK = MapLook.BRIGHT
         private const val META_NAME = "name"
         private const val MOST_CONNECTIONS = 4
         private const val MOST_TILES = 3_000L
@@ -285,8 +352,6 @@ class PlaceMapStore private constructor(private val context: Context) {
         private const val FIRST_SHARE = 0.9f
         const val DEFAULT_KEPT_MB = 50
         val KEPT_CHOICES = listOf(25, 50, 100, 200)
-
-        fun styleUrl(dark: Boolean): String = "https://tiles.openfreemap.org/styles/" + if (dark) "dark" else "liberty"
 
         @Volatile
         private var only: PlaceMapStore? = null

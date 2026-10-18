@@ -1,31 +1,34 @@
 package com.karan.anuj.feature.place.settings
 
 import android.Manifest
+import android.content.Context
+import android.text.format.DateUtils
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -58,6 +61,8 @@ import com.karan.anuj.core.domain.place.PlaceMoment
 import com.karan.anuj.core.domain.place.PlaceSettings
 import com.karan.anuj.core.domain.place.TrackPlacesUseCase
 import com.karan.anuj.core.ui.components.AnujBottomSheet
+import com.karan.anuj.core.ui.components.ButtonPair
+import com.karan.anuj.core.ui.components.FieldCardInset
 import com.karan.anuj.core.ui.components.GroupGap
 import com.karan.anuj.core.ui.components.LocalVoiceInput
 import com.karan.anuj.core.ui.components.OneHandColumn
@@ -65,7 +70,6 @@ import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
-import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SettingsGroup
 import com.karan.anuj.core.ui.components.SettingsLink
 import com.karan.anuj.core.ui.components.SettingsRadioRows
@@ -225,24 +229,26 @@ private fun Place.icon(): ImageVector = when {
     isHome -> Icons.Filled.Home
     kind == PlaceKind.SAVED -> Icons.Filled.Place
     kind == PlaceKind.VISITED -> Icons.Filled.History
-    else -> Icons.Filled.Block
+    kind == PlaceKind.IGNORED -> Icons.Filled.Block
+    else -> Icons.AutoMirrored.Filled.HelpOutline
 }
 
 /**
- * Places, laid out like every settings page (`SettingsParts`): the map and
- * its offline areas, the switch and what the phone has been allowed, the
- * places themselves with the icons they have on the map, and the numbers
- * the rules use, each shown in place.
+ * Places, laid out as map apps lay out saved places: the map on top with
+ * its two round buttons (back to where the phone is, save the area in view),
+ * "Save where I am now", then the places themselves in groups, each with
+ * the icon it has on the map. Everything that sets how places work is on
+ * its own page behind the gear in the bar (`PlacesSettings`).
  *
- * Nothing is read until the switch is on. A spot the phone has noticed
- * waits near the top with its three answers: save it, keep it only as
- * visited, or ignore it.
+ * Nothing is read until "Notice places" is on; while it is off, its switch
+ * stands where "Save where I am now" would be.
  */
 @Composable
 fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var sheet by rememberSaveable { mutableStateOf(PlacesSheet.NONE) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     val close = {
         sheet = PlacesSheet.NONE
         editingId = null
@@ -252,15 +258,20 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
         sheet = PlacesSheet.EDIT
     }
     val settings = state.settings
+    val on = settings.enabled && state.allowed
     val here by viewModel.here.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val mapStore = remember { PlaceMapStore.getOrNull(context) }
+    var look by remember { mutableStateOf(mapStore?.look() ?: PlaceMapStore.DEFAULT_LOOK) }
+    var shownMap by remember { mutableStateOf<MapLibreMap?>(null) }
+    var download by remember { mutableStateOf<AreaDownload?>(null) }
     val dark = MaterialTheme.colorScheme.surface.luminance() < HALF_BRIGHT
 
     LifecycleResumeEffect(Unit) {
         viewModel.refreshPermissions()
         onPauseOrDispose { viewModel.stopFollowing() }
     }
+    BackHandler(enabled = showSettings) { showSettings = false }
     val askLocation =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
             viewModel.refreshPermissions()
@@ -269,125 +280,128 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
     val askClosed = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         viewModel.refreshPermissions()
     }
-
-    OneHandColumn(
-        title = stringResource(R.string.places_title),
-        onBack = onBack,
-    ) {
-        if (mapStore != null) {
-            MapPart(store = mapStore, places = state.places, here = here, radiusMeters = settings.radiusMeters, dark = dark, onPlace = open)
+    val switchOn = { wanted: Boolean ->
+        when {
+            !wanted -> viewModel.update { it.copy(enabled = false) }
+            state.allowed -> viewModel.update { it.copy(enabled = true) }
+            else -> askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }
+    }
 
-        SettingsGroup(title = null, modifier = Modifier.padding(top = RowGap)) {
-            SettingsSwitch(
-                label = stringResource(R.string.places_enable),
-                detail = stringResource(R.string.places_enable_detail),
-                checked = settings.enabled && state.allowed,
-                onChange = { on ->
-                    when {
-                        !on -> viewModel.update { it.copy(enabled = false) }
-                        state.allowed -> viewModel.update { it.copy(enabled = true) }
-                        else -> askLocation.launch(
-                            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                        )
-                    }
-                },
-            )
-            if (settings.enabled && state.allowed) {
-                if (!state.allowedClosed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    SettingsRule()
+    if (showSettings) {
+        PlacesSettings(
+            state = state,
+            store = mapStore,
+            look = look,
+            onLook = { chosen ->
+                look = chosen
+                mapStore?.setLook(chosen)
+            },
+            onSwitch = switchOn,
+            onAllowClosed = { askClosed.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) },
+            onCheck = viewModel::checkNow,
+            onUpdate = viewModel::update,
+            onTry = {
+                viewModel.forgetTry()
+                sheet = PlacesSheet.TRY
+            },
+            onBack = { showSettings = false },
+        )
+    } else {
+        OneHandColumn(
+            title = stringResource(R.string.places_title),
+            onBack = onBack,
+            actions = {
+                IconButton(onClick = { showSettings = true }) {
+                    Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.places_settings_title))
+                }
+            },
+        ) {
+            if (mapStore != null) {
+                PlaceMap(
+                    places = state.places,
+                    here = here,
+                    radiusMeters = settings.radiusMeters,
+                    look = look,
+                    onMap = { shownMap = it },
+                    onPlace = open,
+                    onDownload = {
+                        val map = shownMap
+                        if (map != null && download !is AreaDownload.Going) {
+                            download = AreaDownload.Going(0f)
+                            mapStore.download(map.projection.visibleRegion.latLngBounds, map.cameraPosition.zoom, dark) { download = it }
+                        }
+                    },
+                )
+                download?.let { now ->
+                    val going = now as? AreaDownload.Going
+                    Text(
+                        stringResource(
+                            when (now) {
+                                is AreaDownload.Going -> if (going?.waiting == true) R.string.map_downloading_waiting else R.string.map_downloading
+                                AreaDownload.Finished -> R.string.map_downloaded
+                                AreaDownload.Updated -> R.string.map_updated
+                                AreaDownload.TooBig -> R.string.map_too_big
+                                is AreaDownload.Failed -> R.string.map_failed
+                            },
+                            ((going?.done ?: 0f) * PERCENT).toInt(),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = ScreenPadding, vertical = TextGap),
+                    )
+                }
+            }
+
+            SettingsGroup(title = null, modifier = Modifier.padding(top = RowGap)) {
+                if (on) {
                     SettingsLink(
-                        label = stringResource(R.string.places_closed),
+                        label = stringResource(R.string.places_save_here),
                         value = null,
-                        onClick = { askClosed.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) },
-                        detail = stringResource(R.string.places_closed_detail),
+                        onClick = { sheet = PlacesSheet.SAVE_HERE },
+                        detail = state.message?.let { stringResource(it.text) },
+                        icon = Icons.Filled.AddLocationAlt,
+                    )
+                } else {
+                    SettingsSwitch(
+                        label = stringResource(R.string.places_enable),
+                        detail = stringResource(R.string.places_enable_detail),
+                        checked = false,
+                        onChange = switchOn,
                     )
                 }
-                SettingsRule()
-                SettingsLink(
-                    label = stringResource(R.string.places_check),
-                    value = null,
-                    onClick = viewModel::checkNow,
-                    detail = stringResource(state.message?.text ?: R.string.places_check_detail),
-                    icon = Icons.Filled.MyLocation,
-                )
-                SettingsRule()
-                SettingsLink(
-                    label = stringResource(R.string.places_save_here),
-                    value = null,
-                    onClick = { sheet = PlacesSheet.SAVE_HERE },
-                    icon = Icons.Filled.AddLocationAlt,
-                )
             }
-        }
 
-        val noticed = state.places.filter { it.kind == PlaceKind.NOTICED }
-        if (noticed.isNotEmpty()) {
-            SettingsGroup(stringResource(R.string.places_group_noticed)) {
-                noticed.forEachIndexed { index, place ->
-                    if (index > 0) SettingsRule()
-                    NoticedRow(
-                        onSave = { open(place.id) },
-                        onVisited = { viewModel.edit(place.id) { it.copy(kind = PlaceKind.VISITED) } },
-                        onIgnore = { viewModel.edit(place.id) { it.copy(kind = PlaceKind.IGNORED) } },
-                    )
-                }
-            }
-        }
-        listOf(
-            R.string.places_group_saved to PlaceKind.SAVED,
-            R.string.places_group_visited to PlaceKind.VISITED,
-            R.string.places_group_ignored to PlaceKind.IGNORED,
-        ).forEach { (title, kind) ->
-            val group = state.places.filter { it.kind == kind }
-            if (group.isNotEmpty()) {
-                SettingsGroup(stringResource(title)) {
-                    group.forEachIndexed { index, place ->
+            PlaceList(R.string.places_group_saved, state.places.filter { it.kind == PlaceKind.SAVED }, onOpen = open)
+
+            /** One short row per new spot, newest first; a tap opens the sheet that names it and says what it is. */
+            val noticed = state.places.filter { it.kind == PlaceKind.NOTICED }.sortedByDescending { it.stamps.createdAt }
+            if (noticed.isNotEmpty()) {
+                SettingsGroup(stringResource(R.string.places_group_noticed), note = stringResource(R.string.places_noticed_note)) {
+                    noticed.forEachIndexed { index, place ->
                         if (index > 0) SettingsRule()
                         SettingsLink(
-                            label = place.name.ifBlank { stringResource(R.string.place_unnamed) },
-                            value = if (place.isHome) stringResource(R.string.place_is_home) else null,
+                            label = place.name.ifBlank { stringResource(R.string.place_noticed_row) },
+                            value = null,
                             onClick = { open(place.id) },
+                            detail = stringResource(R.string.place_noticed_since, shortWhen(context, place.stamps.createdAt)),
                             icon = place.icon(),
                         )
                     }
                 }
             }
+            PlaceList(R.string.places_group_visited, state.places.filter { it.kind == PlaceKind.VISITED }, onOpen = open)
+            PlaceList(R.string.places_group_ignored, state.places.filter { it.kind == PlaceKind.IGNORED }, onOpen = open)
+            if (state.places.none { it.kind != PlaceKind.SEEN }) {
+                Text(
+                    stringResource(R.string.places_none_yet),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = ScreenPadding, vertical = RowGap),
+                )
+            }
+            Spacer(Modifier.height(GroupGap))
         }
-
-        NumberGroup(R.string.places_radius, PlaceSettings.RADIUS_CHOICES, settings.radiusMeters, R.string.places_metres) { value ->
-            viewModel.update { it.copy(radiusMeters = value) }
-        }
-        SettingsGroup(stringResource(R.string.places_rules)) {
-            SettingsSwitch(
-                label = stringResource(R.string.places_ask),
-                detail = stringResource(R.string.places_ask_detail),
-                checked = settings.askAboutNewPlaces,
-                onChange = { on -> viewModel.update { it.copy(askAboutNewPlaces = on) } },
-            )
-        }
-        NumberGroup(R.string.places_notice_minutes, PlaceSettings.NOTICE_MINUTES_CHOICES, settings.noticeAfterMinutes, R.string.places_minutes) { value ->
-            viewModel.update { it.copy(noticeAfterMinutes = value) }
-        }
-        NumberGroup(R.string.places_notice_visits, PlaceSettings.NOTICE_VISITS_CHOICES, settings.noticeAfterVisits, R.string.places_visits) { value ->
-            viewModel.update { it.copy(noticeAfterVisits = value) }
-        }
-        NumberGroup(R.string.places_settle, PlaceSettings.SETTLE_MINUTES_CHOICES, settings.settleMinutes, R.string.places_minutes) { value ->
-            viewModel.update { it.copy(settleMinutes = value) }
-        }
-        SettingsGroup(stringResource(R.string.places_group_test)) {
-            SettingsLink(
-                label = stringResource(R.string.places_try),
-                value = null,
-                onClick = {
-                    viewModel.forgetTry()
-                    sheet = PlacesSheet.TRY
-                },
-                detail = stringResource(R.string.places_try_detail),
-                icon = Icons.Filled.PlayArrow,
-            )
-        }
-        Spacer(Modifier.height(GroupGap))
     }
 
     when (sheet) {
@@ -402,7 +416,26 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
         )
         PlacesSheet.EDIT -> state.places.firstOrNull { it.id.value == editingId }?.let { place ->
             PlaceSheet(
-                title = place.name.ifBlank { stringResource(R.string.place_unnamed) },
+                closeUp = if (mapStore != null) {
+                    {
+                        PlaceMap(
+                            places = state.places,
+                            here = here,
+                            radiusMeters = settings.radiusMeters,
+                            look = look,
+                            focus = place,
+                            height = PlaceCloseUpHeight,
+                            modifier = Modifier.padding(bottom = RowGap),
+                        )
+                    }
+                } else {
+                    null
+                },
+                title = if (place.kind == PlaceKind.NOTICED) {
+                    stringResource(R.string.place_noticed_title)
+                } else {
+                    place.name.ifBlank { stringResource(R.string.place_unnamed) }
+                },
                 place = place,
                 noHomeYet = false,
                 onSave = { name, home, kind -> viewModel.edit(place.id) { it.copy(name = name, isHome = home, kind = kind) } },
@@ -492,23 +525,26 @@ private fun TrySheet(
     }
 }
 
-/** The three answers to "you keep coming here", inside the New spots card. */
+/** A group of places of one kind, each a row with the icon it has on the map; nothing at all for an empty group. */
 @Composable
-private fun NoticedRow(onSave: () -> Unit, onVisited: () -> Unit, onIgnore: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = ScreenPadding, vertical = RowGap),
-    ) {
-        Text(stringResource(R.string.place_noticed_question), style = MaterialTheme.typography.bodyLarge)
-        Spacer(Modifier.height(RowGap))
-        PrimaryButton(text = stringResource(R.string.place_answer_save), icon = Icons.Filled.Check, onClick = onSave)
-        Spacer(Modifier.height(RowGap))
-        SecondaryButton(text = stringResource(R.string.place_answer_visited), icon = Icons.Filled.LocationOn, onClick = onVisited)
-        Spacer(Modifier.height(RowGap))
-        SecondaryButton(text = stringResource(R.string.place_answer_ignore), icon = Icons.Filled.Close, onClick = onIgnore)
+private fun PlaceList(@StringRes title: Int, places: List<Place>, onOpen: (PlaceId) -> Unit) {
+    if (places.isEmpty()) return
+    SettingsGroup(stringResource(title)) {
+        places.forEachIndexed { index, place ->
+            if (index > 0) SettingsRule()
+            SettingsLink(
+                label = place.name.ifBlank { stringResource(R.string.place_unnamed) },
+                value = if (place.isHome) stringResource(R.string.place_is_home) else null,
+                onClick = { onOpen(place.id) },
+                icon = place.icon(),
+            )
+        }
     }
 }
+
+/** A date and time short enough for one grey line, such as "17 Oct, 3:20 pm". */
+private fun shortWhen(context: Context, millis: Long): String =
+    DateUtils.formatDateTime(context, millis, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_TIME)
 
 /**
  * Naming a place, new or existing. Saving a noticed spot from here turns it
@@ -516,9 +552,11 @@ private fun NoticedRow(onSave: () -> Unit, onVisited: () -> Unit, onIgnore: () -
  *
  * @param place null when the place is being made from where the phone is now
  * @param onRemove null hides "Remove"
+ * @param closeUp the place on a small map, shown at the top; null leaves it out
  */
 @Composable
 private fun PlaceSheet(
+    closeUp: (@Composable () -> Unit)? = null,
     title: String,
     place: Place?,
     noHomeYet: Boolean,
@@ -531,6 +569,7 @@ private fun PlaceSheet(
     var kind by rememberSaveable { mutableStateOf(place?.kind?.takeIf { it != PlaceKind.NOTICED } ?: PlaceKind.SAVED) }
 
     AnujBottomSheet(onDismiss = onDismiss, title = title) {
+        closeUp?.invoke()
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
@@ -559,80 +598,142 @@ private fun PlaceSheet(
             )
         }
         Spacer(Modifier.height(RowGap))
-        PrimaryButton(
-            text = stringResource(R.string.place_save), icon = Icons.Filled.Check,
-            onClick = {
+        ButtonPair(
+            negative = stringResource(if (onRemove != null) R.string.place_remove_short else R.string.map_cancel),
+            onNegative = {
+                onRemove?.invoke()
+                onDismiss()
+            },
+            positive = stringResource(R.string.place_save),
+            onPositive = {
                 onSave(name, home && kind == PlaceKind.SAVED, kind)
                 onDismiss()
             },
+            negativeIcon = if (onRemove != null) Icons.Filled.Delete else null,
+            positiveIcon = Icons.Filled.Check,
+            negativeIsDanger = onRemove != null,
         )
-        if (onRemove != null) {
-            Spacer(Modifier.height(RowGap))
-            SecondaryButton(
-                text = stringResource(R.string.place_remove), icon = Icons.Filled.Delete,
-                onClick = {
-                    onRemove()
-                    onDismiss()
-                },
-            )
-        }
     }
 }
 
 /**
- * The map and what goes with it: "Download this area" with how it is going,
- * the areas kept on the phone (each removed only after a question), and how
- * much is kept from browsing.
+ * Places settings, behind the gear on Places, laid out like every settings
+ * page (`SettingsParts`): the switch and what the phone has been allowed,
+ * the map (its look, the areas kept for offline use, how much is kept from
+ * browsing), the numbers the rules use, and "Try a place".
+ *
+ * @param store null where the map cannot run; the map groups are then left out
  */
 @Composable
-private fun MapPart(
-    store: PlaceMapStore,
-    places: List<Place>,
-    here: LocationFix?,
-    radiusMeters: Int,
-    dark: Boolean,
-    onPlace: (PlaceId) -> Unit,
+private fun PlacesSettings(
+    state: PlacesUiState,
+    store: PlaceMapStore?,
+    look: MapLook,
+    onLook: (MapLook) -> Unit,
+    onSwitch: (Boolean) -> Unit,
+    onAllowClosed: () -> Unit,
+    onCheck: () -> Unit,
+    onUpdate: ((PlaceSettings) -> PlaceSettings) -> Unit,
+    onTry: () -> Unit,
+    onBack: () -> Unit,
 ) {
-    var shownMap by remember { mutableStateOf<MapLibreMap?>(null) }
+    val settings = state.settings
+    val on = settings.enabled && state.allowed
+    OneHandColumn(title = stringResource(R.string.places_settings_title), onBack = onBack) {
+        SettingsGroup(title = null) {
+            SettingsSwitch(
+                label = stringResource(R.string.places_enable),
+                detail = stringResource(R.string.places_enable_detail),
+                checked = on,
+                onChange = onSwitch,
+            )
+            if (on) {
+                if (!state.allowedClosed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    SettingsRule()
+                    SettingsLink(
+                        label = stringResource(R.string.places_closed),
+                        value = null,
+                        onClick = onAllowClosed,
+                        detail = stringResource(R.string.places_closed_detail),
+                    )
+                }
+                SettingsRule()
+                SettingsLink(
+                    label = stringResource(R.string.places_check),
+                    value = null,
+                    onClick = onCheck,
+                    detail = stringResource(state.message?.text ?: R.string.places_check_detail),
+                    icon = Icons.Filled.MyLocation,
+                )
+            }
+        }
+
+        if (store != null) MapSettings(store, look, onLook)
+
+        NumberGroup(R.string.places_radius, PlaceSettings.RADIUS_CHOICES, settings.radiusMeters, R.string.places_metres) { value ->
+            onUpdate { it.copy(radiusMeters = value) }
+        }
+        SettingsGroup(stringResource(R.string.places_rules)) {
+            SettingsSwitch(
+                label = stringResource(R.string.places_ask),
+                detail = stringResource(R.string.places_ask_detail),
+                checked = settings.askAboutNewPlaces,
+                onChange = { wanted -> onUpdate { it.copy(askAboutNewPlaces = wanted) } },
+            )
+        }
+        NumberGroup(R.string.places_notice_minutes, PlaceSettings.NOTICE_MINUTES_CHOICES, settings.noticeAfterMinutes, R.string.places_minutes) { value ->
+            onUpdate { it.copy(noticeAfterMinutes = value) }
+        }
+        NumberGroup(R.string.places_notice_visits, PlaceSettings.NOTICE_VISITS_CHOICES, settings.noticeAfterVisits, R.string.places_visits) { value ->
+            onUpdate { it.copy(noticeAfterVisits = value) }
+        }
+        NumberGroup(R.string.places_settle, PlaceSettings.SETTLE_MINUTES_CHOICES, settings.settleMinutes, R.string.places_minutes) { value ->
+            onUpdate { it.copy(settleMinutes = value) }
+        }
+        SettingsGroup(stringResource(R.string.places_group_test)) {
+            SettingsLink(
+                label = stringResource(R.string.places_try),
+                value = null,
+                onClick = onTry,
+                detail = stringResource(R.string.places_try_detail),
+                icon = Icons.Filled.PlayArrow,
+            )
+        }
+        Spacer(Modifier.height(GroupGap))
+    }
+}
+
+/**
+ * The map's settings: its look, the areas kept for use with no internet
+ * (each removed only after a question), and how much is kept from browsing.
+ */
+@Composable
+private fun MapSettings(store: PlaceMapStore, look: MapLook, onLook: (MapLook) -> Unit) {
     var areas by remember { mutableStateOf<List<SavedArea>>(emptyList()) }
-    var download by remember { mutableStateOf<AreaDownload?>(null) }
     var removing by remember { mutableStateOf<SavedArea?>(null) }
     var keptMegabytes by remember { mutableStateOf(store.keptMegabytes()) }
     LaunchedEffect(Unit) { store.areas { areas = it } }
 
-    PlaceMap(places = places, here = here, radiusMeters = radiusMeters, onMap = { shownMap = it }, onPlace = onPlace)
-    SettingsGroup(
-        title = stringResource(R.string.map_group),
-        note = stringResource(R.string.map_internet_note),
-        modifier = Modifier.padding(top = RowGap),
-    ) {
-        val going = download as? AreaDownload.Going
-        SettingsLink(
-            label = stringResource(R.string.map_download_area),
-            value = null,
-            onClick = {
-                val map = shownMap ?: return@SettingsLink
-                if (download is AreaDownload.Going) return@SettingsLink
-                download = AreaDownload.Going(0f)
-                store.download(map.projection.visibleRegion.latLngBounds, map.cameraPosition.zoom, dark) { progress ->
-                    download = progress
-                    if (progress !is AreaDownload.Going) store.areas { areas = it }
-                }
-            },
-            detail = stringResource(
-                when (download) {
-                    null -> R.string.map_offline_note
-                    is AreaDownload.Going -> if (going?.waiting == true) R.string.map_downloading_waiting else R.string.map_downloading
-                    AreaDownload.Finished -> R.string.map_downloaded
-                    AreaDownload.TooBig -> R.string.map_too_big
-                    is AreaDownload.Failed -> R.string.map_failed
-                },
-                ((going?.done ?: 0f) * PERCENT).toInt(),
-            ),
-            icon = Icons.Filled.Download,
+    SettingsGroup(stringResource(R.string.map_look), note = stringResource(R.string.map_look_note)) {
+        SettingsRadioRows(
+            options = MapLook.entries,
+            selected = look,
+            label = { stringResource(it.label()) },
+            detail = { stringResource(it.detail()) },
+            onSelect = onLook,
         )
-        areas.forEach { area ->
-            SettingsRule()
+    }
+    SettingsGroup(stringResource(R.string.map_saved_areas), note = stringResource(R.string.map_internet_note)) {
+        if (areas.isEmpty()) {
+            Text(
+                stringResource(R.string.map_no_areas),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = ScreenPadding - FieldCardInset, vertical = RowGap),
+            )
+        }
+        areas.forEachIndexed { index, area ->
+            if (index > 0) SettingsRule()
             SettingsLink(
                 label = area.name.ifBlank { stringResource(R.string.map_area) },
                 value = stringResource(R.string.map_megabytes, (area.bytes / BYTES_PER_MB).toInt()),
@@ -670,6 +771,20 @@ private fun MapPart(
             dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.map_cancel)) } },
         )
     }
+}
+
+@StringRes
+private fun MapLook.label(): Int = when (this) {
+    MapLook.BRIGHT -> R.string.map_look_bright
+    MapLook.LIBERTY -> R.string.map_look_liberty
+    MapLook.POSITRON -> R.string.map_look_positron
+}
+
+@StringRes
+private fun MapLook.detail(): Int = when (this) {
+    MapLook.BRIGHT -> R.string.map_look_bright_detail
+    MapLook.LIBERTY -> R.string.map_look_liberty_detail
+    MapLook.POSITRON -> R.string.map_look_positron_detail
 }
 
 private const val HALF_BRIGHT = 0.5f

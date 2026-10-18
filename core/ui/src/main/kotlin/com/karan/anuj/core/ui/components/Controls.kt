@@ -3,6 +3,7 @@ package com.karan.anuj.core.ui.components
 import com.karan.anuj.core.ui.components.PressShape
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -117,6 +119,51 @@ fun SecondaryButton(
             modifier = Modifier.defaultMinSize(minWidth = ButtonNarrowest, minHeight = ButtonHeight),
         ) {
             ButtonLabel(text, icon)
+        }
+    }
+}
+
+/**
+ * The two answers at the end of a sheet or a question, side by side as in
+ * standard apps: the way back or the destructive one on the left, outlined
+ * with its words in the outline colour (red when it deletes), and the way
+ * forward on the right, filled. Both are the same width, so neither looks
+ * like an afterthought.
+ *
+ * @param negativeIsDanger the left button deletes or removes; it is drawn in the error colour
+ */
+@Composable
+fun ButtonPair(
+    negative: String,
+    onNegative: () -> Unit,
+    positive: String,
+    onPositive: () -> Unit,
+    modifier: Modifier = Modifier,
+    negativeIcon: ImageVector? = null,
+    positiveIcon: ImageVector? = null,
+    negativeIsDanger: Boolean = false,
+    positiveEnabled: Boolean = true,
+) {
+    val danger = MaterialTheme.colorScheme.error
+    Row(
+        modifier = modifier.fillMaxWidth().heightIn(min = MinTouchTarget),
+        horizontalArrangement = Arrangement.spacedBy(RowGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OutlinedButton(
+            onClick = onNegative,
+            modifier = Modifier.weight(1f).defaultMinSize(minHeight = ButtonHeight),
+            colors = if (negativeIsDanger) ButtonDefaults.outlinedButtonColors(contentColor = danger) else ButtonDefaults.outlinedButtonColors(),
+            border = if (negativeIsDanger) BorderStroke(1.dp, danger) else ButtonDefaults.outlinedButtonBorder(enabled = true),
+        ) {
+            ButtonLabel(negative, negativeIcon)
+        }
+        Button(
+            onClick = onPositive,
+            enabled = positiveEnabled,
+            modifier = Modifier.weight(1f).defaultMinSize(minHeight = ButtonHeight),
+        ) {
+            ButtonLabel(positive, positiveIcon)
         }
     }
 }

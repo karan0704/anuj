@@ -7,12 +7,24 @@ import android.graphics.Paint
 import android.os.Bundle
 import android.view.MotionEvent
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -21,12 +33,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -37,6 +52,8 @@ import com.karan.anuj.core.domain.place.Place
 import com.karan.anuj.core.domain.place.PlaceId
 import com.karan.anuj.core.domain.place.PlaceKind
 import com.karan.anuj.core.ui.components.FieldCardInset
+import com.karan.anuj.core.ui.components.RowGap
+import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.feature.place.R
 import kotlin.math.PI
 import kotlin.math.cos
@@ -79,7 +96,8 @@ private class HeldMapView(context: Context) : MapView(context) {
  * The map at the top of Places: every place as a badge with its icon (home,
  * saved, only visited, new spot), its name and its circle, and a dot for
  * where the phone is with a ring for how sure the position is. A tap on a
- * badge opens that place.
+ * badge opens that place. Two round buttons sit in the corner, as in map
+ * apps: back to where the phone is, and save the area in view.
  *
  * It opens at once where it was last left (kept on the phone), even with no
  * internet. The first time, with nothing kept, it frames the places; when a
@@ -88,7 +106,12 @@ private class HeldMapView(context: Context) : MapView(context) {
  *
  * @param here the latest position, or null until one is known
  * @param onMap hands over the map, for the area download (`PlaceMapStore`)
+ * @param look the light map's style; the map is drawn again when it changes
  * @param onPlace a place's badge was tapped
+ * @param onDownload shows a download button on the map that saves the area in view; null hides it
+ * @param focus a place to show close up (in its own sheet): the map opens on it, does not move to the
+ *   phone by itself, and does not change where the big map was left
+ * @param height how tall the map is
  */
 @Composable
 fun PlaceMap(
@@ -96,8 +119,12 @@ fun PlaceMap(
     here: LocationFix?,
     radiusMeters: Int,
     modifier: Modifier = Modifier,
+    look: MapLook = PlaceMapStore.DEFAULT_LOOK,
     onMap: (MapLibreMap) -> Unit = {},
     onPlace: (PlaceId) -> Unit = {},
+    onDownload: (() -> Unit)? = null,
+    focus: Place? = null,
+    height: Dp = MapHeight,
 ) {
     val context = LocalContext.current
     val store = remember { PlaceMapStore.get(context) }
@@ -125,11 +152,19 @@ fun PlaceMap(
             getMapAsync { ready ->
                 ready.uiSettings.isRotateGesturesEnabled = false
                 ready.uiSettings.isTiltGesturesEnabled = false
-                store.lastCamera()?.let {
-                    ready.cameraPosition = it
+                ready.uiSettings.isLogoEnabled = false
+                ready.uiSettings.isAttributionEnabled = false
+                if (focus != null) {
+                    ready.cameraPosition = cameraOf(focus.latitude, focus.longitude, FOCUS_ZOOM)
                     placed = true
+                    centred = true
+                } else {
+                    store.lastCamera()?.let {
+                        ready.cameraPosition = it
+                        placed = true
+                    }
+                    ready.addOnCameraIdleListener { if (placed) store.keepCamera(ready.cameraPosition) }
                 }
-                ready.addOnCameraIdleListener { if (placed) store.keepCamera(ready.cameraPosition) }
                 ready.addOnMapClickListener { point ->
                     val id = ready.queryRenderedFeatures(ready.projection.toScreenLocation(point), PIN_LAYER)
                         .firstNotNullOfOrNull { it.getStringProperty(ID) }
@@ -162,10 +197,10 @@ fun PlaceMap(
         }
     }
 
-    LaunchedEffect(map, dark) {
+    LaunchedEffect(map, dark, look) {
         val ready = map ?: return@LaunchedEffect
         style = null
-        ready.setStyle(Style.Builder().fromUri(PlaceMapStore.styleUrl(dark))) { loaded ->
+        ready.setStyle(Style.Builder().fromUri(store.styleUrl(dark))) { loaded ->
             addLayers(context, loaded, accent, ink, halo, pins)
             style = loaded
         }
@@ -202,15 +237,62 @@ fun PlaceMap(
     }
 
     val shape = RoundedCornerShape(MapCorner)
-    AndroidView(
-        factory = { view },
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = FieldCardInset)
-            .height(MapHeight)
+            .height(height)
             .clip(shape)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
-    )
+    ) {
+        AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
+
+        /** OpenStreetMap's licence asks for its name on the map; this small line is all that is shown. */
+        Text(
+            stringResource(R.string.map_credit),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = CREDIT_BACKING), RoundedCornerShape(topEnd = MapCorner / 2))
+                .padding(horizontal = TextGap, vertical = TextGap / 2),
+        )
+
+        Column(
+            modifier = Modifier.align(Alignment.BottomEnd).padding(RowGap),
+            verticalArrangement = Arrangement.spacedBy(RowGap),
+        ) {
+            if (onDownload != null) {
+                SmallFloatingActionButton(onClick = onDownload, containerColor = MaterialTheme.colorScheme.surface) {
+                    Icon(Icons.Filled.Download, contentDescription = stringResource(R.string.map_download_area))
+                }
+            }
+            if (focus != null) {
+                SmallFloatingActionButton(
+                    onClick = { map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(focus.latitude, focus.longitude), FOCUS_ZOOM), GLIDE_MILLIS) },
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ) {
+                    Icon(Icons.Filled.Place, contentDescription = stringResource(R.string.map_back_to_place), tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+            SmallFloatingActionButton(
+                onClick = {
+                    val fix = here ?: return@SmallFloatingActionButton
+                    map?.animateCamera(
+                        CameraUpdateFactory.newLatLngZoom(LatLng(fix.latitude, fix.longitude), maxOf(map?.cameraPosition?.zoom ?: 0.0, STREET_ZOOM)),
+                        GLIDE_MILLIS,
+                    )
+                },
+                containerColor = MaterialTheme.colorScheme.surface,
+            ) {
+                Icon(
+                    Icons.Filled.MyLocation,
+                    contentDescription = stringResource(R.string.map_my_location),
+                    tint = if (here != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }
 
 /**
@@ -353,11 +435,18 @@ private const val FRAME_PADDING = 120
 private const val CIRCLE_SIDES = 48
 private const val METRES_PER_DEGREE = 111_320.0
 private const val STREET_ZOOM = 15.0
+
+/** Close enough to see the streets around one place and its circle. */
+private const val FOCUS_ZOOM = 16.0
 private const val GLIDE_MILLIS = 900
 private const val HALF = 0.5f
+private const val CREDIT_BACKING = 0.7f
 private const val HERE_BLUE = 0xFF1A73E8.toInt()
 private const val WHITE = 0xFFFFFFFF.toInt()
 private val MapHeight = 300.dp
+
+/** The map in a place's own sheet: smaller, so the name and buttons still fit under it. */
+val PlaceCloseUpHeight = 200.dp
 private val MapCorner = 16.dp
 
 /** The camera as saved on the phone, read back so the map opens where it was left. */

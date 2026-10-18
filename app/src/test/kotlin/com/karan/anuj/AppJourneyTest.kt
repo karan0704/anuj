@@ -414,13 +414,17 @@ class AppJourneyTest {
         tapLabel("Back")
         tapLabel("Back")
 
-        // Places: off until switched on, and every number the rules use is a setting.
+        // Places: off until switched on; every number the rules use is a setting behind the gear.
         tapText("Home, saved places, the leaving list, new spots")
         waitForText("Notice places")
         waitForText("Works without internet, Wi-Fi or Bluetooth")
+        waitForText("No places yet")
+        tapLabel("Places settings")
         waitForText("100 metres around it")
         waitForText("Ask after one stay of")
         waitForNoText("Check where I am now")
+        tapLabel("Back")
+        waitForText("No places yet")
         tapLabel("Back")
 
         // Voice settings: the name, when it listens, and how many tasks it reads.

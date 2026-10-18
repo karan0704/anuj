@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -71,9 +72,6 @@ private const val CLOSES_PAST = 0.2f
 
 /** A flick down at least this fast, in pixels a second, closes the sheet from wherever it is; a light flick is enough. */
 private const val CLOSING_FLICK = 700f
-
-/** A sheet with two heights first shows this share of the screen. */
-private const val HALF_SHARE = 0.55f
 
 /** How small a sheet starts as it rises, before it grows to its full size. */
 private const val RISE_SCALE = 0.94f
@@ -163,6 +161,11 @@ private class SheetMotion(startDown: Float, private val scope: CoroutineScope, p
  * The sheet that slides up from the bottom for any short input or choice,
  * used instead of a full-screen form so the action stays under the thumb.
  *
+ * Every sheet is at least as tall as the thumb reaches (Display > Thumb
+ * reach: its top sits where lists start), so short sheets all open to the
+ * same height and the thumb finds their parts in the same place. A sheet
+ * with two heights opens at that height and is pulled up for the rest.
+ *
  * It opens fully in one motion (no half-open stop), closes on a swipe down,
  * a tap outside or the back button, and its content moves up with the
  * keyboard. It is the app's own and not the library's, because the
@@ -176,7 +179,10 @@ fun AnujBottomSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val screenPx = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    val screen = LocalConfiguration.current.screenHeightDp.dp
+    val screenPx = with(LocalDensity.current) { screen.toPx() }
+    val thumbHeight = screen * (1f - LocalOneHand.current.reachFraction)
+    val thumbPx = with(LocalDensity.current) { thumbHeight.toPx() }
     val motion = remember { SheetMotion(startDown = screenPx, scope = scope, onGone = onDismiss) }
     var measured by remember { mutableIntStateOf(0) }
     val colour = MaterialTheme.colorScheme.surfaceContainerLow
@@ -191,7 +197,7 @@ fun AnujBottomSheet(
     LaunchedEffect(Unit) {
         val first = snapshotFlow { measured }.first { it > 0 }
         /** A long sheet with two heights opens showing its first part, and is pulled up for the rest. */
-        motion.halfway = if (twoHeights) (first - screenPx * HALF_SHARE).coerceAtLeast(0f) else 0f
+        motion.halfway = if (twoHeights) (first - thumbPx).coerceAtLeast(0f) else 0f
         motion.down.snapTo(first.toFloat())
         motion.down.animateTo(motion.halfway, SheetSpring)
     }
@@ -223,6 +229,7 @@ fun AnujBottomSheet(
                     .align(Alignment.BottomCenter)
                     .statusBarsPadding()
                     .fillMaxWidth()
+                    .heightIn(min = thumbHeight)
                     .onSizeChanged {
                         measured = it.height
                         motion.height = it.height

@@ -44,15 +44,15 @@
     <string name="place_kind_visited">Only visited</string>
     <string name="place_kind_ignored">Ignored</string>
     <string name="place_kind_noticed">New spot</string>
-    <string name="place_noticed_question">You stayed here a while, or keep coming back. What is this spot?</string>
-    <string name="place_answer_save">Save it as a place</string>
-    <string name="place_answer_visited">Keep it only as visited</string>
-    <string name="place_answer_ignore">Ignore it</string>
+    <string name="place_noticed_title">What is this spot?</string>
+    <string name="place_noticed_row">New spot</string>
+    <string name="place_noticed_since">First noticed %1$s</string>
+    <string name="places_noticed_note">You stayed at these a while, or keep coming back. Tap one to name it and say what it is; each shows on the map with a question mark.</string>
     <string name="place_name_hint">Name, such as Home or Water shop</string>
     <string name="place_home">This is home</string>
     <string name="place_home_detail">The leaving list belongs to home.</string>
     <string name="place_save">Save</string>
-    <string name="place_remove">Remove this place</string>
+    <string name="place_remove_short">Remove</string>
 
     <!-- The place row on a task -->
     <string name="task_place">Place</string>
@@ -65,8 +65,21 @@
     <string name="task_place_when_leave">Before I leave</string>
     <string name="task_place_arrive_note">The task is brought up a few minutes after you arrive, not when you only pass by.</string>
     <string name="task_place_leave_note">Tick the steps before going out. If you leave with one still open, you are told which. The ticks stay until you are back and settled.</string>
-    <string name="map_offline_note">Keeps the area on the map above for use with no internet</string>
-    <string name="map_group">Map</string>
+    <string name="map_updated">This area was already saved. It is now up to date.</string>
+    <string name="map_credit">© OpenStreetMap contributors · OpenFreeMap</string>
+    <string name="map_my_location">Go to where I am</string>
+    <string name="map_back_to_place">Back to this place</string>
+    <string name="map_look">Map look</string>
+    <string name="map_look_note">An area saved for use with no internet keeps the look it was saved with; download it again from the map to add a new look.</string>
+    <string name="map_look_bright">Bright</string>
+    <string name="map_look_bright_detail">Colourful, like a printed street map</string>
+    <string name="map_look_liberty">Liberty</string>
+    <string name="map_look_liberty_detail">Softer colours</string>
+    <string name="map_look_positron">Positron</string>
+    <string name="map_look_positron_detail">Quiet greys that let your places stand out</string>
+    <string name="map_no_areas">None yet. Zoom in on the map and tap the download button in its corner.</string>
+    <string name="places_settings_title">Places settings</string>
+    <string name="places_none_yet">No places yet. Save where you are now, or switch on Notice places and the phone will suggest spots you stay at.</string>
     <string name="map_internet_note">The map\'s pictures come from OpenFreeMap over the internet; what you look at is kept on this phone, so it opens without the internet. Your places never leave the phone.</string>
     <string name="map_downloading_waiting">Saving this area: %1$d%%. Waiting for the internet…</string>
     <string name="map_area_remove_hint">Tap to remove</string>
