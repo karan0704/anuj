@@ -397,7 +397,7 @@ fun NotesScreen(
     }
 }
 
-private fun orderName(order: NoteOrder): Int = when (order) {
+internal fun orderName(order: NoteOrder): Int = when (order) {
     NoteOrder.EDITED -> R.string.notes_order_edited
     NoteOrder.CREATED -> R.string.notes_order_created
     NoteOrder.NAME -> R.string.notes_order_name

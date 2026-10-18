@@ -237,6 +237,8 @@ private object Routes {
  * that depends on the date (carrying unfinished tasks over) can run
  * @param taskToOpen the id of a task a tapped reminder asked for, or null
  * @param onTaskOpened called once that task's screen has been opened
+ * @param focusToOpen the id of a task whose focus screen the focus notification asked for, or null
+ * @param onFocusOpened called once that focus screen has been opened
  * @param copyEndsOn the last day of a test copy that is in its last days, so its user is told to take a backup; null otherwise
  * @param noteRequest a note asked for from outside the app (shortcut, tile, a share), or null
  * @param onNoteRequestHandled called once that note's screen has been opened
@@ -249,6 +251,8 @@ fun AnujApp(
     onForeground: () -> Unit,
     taskToOpen: String? = null,
     onTaskOpened: () -> Unit = {},
+    focusToOpen: String? = null,
+    onFocusOpened: () -> Unit = {},
     copyEndsOn: LocalDate? = null,
     noteRequest: NoteRequest? = null,
     onNoteRequestHandled: () -> Unit = {},
@@ -334,6 +338,19 @@ fun AnujApp(
         if (taskToOpen != null) {
             openTask(TaskId(taskToOpen))
             onTaskOpened()
+        }
+    }
+
+    LaunchedEffect(focusToOpen) {
+        if (focusToOpen != null) {
+            val route = Routes.focus(TaskId(focusToOpen))
+            /** Already on that focus screen: nothing to open, or a second copy would stack on it. */
+            if (navController.currentBackStackEntry?.arguments?.getString(FocusViewModel.TASK_ID_ARG) != focusToOpen ||
+                navController.currentDestination?.route != Routes.FOCUS_PATTERN
+            ) {
+                navController.navigate(route) { launchSingleTop = true }
+            }
+            onFocusOpened()
         }
     }
 

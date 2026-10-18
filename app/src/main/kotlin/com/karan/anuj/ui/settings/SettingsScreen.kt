@@ -5,6 +5,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.StickyNote2
 import androidx.compose.material.icons.filled.BackHand
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Brightness6
@@ -57,6 +58,7 @@ import com.karan.anuj.core.ui.components.SwitchRow
 import com.karan.anuj.core.ui.theme.AnujPalette
 import com.karan.anuj.feature.reminder.settings.ReminderSettingsRows
 import com.karan.anuj.feature.task.settings.CompanionSettingsRows
+import com.karan.anuj.feature.task.settings.NoteSettingsRows
 import com.karan.anuj.feature.task.settings.TaskSettingsRows
 
 /**
@@ -72,6 +74,7 @@ enum class SettingsSection(
 ) {
     DISPLAY("settings/display", R.string.settings_section_display, R.string.settings_summary_display, Icons.Filled.Palette),
     TASKS("settings/tasks", R.string.settings_section_tasks, R.string.settings_summary_tasks, Icons.Filled.Checklist),
+    NOTES("settings/notes", R.string.settings_section_notes, R.string.settings_summary_notes, Icons.AutoMirrored.Filled.StickyNote2),
     REMINDERS("settings/reminders", R.string.settings_section_reminders, R.string.settings_summary_reminders, Icons.Filled.Notifications),
     PLACES("settings/places", R.string.settings_section_places, R.string.settings_summary_places, Icons.Filled.Place),
     VOICE("settings/voice", R.string.settings_section_voice, R.string.settings_summary_voice, Icons.Filled.Mic),
@@ -130,6 +133,7 @@ fun SettingsSectionScreen(
         when (section) {
             SettingsSection.DISPLAY -> DisplaySettingsRows()
             SettingsSection.TASKS -> TaskSettingsRows()
+            SettingsSection.NOTES -> NoteSettingsRows()
             SettingsSection.REMINDERS -> ReminderSettingsRows(
                 onOpenNotifications = onOpenNotifications,
                 onOpenRegular = onOpenRegularReminders,

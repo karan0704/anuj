@@ -423,7 +423,7 @@
     <string name="focus_start">Start</string>
     <string name="focus_pause">Pause</string>
     <string name="focus_skip">Skip</string>
-    <string name="focus_stay_hint">The time runs while this screen is open.</string>
+    <string name="focus_stay_hint">The time keeps running when you leave this screen. The notification shows it.</string>
     <string name="focus_length_focus">Focus</string>
     <string name="focus_length_short">Short break</string>
     <string name="focus_length_long">Long break</string>
@@ -450,10 +450,8 @@
     <string name="swipe_nothing">Nothing</string>
     <string name="parts_title">Task screen shows</string>
     <string name="parts_hint">Switch a part off to hide it. The arrows move it up or down.</string>
-    <string name="parts_none">Only the name</string>
     <string name="parts_reminder_place">Reminder and place</string>
     <string name="sections_title">Tasks tab shows</string>
-    <string name="sections_today_only">Today only</string>
     <string name="section_overdue">Overdue</string>
     <string name="section_done">Done today</string>
     <string name="new_task_day_title">A new task starts on</string>
@@ -480,4 +478,18 @@
     <string name="companion_sound_off">Off</string>
     <string name="companion_sound_rare">Rare</string>
     <string name="companion_sound_normal">Normal</string>
+    <string name="sections_note">Today is always shown.</string>
+    <string name="rows_compact_detail">Hides the description line under a task\'s name</string>
+    <string name="tick_title">When a task is ticked</string>
+    <string name="carry_default_label">What happens to them</string>
+    <string name="notes_show_as">Show notes as</string>
+    <string name="notes_as_grid">Cards in a grid</string>
+    <string name="notes_as_list">Rows in a list</string>
+    <string name="notes_settings_note">The same choices as the icons in the Notes title bar.</string>
+    <string name="focus_resume">Resume</string>
+    <string name="focus_stop">Stop</string>
+    <string name="focus_ready">Ready: %1$s</string>
+    <string name="focus_paused">Paused: %1$s, %2$s left</string>
+    <string name="focus_channel">Focus timer</string>
+    <string name="focus_other_running">Focus on \"%1$s\" is running. Start here to end it and focus on this task.</string>
 </resources>

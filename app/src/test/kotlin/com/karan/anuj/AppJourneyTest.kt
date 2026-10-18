@@ -367,7 +367,16 @@ class AppJourneyTest {
         tapText("Unfinished tasks, times of day, lengths")
         waitForText("Unfinished tasks")
         waitForText("Times of day")
-        waitForText("8:00 am · 1:00 pm · 6:00 pm · 9:00 pm")
+        // Each time of day is a row of its own, and choices show their options in place.
+        waitForText("8:00 am")
+        waitForText("9:00 pm")
+        waitForText("A timeline")
+        tapLabel("Back")
+
+        // Notes: the grid or list and the order, every option in place.
+        tapText("Grid or list, order of notes")
+        waitForText("Cards in a grid")
+        waitForText("Last edited")
         tapLabel("Back")
 
         tapText("Folder, schedule, password, restore")

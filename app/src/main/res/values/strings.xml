@@ -326,6 +326,8 @@
     <string name="settings_summary_lock">Fingerprint or screen lock, and when it locks again</string>
     <string name="settings_summary_backup">Folder, schedule, password, restore</string>
     <string name="settings_section_storage">History and storage</string>
+    <string name="settings_section_notes">Notes</string>
+    <string name="settings_summary_notes">Grid or list, order of notes</string>
     <string name="settings_section_companion">Companion</string>
     <string name="settings_summary_companion">Chai, the cat, on the focus screen, and its sounds</string>
     <string name="settings_summary_storage">The trash, photos of deleted tasks, the logs</string>

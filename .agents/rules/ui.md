@@ -182,6 +182,9 @@ Added as he corrects; the newest last. Read before building any screen.
 * **2026-10-16, an overwhelming task screen.** A thing's own words (a name, a description) are written in place, never in a sheet. Its few common values are one line of chips; the rest is under More; nothing floats over the page.
 * **2026-10-16, dates and times (his choice, overrides "No chips for choosing" for this sheet only).** The When sheet has quick chips for days and parts of the day, a month calendar inside the sheet, and hour and minute wheels; it keeps a draft until OK.
 
+* **2026-10-18, settings that open sheets (learn from Discord).** Every settings page is built from `SettingsParts` (core:ui): a small grey header, the group's rows in one rounded card with thin rules, an optional grey note under the card. A choice shows all its options in place as radio rows (`SettingsRadioRows`), several-of-many as tick rows (`SettingsCheckRows`), on/off as `SettingsSwitch`. Nothing on a settings page opens a sheet or a popup to make a choice. Exceptions, opened from a ">" row (`SettingsLink`): a time, a date, or a rule that holds a number or a date (the carry-over sheet). Built so far on Settings > Tasks and Settings > Notes; the other pages move over when asked.
+* **2026-10-18, a timer that reset when its screen was left.** Anything that runs on its own (a timer, a recording, a sleep) lives outside its screen and is kept in storage: leaving the screen, going home or closing the app never stops, pauses or resets it. While it is on, an ongoing notification shows it with its controls (Pause / Resume, Skip, Stop), and a tap opens its screen.
+
 ## One Page, One Job (agreed with the developer on 2026-10-08)
 The developer found the screens overwhelming: every option was on the page at once. These rules came out of that and apply to every screen, old and new.
 

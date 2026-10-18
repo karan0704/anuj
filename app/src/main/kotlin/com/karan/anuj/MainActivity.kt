@@ -35,6 +35,7 @@ import com.karan.anuj.core.ui.components.OneHand
 import com.karan.anuj.core.ui.theme.AnujPalette
 import com.karan.anuj.core.ui.theme.AnujTheme
 import com.karan.anuj.feature.reminder.platform.ReminderLinks
+import com.karan.anuj.feature.task.focus.FocusTimer
 import com.karan.anuj.navigation.AnujApp
 import com.karan.anuj.steps.sleepLabel
 import com.karan.anuj.ui.lock.LockScreen
@@ -66,6 +67,9 @@ class MainActivity : FragmentActivity() {
     /** The task a tapped reminder asked to open, until the app has opened it. */
     private var taskToOpen by mutableStateOf<String?>(null)
 
+    /** The task whose focus screen the focus notification asked for, until the app has opened it. */
+    private var focusToOpen by mutableStateOf<String?>(null)
+
     /** A note asked for by the shortcut, the tile or a share from another app, until the app has opened it. */
     private var noteRequest by mutableStateOf<NoteRequest?>(null)
 
@@ -74,6 +78,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         /** Only on a fresh start: after a rotation the same intent is delivered again and must not reopen the task. */
         if (savedInstanceState == null) taskToOpen = intent.getStringExtra(ReminderLinks.EXTRA_TASK_ID)
+        if (savedInstanceState == null) focusToOpen = intent.getStringExtra(FocusTimer.EXTRA_FOCUS_TASK_ID)
         if (savedInstanceState == null) noteRequest = NoteRequest.from(intent)
         if (savedInstanceState == null) takeSleepingSince(intent)
 
@@ -144,6 +149,8 @@ class MainActivity : FragmentActivity() {
                                 onForeground = viewModel::onForeground,
                                 taskToOpen = taskToOpen,
                                 onTaskOpened = { taskToOpen = null },
+                                focusToOpen = focusToOpen,
+                                onFocusOpened = { focusToOpen = null },
                                 noteRequest = noteRequest,
                                 onNoteRequestHandled = { noteRequest = null },
                                 unlocker = Unlocker(available = lockAvailable) { answer ->
@@ -174,6 +181,7 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         taskToOpen = intent.getStringExtra(ReminderLinks.EXTRA_TASK_ID)
+        intent.getStringExtra(FocusTimer.EXTRA_FOCUS_TASK_ID)?.let { focusToOpen = it }
         NoteRequest.from(intent)?.let { noteRequest = it }
         takeSleepingSince(intent)
     }

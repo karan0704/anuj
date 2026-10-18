@@ -1,21 +1,12 @@
 package com.karan.anuj.feature.task.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DensityMedium
-import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,14 +35,14 @@ import com.karan.anuj.core.domain.task.TaskPreferencesUseCase
 import com.karan.anuj.core.domain.task.TaskSort
 import com.karan.anuj.core.domain.task.TasksSection
 import com.karan.anuj.core.domain.task.TodayLook
-import com.karan.anuj.core.ui.components.AnujBottomSheet
-import com.karan.anuj.core.ui.components.FieldRow
-import com.karan.anuj.core.ui.components.PickOne
-import com.karan.anuj.core.ui.components.PickSeveral
-import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
+import com.karan.anuj.core.ui.components.SettingsCheckRows
+import com.karan.anuj.core.ui.components.SettingsGroup
+import com.karan.anuj.core.ui.components.SettingsLink
+import com.karan.anuj.core.ui.components.SettingsRadioRows
+import com.karan.anuj.core.ui.components.SettingsRule
+import com.karan.anuj.core.ui.components.SettingsSwitch
 import com.karan.anuj.core.ui.components.Stepper
-import com.karan.anuj.core.ui.components.SwitchRow
 import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.CarryOverSheet
@@ -109,7 +100,8 @@ class TaskSettingsViewModel @Inject constructor(
     }
 }
 
-private enum class TaskSettingSheet { NONE, CARRY_OVER, CARRY_LIMIT, DAY_PARTS, ESTIMATES, PARTS, SECTIONS }
+/** The one thing on this page that still needs a picker of its own besides a time of day. */
+private enum class TaskSettingSheet { NONE, CARRY_OVER }
 
 /** [part] moved one place up (-1) or down (+1); a move past either end leaves the list as it is. */
 private fun List<DetailPart>.moved(part: DetailPart, by: Int): List<DetailPart> {
@@ -165,178 +157,148 @@ private fun DayParts.rows(): List<DayPartRow> = listOf(
  * The task rows of the Settings screen. The settings screen itself belongs
  * to the app; each feature contributes its own rows this way, so adding a
  * feature never means editing another feature's settings.
+ *
+ * Every choice shows its options in place, one group to a card (see
+ * `SettingsParts`). Two exceptions open a picker from a ">" row: the rule
+ * for unfinished tasks, which can hold a number of days or a date, and a
+ * time of day.
  */
 @Composable
 fun TaskSettingsRows(viewModel: TaskSettingsViewModel = hiltViewModel()) {
     val prefs by viewModel.state.collectAsStateWithLifecycle()
     val today = Day.now().date
     var sheet by rememberSaveable { mutableStateOf(TaskSettingSheet.NONE) }
+    val look = prefs.look
 
     /** Which part of the day's clock is open, as its position in [rows]; saved so it survives rotation. */
     var editingPart by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    PickOne(
-        options = TodayLook.entries,
-        selected = prefs.todayLook,
-        label = { stringResource(if (it == TodayLook.TIMELINE) R.string.today_look_timeline else R.string.today_look_list) },
-        onSelect = viewModel::setTodayLook,
-        title = stringResource(R.string.today_look_title),
-        icon = Icons.AutoMirrored.Filled.List,
-        modifier = Modifier.padding(horizontal = RowGap, vertical = TextGap),
-    )
-    PickOne(
-        options = TaskSort.entries,
-        selected = prefs.sort,
-        label = {
-            stringResource(
-                when (it) {
-                    TaskSort.PRIORITY -> R.string.sort_priority
-                    TaskSort.DAY -> R.string.sort_day
-                    TaskSort.NAME -> R.string.sort_name
-                    TaskSort.NEWEST -> R.string.sort_newest
-                },
-            )
-        },
-        onSelect = viewModel::setSort,
-        title = stringResource(R.string.sort_title),
-        icon = Icons.AutoMirrored.Filled.Sort,
-        modifier = Modifier.padding(horizontal = RowGap, vertical = TextGap),
-    )
-    val look = prefs.look
-    PickOne(
-        options = TaskGroup.entries,
-        selected = look.group,
-        label = { stringResource(groupName(it)) },
-        onSelect = { choice -> viewModel.setLook { it.copy(group = choice) } },
-        title = stringResource(R.string.group_title),
-        icon = Icons.Filled.ViewAgenda,
-        modifier = Modifier.padding(horizontal = RowGap, vertical = TextGap),
-    )
-    PickOne(
-        options = SwipeAction.entries,
-        selected = look.swipeRight,
-        label = { swipeName(it) },
-        onSelect = { choice -> viewModel.setLook { it.copy(swipeRight = choice) } },
-        title = stringResource(R.string.swipe_right_title),
-        icon = Icons.AutoMirrored.Filled.ArrowForward,
-        modifier = Modifier.padding(horizontal = RowGap, vertical = TextGap),
-    )
-    PickOne(
-        options = SwipeAction.entries,
-        selected = look.swipeLeft,
-        label = { swipeName(it) },
-        onSelect = { choice -> viewModel.setLook { it.copy(swipeLeft = choice) } },
-        title = stringResource(R.string.swipe_left_title),
-        icon = Icons.AutoMirrored.Filled.ArrowBack,
-        modifier = Modifier.padding(horizontal = RowGap, vertical = TextGap),
-    )
-    FieldRow(
-        label = stringResource(R.string.parts_title),
-        value = look.parts.map { partName(it) }.joinToString(", ").ifEmpty { stringResource(R.string.parts_none) },
-        onClick = { sheet = TaskSettingSheet.PARTS },
-    )
-    FieldRow(
-        label = stringResource(R.string.sections_title),
-        value = TasksSection.entries.filter { it !in look.hiddenSections }.map { sectionName(it) }.joinToString(", ")
-            .ifEmpty { stringResource(R.string.sections_today_only) },
-        onClick = { sheet = TaskSettingSheet.SECTIONS },
-    )
-    PickOne(
-        options = listOf(true, false),
-        selected = look.newTaskToday,
-        label = { stringResource(if (it) R.string.task_today else R.string.task_no_date) },
-        onSelect = { choice -> viewModel.setLook { it.copy(newTaskToday = choice) } },
-        title = stringResource(R.string.new_task_day_title),
-        icon = Icons.Filled.Event,
-        modifier = Modifier.padding(horizontal = RowGap, vertical = TextGap),
-    )
-    PickOne(
-        options = listOf(false, true),
-        selected = look.compact,
-        label = { stringResource(if (it) R.string.rows_compact else R.string.rows_roomy) },
-        onSelect = { choice -> viewModel.setLook { it.copy(compact = choice) } },
-        title = stringResource(R.string.rows_title),
-        icon = Icons.Filled.DensityMedium,
-        modifier = Modifier.padding(horizontal = RowGap, vertical = TextGap),
-    )
-    SwitchRow(stringResource(R.string.tick_sound), look.tickSound, { on -> viewModel.setLook { it.copy(tickSound = on) } })
-    SwitchRow(stringResource(R.string.tick_vibrate), look.tickVibrate, { on -> viewModel.setLook { it.copy(tickVibrate = on) } })
-    FieldRow(
-        label = stringResource(R.string.carry_default_title),
-        value = carryOverLabel(prefs.defaultCarryOver, today),
-        onClick = { sheet = TaskSettingSheet.CARRY_OVER },
-    )
-    FieldRow(
-        label = stringResource(R.string.carry_limit_title),
-        value = stringResource(R.string.carry_limit_value, prefs.carryLimit),
-        onClick = { sheet = TaskSettingSheet.CARRY_LIMIT },
-    )
-    FieldRow(
-        label = stringResource(R.string.settings_day_parts),
-        value = prefs.dayParts.rows().joinToString(" · ") { timeLabel(it.time) },
-        onClick = { sheet = TaskSettingSheet.DAY_PARTS },
-    )
-    FieldRow(
-        label = stringResource(R.string.settings_estimates),
-        value = prefs.estimateChoices.map { estimateLabel(it) }.joinToString(" · "),
-        onClick = { sheet = TaskSettingSheet.ESTIMATES },
-    )
-
-    when (sheet) {
-        TaskSettingSheet.NONE -> Unit
-        TaskSettingSheet.PARTS -> AnujBottomSheet(onDismiss = { sheet = TaskSettingSheet.NONE }, title = stringResource(R.string.parts_title)) {
-            Text(
-                stringResource(R.string.parts_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = RowGap),
-            )
-            /** The shown parts first, in their order, each with a switch and arrows to move it; the hidden ones after. */
-            val shown = look.parts
-            (shown + DetailPart.entries.filter { it !in shown }).forEach { part ->
-                val on = part in shown
-                val at = shown.indexOf(part)
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Switch(checked = on, onCheckedChange = { turnOn ->
-                        viewModel.setLook { it.copy(parts = if (turnOn) it.parts + part else it.parts - part) }
-                    })
-                    Text(partName(part), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(start = RowGap))
-                    IconButton(onClick = { viewModel.setLook { it.copy(parts = it.parts.moved(part, -1)) } }, enabled = on && at > 0) {
-                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.step_move_up))
-                    }
-                    IconButton(onClick = { viewModel.setLook { it.copy(parts = it.parts.moved(part, 1)) } }, enabled = on && at < shown.lastIndex) {
-                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.step_move_down))
-                    }
+    SettingsGroup(stringResource(R.string.today_look_title)) {
+        SettingsRadioRows(
+            options = TodayLook.entries,
+            selected = prefs.todayLook,
+            label = { stringResource(if (it == TodayLook.TIMELINE) R.string.today_look_timeline else R.string.today_look_list) },
+            onSelect = viewModel::setTodayLook,
+        )
+    }
+    SettingsGroup(stringResource(R.string.sections_title), note = stringResource(R.string.sections_note)) {
+        SettingsCheckRows(
+            options = TasksSection.entries,
+            chosen = TasksSection.entries.filter { it !in look.hiddenSections }.toSet(),
+            label = { sectionName(it) },
+            onToggle = { section ->
+                viewModel.setLook { it.copy(hiddenSections = if (section in it.hiddenSections) it.hiddenSections - section else it.hiddenSections + section) }
+            },
+        )
+    }
+    SettingsGroup(stringResource(R.string.sort_title)) {
+        SettingsRadioRows(
+            options = TaskSort.entries,
+            selected = prefs.sort,
+            label = {
+                stringResource(
+                    when (it) {
+                        TaskSort.PRIORITY -> R.string.sort_priority
+                        TaskSort.DAY -> R.string.sort_day
+                        TaskSort.NAME -> R.string.sort_name
+                        TaskSort.NEWEST -> R.string.sort_newest
+                    },
+                )
+            },
+            onSelect = viewModel::setSort,
+        )
+    }
+    SettingsGroup(stringResource(R.string.group_title)) {
+        SettingsRadioRows(
+            options = TaskGroup.entries,
+            selected = look.group,
+            label = { stringResource(groupName(it)) },
+            onSelect = { choice -> viewModel.setLook { it.copy(group = choice) } },
+        )
+    }
+    SettingsGroup(stringResource(R.string.rows_title)) {
+        SettingsRadioRows(
+            options = listOf(false, true),
+            selected = look.compact,
+            label = { stringResource(if (it) R.string.rows_compact else R.string.rows_roomy) },
+            detail = { if (it) stringResource(R.string.rows_compact_detail) else null },
+            onSelect = { choice -> viewModel.setLook { it.copy(compact = choice) } },
+        )
+    }
+    SettingsGroup(stringResource(R.string.swipe_right_title)) {
+        SettingsRadioRows(
+            options = SwipeAction.entries,
+            selected = look.swipeRight,
+            label = { swipeName(it) },
+            onSelect = { choice -> viewModel.setLook { it.copy(swipeRight = choice) } },
+        )
+    }
+    SettingsGroup(stringResource(R.string.swipe_left_title)) {
+        SettingsRadioRows(
+            options = SwipeAction.entries,
+            selected = look.swipeLeft,
+            label = { swipeName(it) },
+            onSelect = { choice -> viewModel.setLook { it.copy(swipeLeft = choice) } },
+        )
+    }
+    SettingsGroup(stringResource(R.string.new_task_day_title)) {
+        SettingsRadioRows(
+            options = listOf(true, false),
+            selected = look.newTaskToday,
+            label = { stringResource(if (it) R.string.task_today else R.string.task_no_date) },
+            onSelect = { choice -> viewModel.setLook { it.copy(newTaskToday = choice) } },
+        )
+    }
+    SettingsGroup(stringResource(R.string.settings_estimates)) {
+        SettingsCheckRows(
+            options = (TaskPreferences.ESTIMATE_CANDIDATES + prefs.estimateChoices).distinct().sorted(),
+            chosen = prefs.estimateChoices.toSet(),
+            label = { estimateLabel(it) },
+            onToggle = viewModel::toggleEstimateChoice,
+        )
+    }
+    SettingsGroup(stringResource(R.string.parts_title), note = stringResource(R.string.parts_hint)) {
+        /** The shown parts first, in their order, each with a switch and arrows to move it; the hidden ones after. */
+        val shown = look.parts
+        (shown + DetailPart.entries.filter { it !in shown }).forEachIndexed { index, part ->
+            if (index > 0) SettingsRule()
+            val on = part in shown
+            val at = shown.indexOf(part)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(start = RowGap, end = TextGap),
+            ) {
+                Switch(checked = on, onCheckedChange = { turnOn ->
+                    viewModel.setLook { it.copy(parts = if (turnOn) it.parts + part else it.parts - part) }
+                })
+                Text(partName(part), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(start = RowGap))
+                IconButton(onClick = { viewModel.setLook { it.copy(parts = it.parts.moved(part, -1)) } }, enabled = on && at > 0) {
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.step_move_up))
+                }
+                IconButton(onClick = { viewModel.setLook { it.copy(parts = it.parts.moved(part, 1)) } }, enabled = on && at < shown.lastIndex) {
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.step_move_down))
                 }
             }
-            Spacer(Modifier.height(RowGap))
-            PrimaryButton(text = stringResource(R.string.task_ok), icon = Icons.Filled.Check, onClick = { sheet = TaskSettingSheet.NONE })
         }
-        TaskSettingSheet.SECTIONS -> AnujBottomSheet(onDismiss = { sheet = TaskSettingSheet.NONE }, title = stringResource(R.string.sections_title)) {
-            PickSeveral(
-                options = TasksSection.entries,
-                selected = TasksSection.entries.filter { it !in look.hiddenSections }.toSet(),
-                label = { sectionName(it) },
-                onToggle = { section ->
-                    viewModel.setLook { it.copy(hiddenSections = if (section in it.hiddenSections) it.hiddenSections - section else it.hiddenSections + section) }
-                },
-            )
-            Spacer(Modifier.height(RowGap))
-            PrimaryButton(text = stringResource(R.string.task_ok), icon = Icons.Filled.Check, onClick = { sheet = TaskSettingSheet.NONE })
-        }
-        TaskSettingSheet.CARRY_OVER -> CarryOverSheet(
-            title = stringResource(R.string.carry_default_title),
-            rule = prefs.defaultCarryOver,
-            /** The app-wide default has nothing above it to fall back on, so it must always be a rule. */
-            inheritLabel = null,
-            today = today,
-            onChange = { it?.let(viewModel::setDefaultCarryOver) },
-            onDismiss = { sheet = TaskSettingSheet.NONE },
+    }
+    SettingsGroup(stringResource(R.string.tick_title)) {
+        SettingsSwitch(stringResource(R.string.tick_sound), look.tickSound, { on -> viewModel.setLook { it.copy(tickSound = on) } })
+        SettingsRule()
+        SettingsSwitch(stringResource(R.string.tick_vibrate), look.tickVibrate, { on -> viewModel.setLook { it.copy(tickVibrate = on) } })
+    }
+    SettingsGroup(stringResource(R.string.carry_default_title)) {
+        SettingsLink(
+            label = stringResource(R.string.carry_default_label),
+            value = carryOverLabel(prefs.defaultCarryOver, today),
+            onClick = { sheet = TaskSettingSheet.CARRY_OVER },
         )
-        TaskSettingSheet.CARRY_LIMIT -> AnujBottomSheet(
-            onDismiss = { sheet = TaskSettingSheet.NONE },
-            title = stringResource(R.string.carry_limit_title),
+        SettingsRule()
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(RowGap),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = RowGap, vertical = TextGap),
         ) {
+            Text(stringResource(R.string.carry_limit_title), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Stepper(
                 value = prefs.carryLimit,
                 onChange = viewModel::setCarryLimit,
@@ -345,36 +307,25 @@ fun TaskSettingsRows(viewModel: TaskSettingsViewModel = hiltViewModel()) {
                 moreLabel = stringResource(R.string.repeat_gap_more),
                 valueText = stringResource(R.string.carry_limit_value, prefs.carryLimit),
             )
-            Spacer(Modifier.height(RowGap))
-            PrimaryButton(text = stringResource(R.string.task_ok), icon = Icons.Filled.Check, onClick = { sheet = TaskSettingSheet.NONE })
         }
-        TaskSettingSheet.DAY_PARTS -> AnujBottomSheet(
+    }
+    SettingsGroup(stringResource(R.string.settings_day_parts)) {
+        prefs.dayParts.rows().forEachIndexed { index, part ->
+            if (index > 0) SettingsRule()
+            SettingsLink(label = stringResource(part.label), value = timeLabel(part.time), onClick = { editingPart = index })
+        }
+    }
+
+    if (sheet == TaskSettingSheet.CARRY_OVER) {
+        CarryOverSheet(
+            title = stringResource(R.string.carry_default_title),
+            rule = prefs.defaultCarryOver,
+            /** The app-wide default has nothing above it to fall back on, so it must always be a rule. */
+            inheritLabel = null,
+            today = today,
+            onChange = { it?.let(viewModel::setDefaultCarryOver) },
             onDismiss = { sheet = TaskSettingSheet.NONE },
-            title = stringResource(R.string.settings_day_parts),
-        ) {
-            prefs.dayParts.rows().forEachIndexed { index, part ->
-                FieldRow(
-                    label = stringResource(part.label),
-                    value = timeLabel(part.time),
-                    onClick = { editingPart = index },
-                )
-            }
-            Spacer(Modifier.height(RowGap))
-            PrimaryButton(text = stringResource(R.string.task_ok), icon = Icons.Filled.Check, onClick = { sheet = TaskSettingSheet.NONE })
-        }
-        TaskSettingSheet.ESTIMATES -> AnujBottomSheet(
-            onDismiss = { sheet = TaskSettingSheet.NONE },
-            title = stringResource(R.string.settings_estimates),
-        ) {
-            PickSeveral(
-                options = (TaskPreferences.ESTIMATE_CANDIDATES + prefs.estimateChoices).distinct().sorted(),
-                selected = prefs.estimateChoices.toSet(),
-                label = { estimateLabel(it) },
-                onToggle = viewModel::toggleEstimateChoice,
-            )
-            Spacer(Modifier.height(RowGap))
-            PrimaryButton(text = stringResource(R.string.task_ok), icon = Icons.Filled.Check, onClick = { sheet = TaskSettingSheet.NONE })
-        }
+        )
     }
 
     editingPart?.let { index ->

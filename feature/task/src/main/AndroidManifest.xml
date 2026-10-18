@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+
+        <!-- The end of a focus stretch, and Pause / Resume / Skip / Stop on its notification. Not exported: only this app can send them. -->
+        <receiver
+            android:name=".focus.FocusReceiver"
+            android:exported="false" />
+
+    </application>
+
+</manifest>

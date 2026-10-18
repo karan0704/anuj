@@ -1,8 +1,5 @@
 package com.karan.anuj.feature.task.focus
 
-import android.media.RingtoneManager
-import android.os.VibrationEffect
-import android.os.Vibrator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +15,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -45,7 +42,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.karan.anuj.core.domain.task.FocusPhase
-import com.karan.anuj.core.domain.task.FocusPlan
 import com.karan.anuj.core.domain.task.FocusSettings
 import com.karan.anuj.core.domain.task.ObserveTaskDetailUseCase
 import com.karan.anuj.core.domain.task.TaskId
@@ -67,33 +63,18 @@ import com.karan.anuj.feature.task.focus.chai.ChaiRoom
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-
-/**
- * Where a focus session stands.
- *
- * @property endsAt when the running stretch ends; null while it waits to be started or is paused
- * @property leftMillis how long the stretch has left while it is not running
- */
-data class FocusSession(
-    val phase: FocusPhase = FocusPhase.FOCUS,
-    val roundsDone: Int = 0,
-    val endsAt: Long? = null,
-    val leftMillis: Long = 0,
-) {
-    val running: Boolean get() = endsAt != null
-}
 
 @HiltViewModel
 class FocusViewModel @Inject constructor(
     savedState: SavedStateHandle,
     observeDetail: ObserveTaskDetailUseCase,
     private val preferences: TaskPreferencesUseCase,
+    private val timer: FocusTimer,
     private val writes: WriteScope,
 ) : ViewModel() {
 
@@ -105,48 +86,36 @@ class FocusViewModel @Inject constructor(
     val settings: StateFlow<FocusSettings> =
         preferences.observe().map { it.focus }.stateIn(viewModelScope, SharingStarted.Eagerly, FocusSettings())
 
-    private val _session = MutableStateFlow(FocusSession(leftMillis = minutes(FocusSettings().focusMinutes)))
-    val session: StateFlow<FocusSession> = _session.asStateFlow()
+    /** The session that is on, whichever task it belongs to. */
+    val running: StateFlow<FocusRun?> = timer.run
+
+    /** This task's session; before one is started, a first focus round waiting to begin. */
+    val session: StateFlow<FocusRun> = combine(timer.run, settings, taskName) { run, chosen, name ->
+        run?.takeIf { it.taskId == taskId.value } ?: FocusRun(taskId.value, name, leftMillis = chosen.focusMinutes * MILLIS_PER_MINUTE)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, FocusRun(taskId.value, "", leftMillis = FocusSettings().focusMinutes * MILLIS_PER_MINUTE))
 
     fun start(now: Long) {
-        val current = _session.value
-        if (!current.running) _session.value = current.copy(endsAt = now + current.leftMillis)
+        writes.launch { timer.start(taskId.value, taskName.value, now) }
     }
 
-    fun pause(now: Long) {
-        val current = _session.value
-        val ends = current.endsAt ?: return
-        _session.value = current.copy(endsAt = null, leftMillis = (ends - now).coerceAtLeast(0))
+    fun pause(now: Long) = timer.pause(now)
+
+    fun skip(now: Long) {
+        writes.launch { timer.skip(now) }
     }
 
-    /**
-     * The running stretch is over, or skipped: the next one is set up and,
-     * where the settings say so, started at once.
-     */
-    fun next(now: Long) {
-        val current = _session.value
-        val chosen = settings.value
-        val (phase, rounds) = FocusPlan.after(current.phase, current.roundsDone, chosen)
-        val length = minutes(chosen.minutesOf(phase))
-        _session.value = FocusSession(phase, rounds, endsAt = if (chosen.nextStartsItself(current.phase)) now + length else null, leftMillis = length)
+    fun stop() = timer.stop()
+
+    /** The screen saw the time run out; the timer sounds and moves on, unless its alarm already did. */
+    fun finishIfDue(now: Long) {
+        writes.launch { timer.finishIfDue(now) }
     }
 
-    /** New lengths apply at once to a stretch that has not started; a running one keeps its own. */
+    /** New lengths apply at once to a stretch that has not started; a started one keeps its own. */
     fun save(changed: FocusSettings) {
         writes.launch { preferences.setFocus(changed) }
-        val current = _session.value
-        if (!current.running) _session.value = current.copy(leftMillis = minutes(changed.minutesOf(current.phase)))
+        timer.settingsChanged(changed)
     }
-
-    /** The settings are read from storage after the screen opens, so a waiting first stretch takes their length. */
-    fun settle(loaded: FocusSettings) {
-        val current = _session.value
-        if (!current.running && current.roundsDone == 0 && current.phase == FocusPhase.FOCUS) {
-            _session.value = current.copy(leftMillis = minutes(loaded.focusMinutes))
-        }
-    }
-
-    private fun minutes(count: Int): Long = count * MILLIS_PER_MINUTE
 
     companion object {
         const val TASK_ID_ARG = "taskId"
@@ -159,20 +128,19 @@ class FocusViewModel @Inject constructor(
  * working: focus rounds and short breaks, and a long break after every few
  * rounds. Every length, the number of rounds, the sound, the vibration and
  * whether the next stretch starts by itself are the user's to change behind
- * the gear. The screen stays on while the time runs.
+ * the gear. The session lives in [FocusTimer], so it keeps running, or stays
+ * paused, after this screen is left. The screen stays on while the time runs.
  */
 @Composable
 fun FocusScreen(onBack: () -> Unit, viewModel: FocusViewModel = hiltViewModel()) {
     val name by viewModel.taskName.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val session by viewModel.session.collectAsStateWithLifecycle()
+    val running by viewModel.running.collectAsStateWithLifecycle()
     var choosing by rememberSaveable { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val context = LocalContext.current
 
-    LaunchedEffect(settings) { viewModel.settle(settings) }
-
-    /** Ticks while running; at the end it sounds and buzzes as set, then moves on. */
+    /** Ticks while running; at the end the timer sounds and buzzes as set, then moves on. */
     LaunchedEffect(session.endsAt) {
         val ends = session.endsAt ?: return@LaunchedEffect
         while (System.currentTimeMillis() < ends) {
@@ -180,11 +148,7 @@ fun FocusScreen(onBack: () -> Unit, viewModel: FocusViewModel = hiltViewModel())
             delay(TICK_MILLIS)
         }
         now = System.currentTimeMillis()
-        if (settings.sound) runCatching { RingtoneManager.getRingtone(context, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))?.play() }
-        if (settings.vibrate) {
-            runCatching { context.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(BUZZ_MILLIS, VibrationEffect.DEFAULT_AMPLITUDE)) }
-        }
-        viewModel.next(now)
+        viewModel.finishIfDue(now)
     }
 
     val view = LocalView.current
@@ -193,7 +157,8 @@ fun FocusScreen(onBack: () -> Unit, viewModel: FocusViewModel = hiltViewModel())
         onDispose { view.keepScreenOn = false }
     }
 
-    val left = session.endsAt?.let { (it - now).coerceAtLeast(0) } ?: session.leftMillis
+    val left = session.leftAt(now)
+    val mine = running?.taskId == session.taskId
     val total = settings.minutesOf(session.phase) * MILLIS_PER_MINUTE
 
     OneHandColumn(
@@ -214,13 +179,7 @@ fun FocusScreen(onBack: () -> Unit, viewModel: FocusViewModel = hiltViewModel())
             Text(name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             Spacer(Modifier.height(RowGap))
             Text(
-                stringResource(
-                    when (session.phase) {
-                        FocusPhase.FOCUS -> R.string.focus_phase_focus
-                        FocusPhase.SHORT_BREAK -> R.string.focus_phase_short
-                        FocusPhase.LONG_BREAK -> R.string.focus_phase_long
-                    },
-                ),
+                stringResource(phaseName(session.phase)),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -245,22 +204,43 @@ fun FocusScreen(onBack: () -> Unit, viewModel: FocusViewModel = hiltViewModel())
             )
             Spacer(Modifier.height(GroupGap))
             Row(horizontalArrangement = Arrangement.spacedBy(RowGap), verticalAlignment = Alignment.CenterVertically) {
-                SecondaryButton(
-                    text = stringResource(R.string.focus_skip),
-                    icon = Icons.Filled.SkipNext,
-                    onClick = { viewModel.next(System.currentTimeMillis()) },
-                    modifier = Modifier.weight(1f),
-                )
+                /** Skipping means something only once this task's session is on. */
+                if (mine) {
+                    SecondaryButton(
+                        text = stringResource(R.string.focus_skip),
+                        icon = Icons.Filled.SkipNext,
+                        onClick = { viewModel.skip(System.currentTimeMillis()) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 if (session.running) {
                     PrimaryButton(text = stringResource(R.string.focus_pause), icon = Icons.Filled.Pause, onClick = {
                         viewModel.pause(System.currentTimeMillis())
                     }, modifier = Modifier.weight(1f))
                 } else {
-                    PrimaryButton(text = stringResource(R.string.focus_start), icon = Icons.Filled.PlayArrow, onClick = {
+                    PrimaryButton(text = stringResource(if (mine && !session.fresh) R.string.focus_resume else R.string.focus_start), icon = Icons.Filled.PlayArrow, onClick = {
                         now = System.currentTimeMillis()
                         viewModel.start(now)
                     }, modifier = Modifier.weight(1f))
                 }
+            }
+            if (mine) {
+                Spacer(Modifier.height(RowGap))
+                SecondaryButton(
+                    text = stringResource(R.string.focus_stop),
+                    icon = Icons.Filled.Stop,
+                    onClick = viewModel::stop,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            running?.takeIf { !mine }?.let { other ->
+                Spacer(Modifier.height(RowGap))
+                Text(
+                    stringResource(R.string.focus_other_running, other.taskName),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                )
             }
             Spacer(Modifier.height(RowGap))
             Text(
@@ -320,16 +300,7 @@ private fun LengthLine(label: String, minutes: Int, less: String, more: String, 
     }
 }
 
-/** "25:00", "4:59": the time left as a clock shows it. */
-private fun clockOf(millis: Long): String {
-    val seconds = (millis + MILLIS_PER_SECOND - 1) / MILLIS_PER_SECOND
-    return "%d:%02d".format(seconds / SECONDS_PER_MINUTE, seconds % SECONDS_PER_MINUTE)
-}
-
 private const val TICK_MILLIS = 250L
-private const val BUZZ_MILLIS = 600L
-private const val MILLIS_PER_SECOND = 1_000L
 private const val MILLIS_PER_MINUTE = 60_000L
-private const val SECONDS_PER_MINUTE = 60
 private val RingSize = 240.dp
 private val RingStroke = 8.dp
