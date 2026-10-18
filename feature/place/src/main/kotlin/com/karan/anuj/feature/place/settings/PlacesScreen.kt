@@ -31,6 +31,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -224,6 +227,13 @@ private fun PlaceKind.label(): Int = when (this) {
     PlaceKind.NOTICED, PlaceKind.SEEN -> R.string.place_kind_noticed
 }
 
+@StringRes
+private fun PlaceKind.shortLabel(): Int = when (this) {
+    PlaceKind.SAVED -> R.string.place_kind_saved_short
+    PlaceKind.VISITED -> R.string.place_kind_visited_short
+    else -> R.string.place_kind_ignored
+}
+
 /** The same icon a place has on the map. */
 private fun Place.icon(): ImageVector = when {
     isHome -> Icons.Filled.Home
@@ -325,11 +335,13 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
                     look = look,
                     onMap = { shownMap = it },
                     onPlace = open,
-                    onDownload = {
+                    onDownload = if (!look.savesAreas) null else {
+                        {
                         val map = shownMap
                         if (map != null && download !is AreaDownload.Going) {
                             download = AreaDownload.Going(0f)
                             mapStore.download(map.projection.visibleRegion.latLngBounds, map.cameraPosition.zoom, dark) { download = it }
+                        }
                         }
                     },
                 )
@@ -341,6 +353,7 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
                                 is AreaDownload.Going -> if (going?.waiting == true) R.string.map_downloading_waiting else R.string.map_downloading
                                 AreaDownload.Finished -> R.string.map_downloaded
                                 AreaDownload.Updated -> R.string.map_updated
+                                AreaDownload.NotAllowed -> R.string.map_not_allowed
                                 AreaDownload.TooBig -> R.string.map_too_big
                                 is AreaDownload.Failed -> R.string.map_failed
                             },
@@ -581,12 +594,17 @@ private fun PlaceSheet(
         )
         if (place != null) {
             Spacer(Modifier.height(RowGap))
-            PickOne(
-                options = listOf(PlaceKind.SAVED, PlaceKind.VISITED, PlaceKind.IGNORED),
-                selected = kind,
-                label = { stringResource(it.label()) },
-                onSelect = { kind = it },
-            )
+            /** Three answers, so a row of segmented buttons, as standard apps show a choice of so few. */
+            val kinds = listOf(PlaceKind.SAVED, PlaceKind.VISITED, PlaceKind.IGNORED)
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                kinds.forEachIndexed { index, option ->
+                    SegmentedButton(
+                        selected = kind == option,
+                        onClick = { kind = option },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = kinds.size),
+                    ) { Text(stringResource(option.shortLabel()), maxLines = 1) }
+                }
+            }
         }
         if (kind == PlaceKind.SAVED) {
             SwitchRow(
@@ -778,6 +796,7 @@ private fun MapLook.label(): Int = when (this) {
     MapLook.BRIGHT -> R.string.map_look_bright
     MapLook.LIBERTY -> R.string.map_look_liberty
     MapLook.POSITRON -> R.string.map_look_positron
+    MapLook.OSM -> R.string.map_look_osm
 }
 
 @StringRes
@@ -785,6 +804,7 @@ private fun MapLook.detail(): Int = when (this) {
     MapLook.BRIGHT -> R.string.map_look_bright_detail
     MapLook.LIBERTY -> R.string.map_look_liberty_detail
     MapLook.POSITRON -> R.string.map_look_positron_detail
+    MapLook.OSM -> R.string.map_look_osm_detail
 }
 
 private const val HALF_BRIGHT = 0.5f

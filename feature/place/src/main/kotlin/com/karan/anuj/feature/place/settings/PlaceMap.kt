@@ -200,7 +200,7 @@ fun PlaceMap(
     LaunchedEffect(map, dark, look) {
         val ready = map ?: return@LaunchedEffect
         style = null
-        ready.setStyle(Style.Builder().fromUri(store.styleUrl(dark))) { loaded ->
+        ready.setStyle(store.style(dark)) { loaded ->
             addLayers(context, loaded, accent, ink, halo, pins)
             style = loaded
         }
@@ -249,7 +249,7 @@ fun PlaceMap(
 
         /** OpenStreetMap's licence asks for its name on the map; this small line is all that is shown. */
         Text(
-            stringResource(R.string.map_credit),
+            stringResource(if (look.savesAreas) R.string.map_credit else R.string.map_credit_osm),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
@@ -358,6 +358,20 @@ private fun addLayers(context: Context, style: Style, accent: Int, ink: Int, hal
                 PropertyFactory.iconImage(Expression.get(ICON)),
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.iconIgnorePlacement(true),
+            ),
+    )
+
+    /**
+     * The names are a layer of their own: the map draws nothing of a symbol
+     * layer while its font is missing, and the badges must never wait on
+     * that. The font is one OpenFreeMap serves; the library's default
+     * (Open Sans) is not there.
+     */
+    style.addLayer(
+        SymbolLayer("$PLACES-name", PLACES)
+            .withFilter(Expression.eq(Expression.get(KIND), SPOT))
+            .withProperties(
+                PropertyFactory.textFont(arrayOf(LABEL_FONT)),
                 PropertyFactory.textField(Expression.get(NAME)),
                 PropertyFactory.textSize(13f),
                 PropertyFactory.textOffset(arrayOf(0f, 1.6f)),
@@ -424,6 +438,7 @@ private const val ICON = "icon"
 private const val AREA = "area"
 private const val SPOT = "spot"
 private const val PIN_LAYER = "$PLACES-pin"
+private const val LABEL_FONT = "Noto Sans Regular"
 private const val PIN_HOME = "anuj-pin-home"
 private const val PIN_SAVED = "anuj-pin-saved"
 private const val PIN_VISITED = "anuj-pin-visited"

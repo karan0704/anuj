@@ -14,6 +14,7 @@ import org.json.JSONObject
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.Style
 import org.maplibre.android.module.http.HttpRequestUtil
 import org.maplibre.android.offline.OfflineManager
 import org.maplibre.android.offline.OfflineRegion
@@ -36,16 +37,24 @@ sealed interface AreaDownload {
 
     /** The area on screen was already saved; it was brought up to date instead of being saved twice. */
     data object Updated : AreaDownload
+
+    /** The chosen map's rules do not allow saving areas (OpenStreetMap's own map). */
+    data object NotAllowed : AreaDownload
     data object TooBig : AreaDownload
     data class Failed(val reason: String) : AreaDownload
 }
 
 /**
- * The look of the light map, one of OpenFreeMap's free styles. All three
- * draw the same tiles, so a saved area serves each of them once its look
- * has been fetched. The dark theme always uses OpenFreeMap's dark style.
+ * Which map service draws the map, and in which look. The first three are
+ * OpenFreeMap's free styles: all draw the same tiles, so a saved area serves
+ * each of them once its look has been fetched, and the dark theme uses
+ * OpenFreeMap's dark style. The last is OpenStreetMap's own map, the one on
+ * openstreetmap.org: its rules allow apps to show it but not to download
+ * areas, so with it only what has been looked at is kept.
+ *
+ * @property path the OpenFreeMap style's name; null for OpenStreetMap's own map
  */
-enum class MapLook(val path: String) {
+enum class MapLook(val path: String?) {
     /** Colourful, like a printed street map; roads, parks and water stand out. */
     BRIGHT("bright"),
 
@@ -54,6 +63,13 @@ enum class MapLook(val path: String) {
 
     /** Quiet greys that let the places stand out. */
     POSITRON("positron"),
+
+    /** OpenStreetMap's own map, as on openstreetmap.org; dimmed a little in the dark theme. */
+    OSM(null),
+    ;
+
+    /** Whether "Download this area" is allowed with this map. */
+    val savesAreas: Boolean get() = path != null
 }
 
 /**
@@ -116,7 +132,24 @@ class PlaceMapStore private constructor(private val context: Context) {
         memory.edit().putString(KEY_LOOK, look.name).apply()
     }
 
+    /** The OpenFreeMap style for [dark]; only asked for when the chosen look saves areas. */
     fun styleUrl(dark: Boolean): String = STYLES + if (dark) DARK_STYLE else look().path
+
+    /** The map's style: OpenFreeMap's by address, or OpenStreetMap's own map as a style written here. */
+    fun style(dark: Boolean): Style.Builder =
+        if (look().savesAreas) Style.Builder().fromUri(styleUrl(dark)) else Style.Builder().fromJson(osmStyle(dark))
+
+    /**
+     * OpenStreetMap's own tiles as a style. The names of places are drawn
+     * with OpenFreeMap's fonts, which OpenStreetMap does not serve. In the
+     * dark theme the map is dimmed so it does not glare.
+     */
+    private fun osmStyle(dark: Boolean): String {
+        val paint = if (dark) """, "paint": {"raster-brightness-max": $OSM_DARK_BRIGHTNESS, "raster-saturation": $OSM_DARK_SATURATION}""" else ""
+        return """{"version": 8, "glyphs": "${FONTS}{fontstack}/{range}.pbf",
+            "sources": {"osm": {"type": "raster", "tiles": ["$OSM_TILES"], "tileSize": 256, "maxzoom": 19}},
+            "layers": [{"id": "osm", "type": "raster", "source": "osm"$paint}]}"""
+    }
 
     /** How many megabytes of the map seen while browsing are kept on the phone. */
     fun keptMegabytes(): Int = memory.getInt(KEY_KEPT, DEFAULT_KEPT_MB)
@@ -220,6 +253,10 @@ class PlaceMapStore private constructor(private val context: Context) {
         val from = low.coerceAtLeast(0.0)
         if (tileCount(bounds, from.toInt(), MOST_DETAIL.toInt()) > MOST_TILES) {
             onProgress(AreaDownload.TooBig)
+            return
+        }
+        if (!look().savesAreas) {
+            onProgress(AreaDownload.NotAllowed)
             return
         }
         val looks = listOf(styleUrl(dark), styleUrl(!dark))
@@ -337,6 +374,10 @@ class PlaceMapStore private constructor(private val context: Context) {
         private const val KEY_LOOK = "look"
         private const val STYLES = "https://tiles.openfreemap.org/styles/"
         private const val DARK_STYLE = "dark"
+        private const val FONTS = "https://tiles.openfreemap.org/fonts/"
+        private const val OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        private const val OSM_DARK_BRIGHTNESS = 0.7
+        private const val OSM_DARK_SATURATION = -0.3
         val DEFAULT_LOOK = MapLook.BRIGHT
         private const val META_NAME = "name"
         private const val MOST_CONNECTIONS = 4
