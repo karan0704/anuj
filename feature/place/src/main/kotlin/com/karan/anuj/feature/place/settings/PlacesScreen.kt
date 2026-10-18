@@ -80,6 +80,7 @@ import com.karan.anuj.core.ui.components.SettingsRule
 import com.karan.anuj.core.ui.components.SettingsSwitch
 import com.karan.anuj.core.ui.components.SwitchRow
 import com.karan.anuj.core.ui.components.TextGap
+import com.karan.anuj.core.ui.components.tourTarget
 import com.karan.anuj.feature.place.R
 import com.karan.anuj.feature.place.platform.PlaceRunner
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -322,7 +323,7 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
             title = stringResource(R.string.places_title),
             onBack = onBack,
             actions = {
-                IconButton(onClick = { showSettings = true }) {
+                IconButton(onClick = { showSettings = true }, modifier = Modifier.tourTarget("places.gear")) {
                     Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.places_settings_title))
                 }
             },
@@ -333,6 +334,7 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
                     here = here,
                     radiusMeters = settings.radiusMeters,
                     look = look,
+                    modifier = Modifier.tourTarget("places.map"),
                     onMap = { shownMap = it },
                     onPlace = open,
                     onDownload = if (!look.savesAreas) null else {
@@ -366,7 +368,7 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
                 }
             }
 
-            SettingsGroup(title = null, modifier = Modifier.padding(top = RowGap)) {
+            SettingsGroup(title = null, modifier = Modifier.padding(top = RowGap).tourTarget("places.save")) {
                 if (on) {
                     SettingsLink(
                         label = stringResource(R.string.places_save_here),

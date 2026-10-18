@@ -1,5 +1,9 @@
 package com.karan.anuj.navigation
 
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
+import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -154,6 +158,16 @@ import com.karan.anuj.ui.backup.BackupNudge
 import com.karan.anuj.ui.dashboard.DashboardLinks
 import com.karan.anuj.ui.dashboard.DashboardScreen
 import com.karan.anuj.ui.guide.GuideScreen
+import com.karan.anuj.ui.guide.TOUR_PLACE_PLACES
+import com.karan.anuj.ui.guide.TOUR_PLACE_TRACK
+import com.karan.anuj.ui.guide.TOUR_PLACE_TRACKER
+import com.karan.anuj.ui.guide.TOUR_TARGET_ADD
+import com.karan.anuj.ui.guide.rememberTours
+import com.karan.anuj.ui.guide.rememberWelcomeTour
+import com.karan.anuj.core.ui.components.LocalTour
+import com.karan.anuj.core.ui.components.TourOverlay
+import com.karan.anuj.core.ui.components.TourState
+import com.karan.anuj.core.ui.components.tourTarget
 import com.karan.anuj.ui.history.HistoryScreen
 import com.karan.anuj.ui.home.AppMenuButton
 import com.karan.anuj.ui.home.HomeLinks
@@ -265,6 +279,11 @@ fun AnujApp(
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
+
+    /** The guided tour, shared with every screen so each can mark what it points at. */
+    val tour = remember { TourState() }
+    val tours = rememberTours()
+    val welcomeTour = rememberWelcomeTour(tours)
     val currentDestination = backStackEntry?.destination
 
     /** One host for the whole app, so an "Undo" message looks and sits the same on every screen. */
@@ -314,6 +333,32 @@ fun AnujApp(
     LifecycleStartEffect(Unit) {
         onForeground()
         onStopOrDispose {}
+    }
+
+    /** The first time the app opens it offers the tour once, in a message that leaves the screen free to use. */
+    val context = LocalContext.current
+    val tourOffer = stringResource(R.string.tour_offer)
+    val tourStart = stringResource(R.string.tour_offer_start)
+    LaunchedEffect(Unit) {
+        val memory = context.getSharedPreferences(TOUR_MEMORY, Context.MODE_PRIVATE)
+        if (!memory.getBoolean(TOUR_OFFERED, false)) {
+            memory.edit().putBoolean(TOUR_OFFERED, true).apply()
+            delay(TOUR_OFFER_DELAY_MILLIS)
+            val answer = snackbar.showSnackbar(tourOffer, tourStart, withDismissAction = true, duration = SnackbarDuration.Long)
+            if (answer == SnackbarResult.ActionPerformed) tour.start(welcomeTour)
+        }
+    }
+
+    /** Where a tour stop asks to go, turned into this app's routes. */
+    val tourPlace: (String) -> Unit = { place ->
+        when {
+            place.startsWith(TAB_PREFIX) ->
+                TopLevelDestination.entries.firstOrNull { TAB_PREFIX + it.name == place }?.let { navController.switchTab(it.route) }
+            place == TOUR_PLACE_PLACES -> navController.navigate(SettingsSection.PLACES.route) { launchSingleTop = true }
+            place == TOUR_PLACE_TRACK -> navController.navigate(Routes.TRACK) { launchSingleTop = true }
+            place.startsWith(TOUR_PLACE_TRACKER) ->
+                Tracker.named(place.removePrefix(TOUR_PLACE_TRACKER))?.let { openTracker(it, LocalDate.now()) }
+        }
     }
 
     /** In a test copy's last days, each time it is opened it says when it stops and offers the way to a backup. */
@@ -392,6 +437,8 @@ fun AnujApp(
      * On a pushed screen a swipe from the edge goes back instead, so there
      * the menu only closes by a swipe.
      */
+    CompositionLocalProvider(LocalTour provides tour) {
+    Box(modifier = Modifier.fillMaxSize()) {
     ModalNavigationDrawer(
         drawerState = drawer,
         gesturesEnabled = onTab || drawer.isOpen,
@@ -428,6 +475,7 @@ fun AnujApp(
                             if (index == TopLevelDestination.entries.size / 2) AddInBar(onClick = { adding = true })
                             val open = currentDestination?.hierarchy?.any { it.route == destination.route } == true
                             CompactNavItem(
+                                modifier = Modifier.tourTarget(TAB_PREFIX + destination.name),
                                 selected = open,
                                 onClick = { if (open) thumbCalls++ else navController.switchTab(destination.route) },
                                 icon = { Icon(destination.icon, contentDescription = null) },
@@ -507,7 +555,7 @@ fun AnujApp(
                         }
 
                         composable(Routes.GUIDE) {
-                            GuideScreen(onBack = navController::popBackStack)
+                            GuideScreen(onBack = navController::popBackStack, onTour = { key -> tours[key]?.let(tour::start) })
                         }
                         composable(Routes.MEDITATION) {
                             MeditationScreen(onBack = navController::popBackStack)
@@ -680,7 +728,27 @@ fun AnujApp(
             BackupNudge(snackbar = snackbar, onOpenBackup = { navController.navigate(SettingsSection.BACKUP.route) })
         }
     }
+
+    /** The tour lies over everything, the bars and the side menu too; back ends it. */
+    BackHandler(enabled = tour.tour != null) { tour.stop() }
+    TourOverlay(
+        state = tour,
+        onPlace = tourPlace,
+        nextLabel = stringResource(R.string.tour_next),
+        doneLabel = stringResource(R.string.tour_done),
+        backLabel = stringResource(R.string.tour_back),
+        notNowLabel = stringResource(R.string.tour_not_now),
+        skipLabel = stringResource(R.string.tour_skip),
+        stepOf = { at, of -> context.getString(R.string.tour_step_of, at, of) },
+    )
+    }
+    }
 }
+
+private const val TOUR_MEMORY = "tour"
+private const val TOUR_OFFERED = "offered"
+private const val TOUR_OFFER_DELAY_MILLIS = 1_500L
+private const val TAB_PREFIX = "tab."
 
 private const val SCREEN_CHANGE_MILLIS = 180
 private val CopyDayFormat = DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH)
@@ -768,6 +836,7 @@ private fun AddInBar(onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
+            .tourTarget(TOUR_TARGET_ADD)
             .padding(horizontal = ChipSpacing)
             .size(AddInBarSize)
             .shadow(4.dp, CircleShape)

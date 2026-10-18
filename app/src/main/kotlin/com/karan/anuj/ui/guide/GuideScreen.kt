@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,6 +23,9 @@ import com.karan.anuj.core.ui.components.OneHandColumn
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SectionTitle
+import com.karan.anuj.core.ui.components.SettingsGroup
+import com.karan.anuj.core.ui.components.SettingsLink
+import com.karan.anuj.core.ui.components.SettingsRule
 
 /** One part of the guide: a heading and its steps, in the order they are done. */
 private enum class GuidePart(@StringRes val title: Int, @ArrayRes val steps: Int) {
@@ -34,13 +39,26 @@ private enum class GuidePart(@StringRes val title: Int, @ArrayRes val steps: Int
 private val StepNumberWidth = 28.dp
 
 /**
- * How to use the app, as short numbered steps for each of its areas. It is
- * only read: every step names what to tap, in the words the screens use, so
- * a step that stops matching its screen is a mistake to fix here.
+ * How to use the app: a guided tour for each part at the top, then short
+ * numbered steps for each of its areas. Every step names what to tap, in
+ * the words the screens use, so a step that stops matching its screen is a
+ * mistake to fix here.
  */
 @Composable
-fun GuideScreen(onBack: () -> Unit) {
+fun GuideScreen(onBack: () -> Unit, onTour: (TourKey) -> Unit) {
     OneHandColumn(title = stringResource(R.string.guide_title), onBack = onBack) {
+        /** The tours first: each walks through its part on the screen itself. */
+        SettingsGroup(stringResource(R.string.tour_show_me), note = stringResource(R.string.tour_show_me_note)) {
+            TourKey.entries.forEachIndexed { index, key ->
+                if (index > 0) SettingsRule()
+                SettingsLink(
+                    label = stringResource(key.title),
+                    value = null,
+                    onClick = { onTour(key) },
+                    icon = Icons.Filled.PlayCircle,
+                )
+            }
+        }
         SectionTitle(stringResource(R.string.guide_which))
         Text(
             stringResource(R.string.guide_which_body),

@@ -21,7 +21,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import androidx.compose.ui.Modifier
 import com.karan.anuj.R
+import com.karan.anuj.core.ui.components.tourTarget
 import com.karan.anuj.core.domain.reminder.SyncRemindersUseCase
 import com.karan.anuj.core.domain.track.DeleteTrackEntryUseCase
 import com.karan.anuj.core.domain.track.ObserveTrackedDaysUseCase
@@ -347,6 +349,7 @@ fun TrackScreen(onBack: () -> Unit, onOpen: (Tracker, LocalDate) -> Unit, viewMo
                 onClick = { onOpen(span.tracker, picked) },
                 icon = words.icon,
                 progress = day.summary.shareOf(goals.goalOf(span.tracker)),
+                modifier = Modifier.tourTarget("track.${span.tracker.key}"),
             )
         }
     }
