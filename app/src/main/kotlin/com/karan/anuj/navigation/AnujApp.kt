@@ -8,6 +8,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -692,7 +697,17 @@ private class SideLine(val icon: ImageVector, @StringRes val label: Int, val go:
 private fun SideMenu(name: String, closings: Int, places: List<SideLine>, settings: List<SideLine>, onPick: (SideLine) -> Unit) {
     /** Three quarters of the screen at most, so the screen it came over stays in view beside it. */
     val width = (LocalConfiguration.current.screenWidthDp.dp * SIDE_MENU_SHARE).coerceAtMost(SideMenuMostWidth)
-    ModalDrawerSheet(modifier = Modifier.width(width)) {
+    /**
+     * The sheet stops at the status bar above and at the navigation buttons
+     * (or the gesture line) below, instead of running under them to the
+     * phone's edges; the bars keep their own background.
+     */
+    ModalDrawerSheet(
+        modifier = Modifier
+            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Vertical))
+            .width(width),
+        windowInsets = WindowInsets(0),
+    ) {
         /** Made afresh after each closing, so the menu opens at the height the screens were last left at. */
         key(closings) {
             val pull = rememberThumbPull()
