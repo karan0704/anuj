@@ -48,6 +48,7 @@ This file is the hand-over between sessions and between coding tools. It holds w
 * If the build fails with "Could not find class file for ..." after a class was deleted, the generated Hilt code is stale: run `./gradlew :core:domain:clean :app:clean` and build again.
 
 ## Git
+* **A change he will try on the phone is committed only after he says it works** (2026-10-19): build, install, give "What to check", wait for his OK, then commit with his fixes folded in. A passing check is not enough.
 * One branch per phase or piece of work, stacked pull requests, nothing committed to `main`. Commit format is in `commit-format.md`; no AI attribution lines.
 * The pull requests are open and stacked in this order, none merged yet: #1 `phase-0-foundation`, #2 `phase-1-tasks`, #3 `phase-2-reminders`, #4 `quality-checks`, #5 `phase-4-voice`, #6 `ui-refresh`. New work branches from `ui-refresh`.
 

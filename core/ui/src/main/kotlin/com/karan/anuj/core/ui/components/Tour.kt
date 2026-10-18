@@ -55,6 +55,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -202,8 +209,21 @@ class TourState {
         }
     }
 
+    /**
+     * One stop back, or further: a stop whose control was in a sheet that has
+     * since closed cannot be shown again, so Back goes on to the last stop
+     * that can (one that opens its own screen, points at nothing, or whose
+     * control is still on the screen), which brings that screen back.
+     */
     fun back() {
-        if (index > 0) index--
+        val running = tour ?: return
+        var to = index - 1
+        while (to > 0) {
+            val stop = running.steps[to]
+            if (stop.target == null || stop.place != null || targets.containsKey(stop.target)) break
+            to--
+        }
+        if (to >= 0) index = to
     }
 
     fun stop() {
@@ -371,18 +391,27 @@ private fun TourLayer(state: TourState, layer: Int) {
             Blocker(Rect(0f, 0f, width, height))
         }
 
-        /** The card goes to the half of the window the hole is not in. */
-        val holeInTop = found != null && found.center.y < height / 2f
-        Box(
-            contentAlignment = when {
-                found == null -> Alignment.Center
-                holeInTop -> Alignment.BottomCenter
-                else -> Alignment.TopCenter
-            },
-            modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(ScreenPadding),
-        ) {
-            if (found == null && step.target != null && !waited) return@Box
-            AnimatedContent(
+        if (found == null && step.target != null && !waited) return@BoxWithConstraints
+        val density = LocalDensity.current
+        val direction = LocalLayoutDirection.current
+        val safe = WindowInsets.safeDrawing
+        val edge = with(density) { ScreenPadding.toPx() }
+        val room = Rect(
+            safe.getLeft(density, direction) + edge,
+            safe.getTop(density) + edge,
+            width - safe.getRight(density, direction) - edge,
+            height - safe.getBottom(density) - edge,
+        )
+        val gap = with(density) { RowGap.toPx() }
+        val widest = with(density) { CardWidest.roundToPx() }
+
+        /**
+         * The card never covers the highlighted control: it goes under it if
+         * it fits there, else over it, else beside it on the wider side (the
+         * phone held sideways), and scrolls inside when even that is short.
+         */
+        Layout(
+            content = { AnimatedContent(
                 targetState = state.index,
                 transitionSpec = {
                     (scaleIn(spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow), initialScale = 0.8f) + fadeIn(tween(150))) togetherWith
@@ -409,7 +438,40 @@ private fun TourLayer(state: TourState, layer: Int) {
                     onPositive = state::next,
                     positiveEnabled = !waits,
                 )
+            } },
+            modifier = Modifier.fillMaxSize(),
+        ) { measurables, _ ->
+            val card = measurables.first()
+            val roomWidth = room.width.roundToInt().coerceAtLeast(0)
+            val roomHeight = room.height.roundToInt().coerceAtLeast(0)
+            fun measure(maxWidth: Int, maxHeight: Int) =
+                card.measure(Constraints(maxWidth = maxWidth.coerceIn(0, widest), maxHeight = maxHeight.coerceAtLeast(0)))
+            val hole = found
+            val (placeable, at) = if (hole == null) {
+                val c = measure(roomWidth, roomHeight)
+                c to IntOffset((room.center.x - c.width / 2f).roundToInt(), (room.center.y - c.height / 2f).roundToInt())
+            } else {
+                val below = (room.bottom - hole.bottom - gap).roundToInt()
+                val above = (hole.top - gap - room.top).roundToInt()
+                val right = (room.right - hole.right - gap).roundToInt()
+                val left = (hole.left - gap - room.left).roundToInt()
+                val full = measure(roomWidth, roomHeight)
+                fun xUnder(w: Int) = (hole.center.x - w / 2f).coerceIn(room.left, (room.right - w).coerceAtLeast(room.left)).roundToInt()
+                fun yBeside(h: Int) = (hole.center.y - h / 2f).coerceIn(room.top, (room.bottom - h).coerceAtLeast(room.top)).roundToInt()
+                when {
+                    full.height <= below -> full to IntOffset(xUnder(full.width), (hole.bottom + gap).roundToInt())
+                    full.height <= above -> full to IntOffset(xUnder(full.width), (hole.top - gap).roundToInt() - full.height)
+                    maxOf(right, left) >= roomWidth / 3 -> {
+                        val onRight = right >= left
+                        val c = measure(if (onRight) right else left, roomHeight)
+                        val x = if (onRight) (hole.right + gap).roundToInt() else (hole.left - gap).roundToInt() - c.width
+                        c to IntOffset(x, yBeside(c.height))
+                    }
+                    below >= above -> measure(roomWidth, below).let { it to IntOffset(xUnder(it.width), (hole.bottom + gap).roundToInt()) }
+                    else -> measure(roomWidth, above).let { it to IntOffset(xUnder(it.width), (hole.top - gap).roundToInt() - it.height) }
+                }
             }
+            layout(width.roundToInt(), height.roundToInt()) { placeable.place(at) }
         }
     }
 }
@@ -455,7 +517,7 @@ private fun TipCard(
         shadowElevation = 12.dp,
         modifier = Modifier.widthIn(max = CardWidest).fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(RowGap)) {
+        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(RowGap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TourCat(hops = index)
                 Spacer(Modifier.width(RowGap))
