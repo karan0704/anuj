@@ -146,7 +146,7 @@ internal class ChaiActs(private val chai: Chai) {
             ball.on = true
             ball.x = chai.x + side * BALL_START
             ball.speed = -side * 3.2f
-            sounds.effect(ChaiEffect.ROLL)
+            sounds.effect(ChaiEffect.JINGLE)
             chai.look = { Offset(ball.x, FLOOR - 10) }
             chai.faceToward(ball.x)
             startle()
@@ -172,8 +172,7 @@ internal class ChaiActs(private val chai: Chai) {
             }
             chai.to(Positions.CROUCH, 160)
             ball.speed = chai.facing * rand(2.5f, 5f)
-            sounds.effect(ChaiEffect.BAT)
-            sounds.effect(ChaiEffect.ROLL)
+            sounds.effect(ChaiEffect.JINGLE)
             sounds.voice(listOf(ChaiClip.CHIRP1, ChaiClip.CHIRP3), 0.2f, 0.5f)
             chai.waitFor(300, 600)
             // A couple of paw bats while chasing it.
@@ -184,8 +183,7 @@ internal class ChaiActs(private val chai: Chai) {
             chai.to(mapOf(Part.NEAR_FRONT_X to 36f, Part.NEAR_FRONT_H to 30f, Part.EAR to 0.35f), 140)
             chai.to(mapOf(Part.NEAR_FRONT_X to 32f, Part.NEAR_FRONT_H to 0f), 110)
             ball.speed = chai.facing * rand(1.5f, 3.5f)
-            sounds.effect(ChaiEffect.BAT)
-            sounds.effect(ChaiEffect.ROLL)
+            sounds.effect(ChaiEffect.JINGLE)
             delay(400)
             // Now and then it rolls too far: a short cross look, ears back, a flick of the tail.
             if (Random.nextFloat() < 0.3f) {
@@ -206,7 +204,6 @@ internal class ChaiActs(private val chai: Chai) {
         chai.to(mapOf(Part.PAW to 1f, Part.HEAD_DY to -12f, Part.HEAD_A to 0.18f, Part.EYE to 0.35f, Part.SMILE to 0.4f), 500)
         repeat(4 + Random.nextInt(4)) {
             chai.to(mapOf(Part.HEAD_A to 0.28f, Part.HEAD_DY to -10f), 170)
-            sounds.effect(ChaiEffect.LICK)
             chai.to(mapOf(Part.HEAD_A to 0.14f, Part.HEAD_DY to -13f), 170)
         }
         // A wipe over the ear.
@@ -224,7 +221,6 @@ internal class ChaiActs(private val chai: Chai) {
         chai.to(Positions.SCRATCH, 500)
         repeat(8 + Random.nextInt(6)) { i ->
             chai.to(mapOf(Part.NEAR_BACK_H to if (i % 2 == 0) 56f else 46f, Part.NEAR_BACK_X to if (i % 2 == 0) 48f else 42f), 60)
-            if (i % 2 == 0) sounds.effect(ChaiEffect.STEP)
         }
         chai.to(Positions.SIT + mapOf(Part.EYE to 1f, Part.SMILE to 0f), 500)
         shake()
@@ -241,11 +237,12 @@ internal class ChaiActs(private val chai: Chai) {
         chai.to(Positions.SIT, 700)
     }
 
-    /** A big yawn: mouth wide, eyes shut, ears back, then a little smack. */
+    /** A big, silent yawn: mouth wide, eyes shut, ears back; now and then a small squeak as it closes. */
     private suspend fun yawn() {
-        sounds.effect(ChaiEffect.YAWN)
         chai.to(mapOf(Part.MOUTH to 1f, Part.EYE to 0f, Part.EAR to 0.5f, Part.WHISKER to -0.6f, Part.HEAD_A to -0.12f), 500)
-        delay(900)
+        delay(800)
+        if (Random.nextFloat() < 0.5f) sounds.effect(ChaiEffect.SQUEAK)
+        delay(100)
         chai.to(mapOf(Part.MOUTH to 0f, Part.EYE to 1f, Part.EAR to 0f, Part.WHISKER to 0f, Part.HEAD_A to 0f), 400)
     }
 
@@ -359,7 +356,6 @@ internal class ChaiActs(private val chai: Chai) {
         repeat(1 + Random.nextInt(2)) {
             chai.faceToward(fly.x)
             chai.to(Positions.REAR, 280)
-            sounds.effect(ChaiEffect.SWISH)
             chai.to(mapOf(Part.NEAR_FRONT_H to 64f, Part.NEAR_FRONT_X to 26f), 140)
             chai.to(Positions.SIT, 380)
             chai.waitFor(900, 1600)

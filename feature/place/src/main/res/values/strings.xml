@@ -65,4 +65,16 @@
     <string name="task_place_when_leave">Before I leave</string>
     <string name="task_place_arrive_note">The task is brought up a few minutes after you arrive, not when you only pass by.</string>
     <string name="task_place_leave_note">Tick the steps before going out. If you leave with one still open, you are told which. The ticks stay until you are back and settled.</string>
+    <string name="map_offline_note">The map you look at is kept on this phone, so it opens without the internet.</string>
+    <string name="map_downloading">Saving this area: %1$d%%</string>
+    <string name="map_downloaded">This area is saved on the phone.</string>
+    <string name="map_too_big">This area is too big to save at once. Zoom in to save a smaller one.</string>
+    <string name="map_failed">The area could not be saved. Check the internet and try again.</string>
+    <string name="map_download_area">Download this area</string>
+    <string name="map_saved_areas">Map areas on this phone</string>
+    <string name="map_area">Map area</string>
+    <string name="map_area_size">%1$d MB · tap to remove</string>
+    <string name="map_area_partial">%1$d MB, not finished · tap to remove</string>
+    <string name="map_space">Map kept from browsing</string>
+    <string name="map_megabytes">%1$d MB</string>
 </resources>

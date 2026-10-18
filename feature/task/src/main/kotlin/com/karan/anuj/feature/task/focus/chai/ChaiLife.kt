@@ -23,8 +23,13 @@ import kotlinx.coroutines.delay
 /** The sounds Chai can make with its voice; each is a clip in `res/raw`. */
 internal enum class ChaiClip { CHIRP1, CHIRP2, CHIRP3, PURR }
 
-/** The sounds of Chai moving and playing; each is a clip in `res/raw`. */
-internal enum class ChaiEffect { STEP, LAND, BAT, ROLL, SWISH, YAWN, LICK, SNIFF }
+/**
+ * The sounds around Chai, each a real recording in `res/raw` (BigSoundBank,
+ * CC0): the bell inside the yarn ball, a sniff, the small squeak at the end
+ * of a yawn. A cat walks, lands and washes almost without a sound, so those
+ * stay silent.
+ */
+internal enum class ChaiEffect { JINGLE, SNIFF, SQUEAK }
 
 /** Where Chai's sounds go: the voice now and then, by chance; the effects whenever sounds are on. */
 internal interface ChaiSounds {
@@ -239,11 +244,8 @@ internal class Chai(val sounds: ChaiSounds) {
         val before = walkPhase
         walkPhase += minOf(abs(dx), v) * stance / stride
         val s = walkPhase
-        // A paw sound and a small sway of the belly each time a foot comes down, which is where its cycle starts again.
-        if (floatArrayOf(0.75f, 0.25f, 0.5f, 0f).any { (before + it).toInt() != (s + it).toInt() }) {
-            sounds.effect(ChaiEffect.STEP)
-            jolt(STEP_JOLT * w.speed)
-        }
+        // A small sway of the belly each time a foot comes down, which is where its cycle starts again.
+        if (floatArrayOf(0.75f, 0.25f, 0.5f, 0f).any { (before + it).toInt() != (s + it).toInt() }) jolt(STEP_JOLT * w.speed)
         fun legAt(offset: Float, base: Float): Pair<Float, Float> {
             val ph = (s + offset) % 1f
             if (ph < stance) return base + stride * (0.5f - ph / stance) to 0f
@@ -286,7 +288,6 @@ internal class Chai(val sounds: ChaiSounds) {
             setNow(mapOf(Part.STRETCH to -(hop.height / 50f).coerceIn(0.15f, 0.6f)))
             goal[Part.STRETCH.ordinal] = 0f
             jolt(LAND_JOLT * (hop.height / 30f).coerceIn(0.4f, 1.5f))
-            sounds.effect(ChaiEffect.LAND)
             hop.done.complete(Unit)
         }
     }

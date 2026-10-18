@@ -55,6 +55,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     /** Google's location service. It is tried first; the phone's own GPS is the fallback, so the app also works without it. */
     implementation(libs.play.services.location)
+    /** The Places map: MapLibre draws OpenFreeMap's OpenStreetMap map and keeps areas for offline use; OkHttp is set to name the app and keep to 4 connections. */
+    implementation(libs.maplibre.android)
+    implementation(libs.okhttp)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

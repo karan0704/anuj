@@ -15,17 +15,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -33,6 +38,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.karan.anuj.core.domain.place.LocationFix
+import com.karan.anuj.core.domain.place.LocationSource
 import com.karan.anuj.core.domain.place.Place
 import com.karan.anuj.core.domain.place.PlaceActions
 import com.karan.anuj.core.domain.place.PlaceId
@@ -57,10 +64,12 @@ import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.feature.place.R
 import com.karan.anuj.feature.place.platform.PlaceRunner
 import dagger.hilt.android.lifecycle.HiltViewModel
+import org.maplibre.android.maps.MapLibreMap
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -92,7 +101,13 @@ class PlacesViewModel @Inject constructor(
     private val actions: PlaceActions,
     private val track: TrackPlacesUseCase,
     private val runner: PlaceRunner,
+    private val location: LocationSource,
 ) : ViewModel() {
+
+    private val _here = MutableStateFlow<LocationFix?>(null)
+
+    /** Where the phone is, for the map; read each time the screen comes back. */
+    val here: StateFlow<LocationFix?> = _here.asStateFlow()
 
     private data class Phone(val allowed: Boolean, val allowedClosed: Boolean, val message: PlaceMessage? = null)
 
@@ -108,6 +123,13 @@ class PlacesViewModel @Inject constructor(
     fun refreshPermissions() {
         phone.update { it.copy(allowed = runner.permitted, allowedClosed = runner.permittedInBackground) }
         runner.launch { runner.refreshSchedule() }
+        locate()
+    }
+
+    /** Asks for the phone's position for the map; nothing happens until location is allowed. */
+    fun locate() {
+        if (!runner.permitted) return
+        runner.launch { location.current()?.let { _here.value = it } }
     }
 
     fun update(change: (PlaceSettings) -> PlaceSettings) {
@@ -151,7 +173,7 @@ class PlacesViewModel @Inject constructor(
 }
 
 /** Which sheet is open. A place's id is kept as text so the choice survives rotation. */
-private enum class PlacesSheet { NONE, SAVE_HERE, EDIT, RADIUS, NOTICE_MINUTES, NOTICE_VISITS, SETTLE, TRY }
+private enum class PlacesSheet { NONE, SAVE_HERE, EDIT, RADIUS, NOTICE_MINUTES, NOTICE_VISITS, SETTLE, TRY, MAP_SPACE }
 
 @StringRes
 private fun PlaceKind.label(): Int = when (this) {
@@ -179,6 +201,11 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
         editingId = null
     }
     val settings = state.settings
+    val here by viewModel.here.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val mapStore = remember { PlaceMapStore.getOrNull(context) }
+    var keptMegabytes by remember { mutableStateOf(mapStore?.keptMegabytes() ?: PlaceMapStore.DEFAULT_KEPT_MB) }
+    val dark = MaterialTheme.colorScheme.surface.luminance() < HALF_BRIGHT
 
     LifecycleResumeEffect(Unit) {
         viewModel.refreshPermissions()
@@ -197,6 +224,15 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
         title = stringResource(R.string.places_title),
         onBack = onBack,
     ) {
+        if (mapStore != null) MapPart(
+            store = mapStore,
+            places = state.places,
+            here = here,
+            radiusMeters = settings.radiusMeters,
+            dark = dark,
+            keptMegabytes = keptMegabytes,
+            onOpenSpace = { sheet = PlacesSheet.MAP_SPACE },
+        )
         SwitchRow(
             label = stringResource(R.string.places_enable),
             detail = stringResource(R.string.places_enable_detail),
@@ -335,6 +371,12 @@ fun PlacesScreen(onBack: () -> Unit, viewModel: PlacesViewModel = hiltViewModel(
         PlacesSheet.SETTLE -> NumberSheet(
             R.string.places_settle, PlaceSettings.SETTLE_MINUTES_CHOICES, settings.settleMinutes, R.string.places_minutes, close,
         ) { value -> viewModel.update { it.copy(settleMinutes = value) } }
+        PlacesSheet.MAP_SPACE -> NumberSheet(
+            R.string.map_space, PlaceMapStore.KEPT_CHOICES, keptMegabytes, R.string.map_megabytes, close,
+        ) { value ->
+            keptMegabytes = value
+            mapStore?.setKeptMegabytes(value)
+        }
     }
 }
 
@@ -508,3 +550,70 @@ private fun NumberSheet(
         )
     }
 }
+
+/**
+ * The map and what goes with it: the line saying how it is kept, "Download
+ * this area", the areas kept on the phone, and how much is kept from browsing.
+ */
+@Composable
+private fun MapPart(
+    store: PlaceMapStore,
+    places: List<Place>,
+    here: LocationFix?,
+    radiusMeters: Int,
+    dark: Boolean,
+    keptMegabytes: Int,
+    onOpenSpace: () -> Unit,
+) {
+    val mapStore = store
+    var shownMap by remember { mutableStateOf<MapLibreMap?>(null) }
+    var areas by remember { mutableStateOf<List<SavedArea>>(emptyList()) }
+    var download by remember { mutableStateOf<AreaDownload?>(null) }
+    LaunchedEffect(Unit) { mapStore.areas { areas = it } }
+    PlaceMap(places = places, here = here, radiusMeters = radiusMeters, onMap = { shownMap = it })
+    Text(
+        stringResource(
+            when (val now = download) {
+                null -> R.string.map_offline_note
+                is AreaDownload.Going -> R.string.map_downloading
+                AreaDownload.Finished -> R.string.map_downloaded
+                AreaDownload.TooBig -> R.string.map_too_big
+                is AreaDownload.Failed -> R.string.map_failed
+            },
+            ((download as? AreaDownload.Going)?.done ?: 0f).times(PERCENT).toInt(),
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = ScreenPadding, vertical = TextGap),
+    )
+    ActionLine(
+        text = stringResource(R.string.map_download_area),
+        onClick = {
+            val map = shownMap ?: return@ActionLine
+            download = AreaDownload.Going(0f)
+            mapStore.download(map.projection.visibleRegion.latLngBounds, map.cameraPosition.zoom, dark) { progress ->
+                download = progress
+                if (progress !is AreaDownload.Going) mapStore.areas { areas = it }
+            }
+        },
+        icon = Icons.Filled.Download,
+        modifier = Modifier.padding(horizontal = RowGap),
+    )
+    if (areas.isNotEmpty()) {
+        SectionTitle(stringResource(R.string.map_saved_areas))
+        areas.forEach { area ->
+            FieldRow(
+                label = stringResource(if (area.complete) R.string.map_area_size else R.string.map_area_partial, area.bytes / BYTES_PER_MB),
+                value = area.name.ifBlank { stringResource(R.string.map_area) },
+                onClick = { mapStore.remove(area.id) { mapStore.areas { areas = it } } },
+                valueFirst = true,
+                icon = Icons.Filled.Delete,
+            )
+        }
+    }
+    FieldRow(stringResource(R.string.map_space), stringResource(R.string.map_megabytes, keptMegabytes), onOpenSpace)
+}
+
+private const val HALF_BRIGHT = 0.5f
+private const val PERCENT = 100
+private const val BYTES_PER_MB = 1024L * 1024

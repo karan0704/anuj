@@ -35,8 +35,8 @@ import kotlin.random.Random
  * Chai, the orange cartoon cat, in a small room of its own: a body double
  * for focus. It keeps itself busy, gets calmer and sleepier as the focus time
  * goes on, and never asks for attention. Its sounds are soft and follow
- * [sound]: Off keeps it silent, Rare plays its steps and play sounds quietly
- * and its voice seldom. The room is wider than the box and follows Chai; a
+ * [sound]: Off keeps it silent, Rare plays the sounds around it quietly and
+ * its voice seldom. The room is wider than the box and follows Chai; a
  * sideways drag looks around.
  */
 @Composable
@@ -124,26 +124,21 @@ private class ChaiVoice(context: Context) {
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
         .build()
 
+    /** Each voice sound and effect has one or more takes; one is picked at random each time. */
     private val ids = ChaiClip.entries.associateWith { clip ->
-        val raw = when (clip) {
-            ChaiClip.CHIRP1 -> R.raw.chai_chirp1
-            ChaiClip.CHIRP2 -> R.raw.chai_chirp2
-            ChaiClip.CHIRP3 -> R.raw.chai_chirp3
-            ChaiClip.PURR -> R.raw.chai_purr
-        }
-        pool.load(context, raw, 1)
+        when (clip) {
+            ChaiClip.CHIRP1 -> listOf(R.raw.chai_chirp1)
+            ChaiClip.CHIRP2 -> listOf(R.raw.chai_chirp2)
+            ChaiClip.CHIRP3 -> listOf(R.raw.chai_chirp3)
+            ChaiClip.PURR -> listOf(R.raw.chai_purr, R.raw.chai_purr2, R.raw.chai_purr3)
+        }.map { pool.load(context, it, 1) }
     }
 
     private val effects = ChaiEffect.entries.associateWith { effect ->
         when (effect) {
-            ChaiEffect.STEP -> listOf(R.raw.chai_step1, R.raw.chai_step2, R.raw.chai_step3)
-            ChaiEffect.LAND -> listOf(R.raw.chai_land)
-            ChaiEffect.BAT -> listOf(R.raw.chai_bat)
-            ChaiEffect.ROLL -> listOf(R.raw.chai_roll)
-            ChaiEffect.SWISH -> listOf(R.raw.chai_swish)
-            ChaiEffect.YAWN -> listOf(R.raw.chai_yawn)
-            ChaiEffect.LICK -> listOf(R.raw.chai_lick1, R.raw.chai_lick2)
-            ChaiEffect.SNIFF -> listOf(R.raw.chai_sniff)
+            ChaiEffect.JINGLE -> listOf(R.raw.chai_jingle1, R.raw.chai_jingle2, R.raw.chai_jingle3)
+            ChaiEffect.SNIFF -> listOf(R.raw.chai_sniff1, R.raw.chai_sniff2)
+            ChaiEffect.SQUEAK -> listOf(R.raw.chai_squeak)
         }.map { pool.load(context, it, 1) }
     }
 
@@ -151,13 +146,13 @@ private class ChaiVoice(context: Context) {
     private var wingsPlaying = 0
 
     fun play(clip: ChaiClip) {
-        ids[clip]?.let { pool.play(it, VOLUME, VOLUME, 1, 0, 1f) }
+        ids[clip]?.randomOrNull()?.let { pool.play(it, VOLUME, VOLUME, 1, 0, 1f) }
     }
 
     /** An effect, a little different each time: one of its takes, its pitch varied slightly. */
     fun play(effect: ChaiEffect, quiet: Boolean) {
         val take = effects[effect]?.randomOrNull() ?: return
-        val loud = (if (effect == ChaiEffect.STEP) STEP_VOLUME else EFFECT_VOLUME) * if (quiet) QUIET else 1f
+        val loud = EFFECT_VOLUME * if (quiet) QUIET else 1f
         pool.play(take, loud, loud, 0, 0, Random.nextDouble(LOWEST_PITCH, HIGHEST_PITCH).toFloat())
     }
 
@@ -176,9 +171,8 @@ private class ChaiVoice(context: Context) {
     private companion object {
         const val MAX_STREAMS = 4
         const val VOLUME = 0.35f
-        const val STEP_VOLUME = 0.22f
         const val EFFECT_VOLUME = 0.4f
-        const val WINGS_VOLUME = 0.18f
+        const val WINGS_VOLUME = 0.1f
         const val QUIET = 0.6f
         const val LOWEST_PITCH = 0.92
         const val HIGHEST_PITCH = 1.08
