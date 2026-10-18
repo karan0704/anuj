@@ -1,6 +1,7 @@
 package com.karan.anuj.feature.place.settings
 
 import android.content.Context
+import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.PI
@@ -57,7 +58,14 @@ class PlaceMapStore private constructor(private val context: Context) {
         val client = OkHttpClient.Builder()
             .dispatcher(dispatcher)
             .addInterceptor { chain ->
-                chain.proceed(chain.request().newBuilder().header("User-Agent", "Anuj/$version (${context.packageName}; Android)").build())
+                val request = chain.request().newBuilder().header("User-Agent", "Anuj/$version (${context.packageName}; Android)").build()
+                // A network blocked for the app (MIUI's data restriction, a firewall) is a SecurityException,
+                // which OkHttp does not catch; as an IOException the map just shows what it kept.
+                try {
+                    chain.proceed(request)
+                } catch (blocked: SecurityException) {
+                    throw IOException(blocked)
+                }
             }
             .build()
         HttpRequestUtil.setOkHttpClient(client)

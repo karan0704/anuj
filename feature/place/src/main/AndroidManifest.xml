@@ -12,6 +12,12 @@
     <!-- Lets the check run while the app is closed. Asked for separately, and places still work without it whenever the app is opened. -->
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 
+    <!--
+        The one use of the internet in the app: the Places map loads its tiles
+        and saves areas for offline use. Everything else stays on the phone.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <uses-feature
         android:name="android.hardware.location.gps"
         android:required="false" />

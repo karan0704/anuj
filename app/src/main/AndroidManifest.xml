@@ -28,16 +28,6 @@
         android:required="false" />
 
     <!--
-        The app never goes online. The library that reads text off a picture asks for the
-        internet only to send its maker usage figures; the reading itself is done on the
-        phone. Taking the permission out here keeps those figures, and everything else,
-        on the phone.
-    -->
-    <uses-permission
-        android:name="android.permission.INTERNET"
-        tools:node="remove" />
-
-    <!--
         allowBackup is off because the database is encrypted with a key that
         cannot leave this phone: a copy restored by Android onto another phone
         could not be opened. The app's own backup and restore replaces it.
