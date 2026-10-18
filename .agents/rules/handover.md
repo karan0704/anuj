@@ -2,7 +2,14 @@
 
 This file is the hand-over between sessions and between coding tools. It holds what would otherwise live only in one tool's private memory. Update it at the end of every session that changes the state below.
 
-## START HERE: State At The End Of 2026-10-18 (read this first)
+## START HERE: State At The End Of 2026-10-19 (read this first)
+* Branch `screen-text`, everything committed; last commit `db29933` (tour card placement and Back). Installed on the phone.
+* Done on 2026-10-19 (details in the dated entries below and in the vault log `Logs/October/2026-10-19.md`): Places map committed and its crash fixed (INTERNET for the map only); Places rebuilt (map with corner buttons, places with icons, settings behind a gear, close-up map in a place's sheet, map looks incl. OpenStreetMap, no Google); ButtonPair, wheel border, thumb-height and scrolling sheets, side menu inside the system bars; hands-on guide tours (Tour.kt) for tasks, notes, places, steps, sleep, water, screen text; knowledge graph fully rebuilt.
+* **Rules added today:** commit only after he checks on the phone; check every setting, menu and sheet against standard apps; panels stop at the system bars; tours never promise what a screen cannot do.
+* **Next, unless he says otherwise:** (1) his result of the tour on the phone (upright and sideways); (2) the critical focus bugs from 2026-10-18 (end sound vs quiet hours, boot receiver, elapsed time, blocked notifications, rename in notification, "Switch focus?"); (3) the standard check of the other settings pages and menus (Tasks and Notes menus and sheets first); (4) sleep and water entry editing.
+* Phone taps from adb are blocked by MIUI unless "USB debugging (Security settings)" is on; screenshots work.
+
+## State At The End Of 2026-10-18
 * Branch `screen-text`. Last commits of the day: `006b8ab` Chai in the app, `00e3a3f` settings like Discord + focus timer that keeps running, `cda226a` Chai's room scrolls, `3bde263` Chai expressions/fur/moves + focus ends when its task is done. `db0d28c` the Places map (MapLibre 11.13.5 + OpenFreeMap, offline areas) and Chai's real CC0 sounds: full check passed, installed on the phone.
 * **Everything built and not built is listed in the doc "Anuj: Built and Not Built (18 Oct 2026)": https://claude.ai/code/artifact/21627198-48c9-40a2-875c-ec6e8bf71535** (19 open items as tick boxes, 5 questions, 8 checks for the phone). A comment there asks whether the Tasks and Notes menus come first.
 * **His last instruction (2026-10-18, before sleeping): "Implement what is remaining, like what is critical bugs."** So next session builds the open items, critical bugs first, in this order unless he answers otherwise:
