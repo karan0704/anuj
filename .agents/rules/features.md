@@ -216,7 +216,7 @@ Each phase must end in an installable, usable app (see Phased Independent Testab
 | 4 | Voice | Area D | Hands-free: named assistant, voice notes, voice add | Built and tested on the computer; speech itself has not been run on a phone. Several items are open (see Phase 4 gaps) |
 | 5 | Place | Area E, plus leave-by alerts | Leaving-home list and location reminders | Part built (see Phase 5 status). The rules are tested on the computer; reading location on a phone has not been verified |
 | 6 | Scan and shopping | Areas F and G | Scan pages and receipts, shopping list, purchases, bills | Not started |
-| 7 | Phone use and focus | Area H | Phone-use nudges, focus mode, pick for me | Not started |
+| 7 | Phone use and focus | Area H | Phone-use nudges, focus mode, pick for me | Built 2026-10-23, unproven on the phone: app blocker (daily limit, set times, pause before opening, ask how long then lock, lock during focus; strict), eye rest, hyperfocus nudge, just 2 minutes, pick for me, focus sounds (noise made in code). Not built: per-app usage page, recorded sounds (rain, café) |
 | 8 | Visual | Area I (rest) | Calendar, timeline, widget, simple mode | Not started |
 | 9 | Motivation | Area J, plus mood and energy log | Streaks, companion, reviews, task breakdown | Not started |
 | 10 | Beyond the phone | Area L, emergency card, Health Connect | Watch, calendar sync, optional server | Not started |
@@ -249,6 +249,7 @@ Asked for by the developer after using the `ui-refresh` build on his phone. Each
 | T | Test copy | A build that stops opening after a set day, keeps its own date, opens only as it was signed, and warns five days before its end to take a backup | No | Built 2026-10-08 |
 | 1b | Tasks, second pass | The task page as fields with icons and a + dock; steps as a card, put in order by hand; a task put under another; an order for Later, which sits behind one line; notes and tags edited; several tasks finished at once; the add sheet with day, time and priority; search by tag; a place saved from a task. Across the app: the app's own bottom sheet, wheels that settle on a choice, no chips, actions as icons | Yes, to version 11 (`task.position`) | Built 2026-10-13; the timeline by length, an end to a repeat, a routine's past rounds and reorder of top-level tasks are not built |
 | 1c | Timeline, faults, buttons, sheets | The timeline drawn by each task's length with a "Now" line; eight faults fixed in Home, Tasks and Reminders; an icon beside the word on every main button; cards in sheets at the sheet's margin and the add sheet's fields as one card | No | Built 2026-10-14 |
+| AP | Appearance and grouped settings | Settings › Display renamed Appearance: theme picked from three small pictures of the app, colour sets as gradient dots, the home-screen icon picked from 9 (Classic and one per colour set, through activity-alias entries, `AppIconSwitcher`), all in place; the Settings root, Appearance, App lock and History and storage in grouped cards (`SettingsGroup`) | No | Built 2026-11-25, not yet seen on the phone, not committed |
 
 **What a phone can and cannot do, found on 2026-10-06**
 - **A force-stopped app cannot wake itself.** The developer's phone (Redmi Note 9 Pro Max, Android 12, MIUI 14) force-stopped the app on 2026-10-04 at 22:09, reason "LockScreenClean", and no reminder arrived until he opened it on 2026-10-06. Android deletes a stopped app's alarm and blocks its receivers, the restart one included, until the user opens it. The code was right; only the phone's settings prevent it, and the app can only say afterwards what was missed. Read it with `adb shell dumpsys activity exit-info com.karan.anuj`.
@@ -352,6 +353,12 @@ Every entry can carry a typed or voice note. Heart rate is typed in or imported 
 - **Adding a task by speaking to Gemini or Google Assistant.** Waits until after the last phase, with anything else that needs Google or the Play Store to verify the app (the developer's decision of 2026-10-06: no such feature is built or changed before then). Needs research first: the route is Google's App Actions, which as far as is known needs the app in the Play Console and offers a limited list of commands. Until then: the app's own assistant, sharing into the inbox (phase 6), or Google Calendar sync (phase 10).
 - **A phone app** (dialer, contacts, call log, export, merge duplicates, quick replies, flash on ring, flip to silence). Possible as the phone's default dialer, as a separate app. Call recording is blocked by Android for apps that are not part of the phone's system.
 - **A music app.** Possible and small, as a separate app.
+
+## Asked For On 2026-11-17, After The Play Release
+- **Weather, full build only.** Built after the Play release, never in the Play build (the Play build removes internet and location, and its Data safety form stays "no data leaves the phone"). Source: Open-Meteo (free, no account or key), coarse location only, refreshed at most once an hour.
+  - Home: a small line in the header, like `☁ 24° · Rain at 5 PM`; a tap shows today's hours.
+  - Agenda: a weather icon next to each day.
+  - Reminders, later still: "Take an umbrella" when rain is coming.
 
 ## Ideas Noted In The Vault, Not Scheduled
 
