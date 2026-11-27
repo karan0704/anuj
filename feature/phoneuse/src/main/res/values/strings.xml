@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guard_service_name">Anuj phone-use guard</string>
+    <string name="guard_service_description">Sees which app comes to the front, to lock the apps you chose in Anuj and to ask you to rest your eyes. It reads nothing on the screen.</string>
+
+    <string name="phone_use_title">Phone use</string>
+    <string name="guard_on">Phone-use guard is on</string>
+    <string name="guard_on_detail">Locks, pauses and eye rests work.</string>
+    <string name="guard_off">Turn on the phone-use guard</string>
+    <string name="guard_off_detail">Settings › Accessibility › Downloaded apps › Anuj phone-use guard. Nothing here works until it is on.</string>
+    <string name="guard_popups">Allow the lock screen to show</string>
+    <string name="guard_popups_detail">On Xiaomi phones: Other permissions › Display pop-up windows while running in the background, and turn on Autostart.</string>
+    <string name="guard_note">The guard sees only which app is open. It reads nothing on the screen.</string>
+
+    <string name="phone_use_intro">Add the apps you want to use less. Each app gets its own rules. Every other app stays free.</string>
+    <string name="block_apps">Apps you hold back</string>
+    <string name="block_add_app">Add an app</string>
+    <string name="block_search_apps">Search apps</string>
+    <string name="block_already">Already added</string>
+    <string name="block_no_rules">No rules yet. Tap to set them.</string>
+    <string name="block_locked_now">Locked now</string>
+    <string name="block_app_intro">Choose how %1$s is held back. Each rule is off until you turn it on.</string>
+    <string name="block_locked_note">%1$s is locked now, so its rules cannot change until the lock ends.</string>
+    <string name="block_stop_app">Stop holding back %1$s</string>
+    <string name="block_set_times_count">%1$d set times</string>
+    <string name="block_pause_short">%1$d s pause</string>
+    <string name="block_ask_short">Asks how long</string>
+    <string name="block_focus_short">Locked in focus</string>
+    <string name="block_used_today">%1$d min today</string>
+    <string name="block_limit">Daily time limit</string>
+    <string name="block_limit_note">When the time is used up, the app stays locked until midnight.</string>
+    <string name="block_no_limit">No limit</string>
+    <string name="block_minutes_a_day">%1$d min a day</string>
+    <string name="block_times">Locked at set times</string>
+    <string name="block_times_note">The app is locked in these times, such as at night or while working.</string>
+    <string name="block_add_time">Add a time</string>
+    <string name="block_edit_time">Set time</string>
+    <string name="block_every_day">Every day</string>
+    <string name="block_weekdays">Monday to Friday</string>
+    <string name="block_from">Locked from</string>
+    <string name="block_until">Until</string>
+    <string name="block_pause">Pause before opening</string>
+    <string name="block_pause_note">A breathing screen first, so opening it is a choice, not a habit.</string>
+    <string name="block_no_pause">No pause</string>
+    <string name="block_seconds">%1$d seconds</string>
+    <string name="block_each_open">Each time an app opens</string>
+    <string name="block_ask">Ask how long</string>
+    <string name="block_ask_detail">Pick 5, 10, 15 or 30 minutes. When it runs out, the app locks.</string>
+    <string name="block_cooldown">Then locked for</string>
+    <string name="block_minutes">%1$d min</string>
+    <string name="block_focus">While focusing</string>
+    <string name="block_focus_switch">Lock during focus rounds</string>
+    <string name="block_focus_detail">The app stays locked while a focus round counts down. Breaks are free.</string>
+    <string name="block_save">Save</string>
+    <string name="block_cancel">Cancel</string>
+    <string name="block_remove">Remove</string>
+
+    <string name="rest_group">Rest your eyes</string>
+    <string name="rest_group_note">After this long on the phone without a break, a screen asks you to close your eyes. Quiet hours, calm mode and sleep keep it away.</string>
+    <string name="rest_every">After %1$d min of use</string>
+    <string name="rest_length">Close the eyes for</string>
+    <string name="care_group">Drink, eat or stand</string>
+    <string name="care_group_note">After this long on the phone without a break, a notification reminds you to look after yourself.</string>
+    <string name="care_after">After %1$d min of use</string>
+    <string name="care_off">Off</string>
+    <string name="care_channel">Phone-use nudges</string>
+    <string name="care_nudge_title">%1$d minutes on the phone</string>
+    <string name="care_nudge_text">Time to drink some water, eat something or stand up and stretch.</string>
+
+    <string name="lock_title">%1$s is locked</string>
+    <string name="lock_focus">You are focusing. It opens again when the focus round ends.</string>
+    <string name="lock_set_time">It opens again at %1$s.</string>
+    <string name="lock_daily_limit">Today\'s time is used up. It opens again tomorrow.</string>
+    <string name="lock_after_session">Your time is up. It opens again at %1$s.</string>
+    <string name="lock_home">Go home</string>
+
+    <string name="pause_breathe">Breathe before %1$s</string>
+    <string name="pause_still">Still want %1$s?</string>
+    <string name="pause_left">%1$d</string>
+    <string name="pause_ask">Open it only if you meant to.</string>
+    <string name="pause_close">Close</string>
+    <string name="pause_open">Open %1$s</string>
+
+    <string name="ask_title">How long for %1$s?</string>
+    <string name="ask_then_locked">When the time is up, it locks for a while.</string>
+    <string name="ask_minutes">%1$d min</string>
+
+    <string name="rest_title">Close your eyes for %1$d min</string>
+    <string name="rest_line">Look away from the screen. A soft sound tells you when to open them.</string>
+    <string name="rest_done">Open your eyes</string>
+    <string name="rest_done_line">Well rested. Blink a few times.</string>
+    <string name="rest_skip">Skip this time</string>
+    <string name="rest_close">Done</string>
+</resources>

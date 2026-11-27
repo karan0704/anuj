@@ -59,6 +59,9 @@ private const val TINT_ON_DARK = 0.32f
 private val SwatchSize: Dp = 44.dp
 private val SwatchRing: Dp = 3.dp
 
+/** The clear gap between a chosen dot and its ring. */
+private val SwatchGap: Dp = 3.dp
+
 /**
  * The background of a note of colour [colorIndex]: the card's own colour
  * with the palette colour laid softly over it. [base] is returned for a
@@ -110,21 +113,29 @@ fun NoteColourSheet(selected: Int?, onPick: (Int?) -> Unit, onDismiss: () -> Uni
 }
 
 @Composable
-private fun Swatch(colour: Color, chosen: Boolean, label: String, onClick: () -> Unit, inside: @Composable () -> Unit = {}) {
+internal fun Swatch(colour: Color, chosen: Boolean, label: String, onClick: () -> Unit, inside: @Composable () -> Unit = {}) {
+    /** No outline on a dot: the colour alone. The chosen one has a ring of the main colour around it, with a small gap, and a tick. */
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(SwatchSize)
             .clip(CircleShape)
-            .background(colour)
-            .border(if (chosen) SwatchRing else 1.dp, if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            .then(if (chosen) Modifier.border(SwatchRing, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics {
                 contentDescription = label
                 selected = chosen
             },
     ) {
-        if (chosen) Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface) else inside()
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(if (chosen) SwatchSize - (SwatchRing + SwatchGap) * 2 else SwatchSize)
+                .clip(CircleShape)
+                .background(colour),
+        ) {
+            if (chosen) Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface) else inside()
+        }
     }
 }
 

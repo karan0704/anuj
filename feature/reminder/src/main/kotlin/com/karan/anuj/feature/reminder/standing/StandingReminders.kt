@@ -1,9 +1,9 @@
 package com.karan.anuj.feature.reminder.standing
 
+import com.karan.anuj.core.ui.components.AnujSwitch
 import com.karan.anuj.core.ui.components.PressShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -23,7 +23,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,7 +32,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -54,7 +52,6 @@ import com.karan.anuj.core.domain.reminder.StandingReminderDraft
 import com.karan.anuj.core.domain.reminder.StandingRemindersUseCase
 import com.karan.anuj.core.ui.components.ActionLine
 import com.karan.anuj.core.ui.components.AnujBottomSheet
-import com.karan.anuj.core.ui.components.ChipSpacing
 import com.karan.anuj.core.ui.components.ClockDialog
 import com.karan.anuj.core.ui.components.FieldRow
 import com.karan.anuj.core.ui.components.MinTouchTarget
@@ -63,7 +60,6 @@ import com.karan.anuj.core.ui.components.PickOne
 import com.karan.anuj.core.ui.components.PickSeveral
 import com.karan.anuj.core.ui.components.PrimaryButton
 import com.karan.anuj.core.ui.components.RowGap
-import com.karan.anuj.core.ui.components.SWITCH_SCALE
 import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SecondaryButton
 import com.karan.anuj.core.ui.components.SectionTitle
@@ -289,11 +285,10 @@ private fun StandingRow(reminder: Reminder, today: LocalDate, onOpen: () -> Unit
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(
+        AnujSwitch(
             checked = reminder.enabled,
-            onCheckedChange = onEnabled,
-            /** The same size as the switch of every settings row. */
-            modifier = Modifier.scale(SWITCH_SCALE).semantics { contentDescription = switchLabel },
+            onChange = onEnabled,
+            modifier = Modifier.semantics { contentDescription = switchLabel },
         )
     }
 }

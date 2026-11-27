@@ -1,5 +1,12 @@
 package com.karan.anuj.feature.place.platform
 
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.Flow
+import android.os.Looper
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -83,9 +90,34 @@ class PhoneLocationSource @Inject constructor(
             ?.toFix()
     }
 
+    /**
+     * While collected, Google's location service sends a position about every
+     * [everyMillis], as map apps get theirs; it stops the moment collecting
+     * stops. Without Google's service, one reading at a time.
+     */
+    @SuppressLint("MissingPermission")
+    override fun updates(everyMillis: Long): Flow<LocationFix> {
+        if (!permitted || !hasGoogle()) return super.updates(everyMillis)
+        return callbackFlow {
+            val client = LocationServices.getFusedLocationProviderClient(context)
+            val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, everyMillis)
+                .setMinUpdateIntervalMillis(everyMillis / 2)
+                .build()
+            val callback = object : LocationCallback() {
+                override fun onLocationResult(result: LocationResult) {
+                    result.lastLocation?.let { trySend(it.toFix()) }
+                }
+            }
+            client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+            awaitClose { client.removeLocationUpdates(callback) }
+        }
+    }
+
+    private fun hasGoogle() = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
+
     @SuppressLint("MissingPermission")
     private suspend fun fromGoogle(): LocationFix? {
-        if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) != ConnectionResult.SUCCESS) return null
+        if (!hasGoogle()) return null
         val request = CurrentLocationRequest.Builder()
             .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
             .setMaxUpdateAgeMillis(MAX_AGE_MILLIS)

@@ -1,11 +1,11 @@
 package com.karan.anuj.feature.task.focus
 
+import kotlinx.coroutines.flow.flowOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -16,7 +16,19 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.foundation.layout.width
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import com.karan.anuj.core.domain.task.FocusSound
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -80,8 +92,10 @@ class FocusViewModel @Inject constructor(
 
     private val taskId = TaskId(checkNotNull(savedState.get<String>(TASK_ID_ARG)) { "Focus opened without a task id" })
 
+    /** A session without a task has no name; the screen and the notification call it "Focus" then. */
     val taskName: StateFlow<String> =
-        observeDetail(taskId).map { it?.task?.name.orEmpty() }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+        (if (taskId.value == FocusRun.FREE_FOCUS) flowOf("") else observeDetail(taskId).map { it?.task?.name.orEmpty() })
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
     val settings: StateFlow<FocusSettings> =
         preferences.observe().map { it.focus }.stateIn(viewModelScope, SharingStarted.Eagerly, FocusSettings())
@@ -98,6 +112,8 @@ class FocusViewModel @Inject constructor(
         writes.launch { timer.start(taskId.value, taskName.value, now) }
     }
 
+    fun startWarmUp(now: Long) = timer.startWarmUp(taskId.value, taskName.value, now)
+
     fun pause(now: Long) = timer.pause(now)
 
     fun skip(now: Long) {
@@ -105,6 +121,8 @@ class FocusViewModel @Inject constructor(
     }
 
     fun stop() = timer.stop()
+
+    fun notificationsAllowed(): Boolean = timer.notificationsAllowed()
 
     /** The screen saw the time run out; the timer sounds and moves on, unless its alarm already did. */
     fun finishIfDue(now: Long) {
@@ -138,7 +156,19 @@ fun FocusScreen(onBack: () -> Unit, viewModel: FocusViewModel = hiltViewModel())
     val session by viewModel.session.collectAsStateWithLifecycle()
     val running by viewModel.running.collectAsStateWithLifecycle()
     var choosing by rememberSaveable { mutableStateOf(false) }
+    var switching by rememberSaveable { mutableStateOf(false) }
+
+    /** What Switch in the "switch focus?" question starts: a full round, or just 2 minutes. */
+    var switchingToWarmUp by rememberSaveable { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val context = LocalContext.current
+
+    /** Read again on coming back, so turning notifications on in the phone's settings clears the warning. */
+    var blocked by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(running) {
+        blocked = !viewModel.notificationsAllowed()
+        onPauseOrDispose {}
+    }
 
     /** Ticks while running; at the end the timer sounds and buzzes as set, then moves on. */
     LaunchedEffect(session.endsAt) {
@@ -159,7 +189,7 @@ fun FocusScreen(onBack: () -> Unit, viewModel: FocusViewModel = hiltViewModel())
 
     val left = session.leftAt(now)
     val mine = running?.taskId == session.taskId
-    val total = settings.minutesOf(session.phase) * MILLIS_PER_MINUTE
+    val total = (if (session.warmUp) FocusTimer.WARM_UP_MINUTES else settings.minutesOf(session.phase)) * MILLIS_PER_MINUTE
 
     OneHandColumn(
         title = stringResource(R.string.focus_title),
@@ -176,10 +206,10 @@ fun FocusScreen(onBack: () -> Unit, viewModel: FocusViewModel = hiltViewModel())
                 .fillMaxWidth()
                 .padding(ScreenPadding),
         ) {
-            Text(name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            Text(shownName(name), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             Spacer(Modifier.height(RowGap))
             Text(
-                stringResource(phaseName(session.phase)),
+                if (session.warmUp) stringResource(R.string.focus_warm_up) else stringResource(phaseName(session.phase)),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -203,8 +233,13 @@ fun FocusScreen(onBack: () -> Unit, viewModel: FocusViewModel = hiltViewModel())
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(GroupGap))
-            Row(horizontalArrangement = Arrangement.spacedBy(RowGap), verticalAlignment = Alignment.CenterVertically) {
-                /** Skipping means something only once this task's session is on. */
+            /** Skip, Pause and Stop share one row evenly, as a phone's own timer has them. */
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(RowGap),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                /** Skipping and stopping mean something only once this task's session is on. */
                 if (mine) {
                     SecondaryButton(
                         text = stringResource(R.string.focus_skip),
@@ -219,24 +254,62 @@ fun FocusScreen(onBack: () -> Unit, viewModel: FocusViewModel = hiltViewModel())
                     }, modifier = Modifier.weight(1f))
                 } else {
                     PrimaryButton(text = stringResource(if (mine && !session.fresh) R.string.focus_resume else R.string.focus_start), icon = Icons.Filled.PlayArrow, onClick = {
-                        now = System.currentTimeMillis()
-                        viewModel.start(now)
+                        /** Another task's session would end: ask first. */
+                        if (running != null && !mine) {
+                            switchingToWarmUp = false
+                            switching = true
+                        } else {
+                            now = System.currentTimeMillis()
+                            viewModel.start(now)
+                        }
                     }, modifier = Modifier.weight(1f))
                 }
+                if (mine) {
+                    SecondaryButton(
+                        text = stringResource(R.string.focus_stop),
+                        icon = Icons.Filled.Stop,
+                        onClick = viewModel::stop,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
-            if (mine) {
+            /** The hardest part is starting: two minutes at once, then a full round if it goes well. */
+            if (!session.running && session.fresh && session.phase == FocusPhase.FOCUS) {
                 Spacer(Modifier.height(RowGap))
-                SecondaryButton(
-                    text = stringResource(R.string.focus_stop),
-                    icon = Icons.Filled.Stop,
-                    onClick = viewModel::stop,
-                    modifier = Modifier.fillMaxWidth(),
+                TextButton(onClick = {
+                    if (running != null && !mine) {
+                        switchingToWarmUp = true
+                        switching = true
+                    } else {
+                        now = System.currentTimeMillis()
+                        viewModel.startWarmUp(now)
+                    }
+                }) {
+                    Icon(Icons.Filled.Timer, contentDescription = null)
+                    Spacer(Modifier.width(RowGap / 2))
+                    Text(stringResource(R.string.focus_just_two))
+                }
+            }
+            if (blocked) {
+                Spacer(Modifier.height(RowGap))
+                Text(
+                    stringResource(R.string.focus_notifications_off),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
                 )
+                TextButton(onClick = {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }) { Text(stringResource(R.string.focus_notifications_turn_on)) }
             }
             running?.takeIf { !mine }?.let { other ->
                 Spacer(Modifier.height(RowGap))
                 Text(
-                    stringResource(R.string.focus_other_running, other.taskName),
+                    stringResource(R.string.focus_other_running, shownName(other.taskName)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                     textAlign = TextAlign.Center,
@@ -254,6 +327,25 @@ fun FocusScreen(onBack: () -> Unit, viewModel: FocusViewModel = hiltViewModel())
 
     if (choosing) {
         FocusSettingsSheet(settings = settings, onChange = viewModel::save, onDismiss = { choosing = false })
+    }
+
+    val other = running?.takeIf { !mine }
+    if (switching && other != null) {
+        AlertDialog(
+            onDismissRequest = { switching = false },
+            title = { Text(stringResource(R.string.focus_switch_title)) },
+            text = { Text(stringResource(R.string.focus_switch_body, shownName(other.taskName))) },
+            confirmButton = {
+                TextButton(onClick = {
+                    switching = false
+                    now = System.currentTimeMillis()
+                    if (switchingToWarmUp) viewModel.startWarmUp(now) else viewModel.start(now)
+                }) { Text(stringResource(R.string.focus_switch)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { switching = false }) { Text(stringResource(R.string.focus_switch_cancel)) }
+            },
+        )
     }
 }
 
@@ -276,6 +368,28 @@ private fun FocusSettingsSheet(settings: FocusSettings, onChange: (FocusSettings
                     lessLabel = less,
                     moreLabel = more,
                 )
+            }
+            Text(stringResource(R.string.focus_noise), style = MaterialTheme.typography.bodyLarge)
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                FocusSound.entries.forEachIndexed { index, option ->
+                    SegmentedButton(
+                        selected = settings.focusSound == option,
+                        onClick = { onChange(settings.copy(focusSound = option)) },
+                        shape = SegmentedButtonDefaults.itemShape(index, FocusSound.entries.size),
+                    ) {
+                        Text(
+                            stringResource(
+                                when (option) {
+                                    FocusSound.OFF -> R.string.focus_noise_off
+                                    FocusSound.WHITE -> R.string.focus_noise_white
+                                    FocusSound.PINK -> R.string.focus_noise_pink
+                                    FocusSound.BROWN -> R.string.focus_noise_brown
+                                },
+                            ),
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
             SwitchRow(stringResource(R.string.focus_sound), settings.sound, { onChange(settings.copy(sound = it)) })
             SwitchRow(stringResource(R.string.focus_vibrate), settings.vibrate, { onChange(settings.copy(vibrate = it)) })
@@ -304,3 +418,7 @@ private const val TICK_MILLIS = 250L
 private const val MILLIS_PER_MINUTE = 60_000L
 private val RingSize = 240.dp
 private val RingStroke = 8.dp
+
+/** A session's name as shown: a session without a task has none, and is called "Focus time". */
+@Composable
+private fun shownName(name: String): String = name.ifBlank { stringResource(R.string.focus_free_name) }

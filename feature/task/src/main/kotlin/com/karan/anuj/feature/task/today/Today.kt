@@ -65,7 +65,6 @@ import com.karan.anuj.core.domain.task.TasksSection
 import com.karan.anuj.core.domain.task.TodayItem
 import com.karan.anuj.core.domain.task.TodayLook
 import com.karan.anuj.core.domain.task.TodayTasks
-import com.karan.anuj.core.ui.components.AddButtonClearance
 import com.karan.anuj.core.ui.components.AnujBottomSheet
 import com.karan.anuj.core.ui.components.BarSearch
 import com.karan.anuj.core.ui.components.ChoiceRow
@@ -241,7 +240,6 @@ fun TasksScreen(
                     Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.tasks_menu))
                 }
             },
-            bottomSpace = AddButtonClearance,
         ) {
             /** While the search is open the list is what was found, and nothing else. */
             val asked = searchText

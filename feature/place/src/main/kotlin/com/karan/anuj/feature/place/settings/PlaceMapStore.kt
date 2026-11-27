@@ -41,6 +41,9 @@ sealed interface AreaDownload {
     /** The chosen map's rules do not allow saving areas (OpenStreetMap's own map). */
     data object NotAllowed : AreaDownload
     data object TooBig : AreaDownload
+
+    /** The saved areas already use the space the user set for them; a new one is not started. */
+    data object OverLimit : AreaDownload
     data class Failed(val reason: String) : AreaDownload
 }
 
@@ -88,16 +91,22 @@ class PlaceMapStore private constructor(private val context: Context) {
     private val memory get() = context.getSharedPreferences(MEMORY, Context.MODE_PRIVATE)
     private val offline get() = OfflineManager.getInstance(context)
 
+    /** The one connection pool for everything the map fetches: tiles, styles and searches, all named as this app. */
+    internal val http: OkHttpClient
+
     init {
         MapLibre.getInstance(context)
+        MapLibre.setConnected(online())
         val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1"
         val dispatcher = Dispatcher().apply {
             maxRequestsPerHost = MOST_CONNECTIONS
             maxRequests = MOST_CONNECTIONS
         }
-        val client = OkHttpClient.Builder()
+        http = OkHttpClient.Builder()
             .dispatcher(dispatcher)
             .addInterceptor { chain ->
+                // With the internet for maps off, nothing leaves the phone: the map shows only what it kept.
+                if (!online()) throw IOException(OFFLINE)
                 val request = chain.request().newBuilder().header("User-Agent", "Anuj/$version (${context.packageName}; Android)").build()
                 // A network blocked for the app (MIUI's data restriction, a firewall) is a SecurityException,
                 // which OkHttp does not catch; as an IOException the map just shows what it kept.
@@ -108,7 +117,7 @@ class PlaceMapStore private constructor(private val context: Context) {
                 }
             }
             .build()
-        HttpRequestUtil.setOkHttpClient(client)
+        HttpRequestUtil.setOkHttpClient(http)
         applyKeptSpace(keptMegabytes())
     }
 
@@ -124,6 +133,14 @@ class PlaceMapStore private constructor(private val context: Context) {
             .putFloat(KEY_LON, target.longitude.toFloat())
             .putFloat(KEY_ZOOM, camera.zoom.toFloat())
             .apply()
+    }
+
+    /** Whether the map may use the internet for its pictures, place search and area downloads; on by default. */
+    fun online(): Boolean = memory.getBoolean(KEY_ONLINE, true)
+
+    fun setOnline(on: Boolean) {
+        memory.edit().putBoolean(KEY_ONLINE, on).apply()
+        MapLibre.setConnected(on)
     }
 
     fun look(): MapLook = MapLook.entries.firstOrNull { it.name == memory.getString(KEY_LOOK, null) } ?: DEFAULT_LOOK
@@ -167,6 +184,13 @@ class PlaceMapStore private constructor(private val context: Context) {
                 override fun onError(message: String) = Unit
             },
         )
+    }
+
+    /** How many megabytes the saved areas may use together; 0 is no limit, the default, as nothing is deleted unless asked. */
+    fun areaLimitMegabytes(): Int = memory.getInt(KEY_AREA_LIMIT, NO_LIMIT)
+
+    fun setAreaLimitMegabytes(megabytes: Int) {
+        memory.edit().putInt(KEY_AREA_LIMIT, megabytes).apply()
     }
 
     fun areas(onList: (List<SavedArea>) -> Unit) {
@@ -247,6 +271,9 @@ class PlaceMapStore private constructor(private val context: Context) {
      * When a saved area already covers what is on screen, it is brought up
      * to date instead (only what changed is fetched again), so the same
      * map is never kept twice.
+     *
+     * A new area is not started once the saved areas use the space set for
+     * them ([areaLimitMegabytes]); bringing one up to date still is.
      */
     fun download(bounds: LatLngBounds, zoom: Double, dark: Boolean, onProgress: (AreaDownload) -> Unit) {
         val low = floor(zoom).coerceIn(0.0, MOST_DETAIL) - LEVELS_ABOVE
@@ -281,7 +308,12 @@ class PlaceMapStore private constructor(private val context: Context) {
                         val existing = covering.firstOrNull { styleOf(it) == looks[index] }
                         if (existing != null) refresh(existing, report) else create(bounds, from, looks[index], name, report)
                     }
-                    step(0)
+                    val limit = areaLimitMegabytes()
+                    if (covering.isEmpty() && limit > NO_LIMIT) {
+                        areas { kept -> if (kept.sumOf { it.bytes } >= limit * BYTES_PER_MB) onProgress(AreaDownload.OverLimit) else step(0) }
+                    } else {
+                        step(0)
+                    }
                 }
 
                 override fun onError(error: String) = onProgress(AreaDownload.Failed(error))
@@ -367,11 +399,16 @@ class PlaceMapStore private constructor(private val context: Context) {
 
     companion object {
         private const val MEMORY = "place_map"
+        private const val KEY_ONLINE = "online"
+        private const val OFFLINE = "The internet for maps is off"
         private const val KEY_LAT = "lat"
         private const val KEY_LON = "lon"
         private const val KEY_ZOOM = "zoom"
         private const val KEY_KEPT = "kept_mb"
         private const val KEY_LOOK = "look"
+        private const val KEY_AREA_LIMIT = "area_limit_mb"
+        const val NO_LIMIT = 0
+        val AREA_LIMIT_CHOICES = listOf(NO_LIMIT, 100, 250, 500, 1000)
         private const val STYLES = "https://tiles.openfreemap.org/styles/"
         private const val DARK_STYLE = "dark"
         private const val FONTS = "https://tiles.openfreemap.org/fonts/"

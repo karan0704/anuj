@@ -1,5 +1,6 @@
 package com.karan.anuj.feature.task.settings
 
+import com.karan.anuj.core.domain.note.NoteKeys
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
@@ -37,6 +38,10 @@ class NoteSettingsViewModel @Inject constructor(
     fun setOrder(order: NoteOrder) {
         writes.launch { preferences.setOrder(order) }
     }
+
+    fun setKeys(keys: NoteKeys) {
+        writes.launch { preferences.setKeys(keys) }
+    }
 }
 
 /**
@@ -62,6 +67,22 @@ fun NoteSettingsRows(viewModel: NoteSettingsViewModel = hiltViewModel()) {
             selected = prefs.order,
             label = { stringResource(orderName(it)) },
             onSelect = viewModel::setOrder,
+        )
+    }
+    SettingsGroup(stringResource(R.string.notes_keys_title), note = stringResource(R.string.notes_keys_note)) {
+        SettingsRadioRows(
+            options = NoteKeys.entries,
+            selected = prefs.keys,
+            label = {
+                stringResource(
+                    when (it) {
+                        NoteKeys.ALL -> R.string.notes_keys_all
+                        NoteKeys.FORMATTING -> R.string.notes_keys_formatting
+                        NoteKeys.OFF -> R.string.notes_keys_off
+                    },
+                )
+            },
+            onSelect = viewModel::setKeys,
         )
     }
 }

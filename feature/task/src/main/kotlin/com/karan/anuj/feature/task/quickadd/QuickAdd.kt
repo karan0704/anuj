@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -90,6 +89,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.karan.anuj.core.ui.theme.Feature
 
 private const val SUGGESTIONS_SHOWN = 2
 private const val MINUTES_IN_HOUR = 60
@@ -180,7 +180,7 @@ fun AddSheet(
         ChoiceRow(
             title = stringResource(R.string.kind_task),
             detail = stringResource(R.string.add_kind_task_detail),
-            leading = { Icon(Icons.Filled.Check, contentDescription = null) },
+            leading = { IconBadge(Icons.Filled.Check, feature = Feature.TASKS) },
             onClick = {
                 kind = AddKind.TASK
                 tour?.report(TourEvents.TASK_CHOSEN)
@@ -190,14 +190,14 @@ fun AddSheet(
         ChoiceRow(
             title = stringResource(R.string.kind_routine),
             detail = stringResource(R.string.add_kind_routine_detail),
-            leading = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+            leading = { IconBadge(Icons.Filled.Refresh, feature = Feature.AGENDA) },
             onClick = { kind = AddKind.ROUTINE },
         )
         if (onAddReminder != null) {
             ChoiceRow(
                 title = stringResource(R.string.kind_reminder),
                 detail = stringResource(R.string.add_kind_reminder_detail),
-                leading = { Icon(Icons.Filled.Notifications, contentDescription = null) },
+                leading = { IconBadge(Icons.Filled.Notifications, feature = Feature.REMINDERS) },
                 onClick = {
                     onDismiss()
                     onAddReminder()

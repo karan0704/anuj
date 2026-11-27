@@ -154,6 +154,17 @@ fun NoteReminderLines(times: List<Reminder>, place: NotePlace?, places: List<Pla
     }
 }
 
+/** What the note's reminder is, in a few words for the ⋮ sheet: the next time it rings, or else its place; null when it has none. */
+@Composable
+fun noteRemindSummary(times: List<Reminder>, place: NotePlace?, places: List<Place>): String? {
+    val now = System.currentTimeMillis()
+    val next = times.mapNotNull { (it.schedule as? ReminderSchedule.Once)?.at }.filter { it > now }.minOrNull()
+    if (next != null) {
+        return DateUtils.formatDateTime(LocalContext.current, next, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL)
+    }
+    return place?.let { tie -> places.firstOrNull { it.id == tie.placeId }?.name?.ifBlank { null } ?: stringResource(R.string.notes_place_unnamed) }
+}
+
 @Composable
 private fun ReminderLine(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, cancelLabel: String, onCancel: () -> Unit) {
     Row(

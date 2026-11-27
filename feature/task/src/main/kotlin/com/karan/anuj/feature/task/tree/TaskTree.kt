@@ -8,7 +8,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.DragHandle
+import com.karan.anuj.feature.task.pick.PickSheet
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
@@ -160,7 +162,7 @@ class TaskTreeViewModel @Inject constructor(
 }
 
 /** Which sheet is open over the tree. */
-internal enum class TreeOverlay { NONE, TEMPLATES, TAG_FILTER, ARRANGE }
+internal enum class TreeOverlay { NONE, TEMPLATES, TAG_FILTER, ARRANGE, PICK }
 
 /**
  * Every task as a tree, for the part of the Tasks screen under "Later".
@@ -314,6 +316,14 @@ class LaterTasks internal constructor(
     @Composable
     fun MenuLines(close: () -> Unit) {
         ChoiceRow(
+            title = stringResource(R.string.pick_title),
+            leading = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
+            onClick = {
+                close()
+                show(TreeOverlay.PICK)
+            },
+        )
+        ChoiceRow(
             title = stringResource(R.string.arrange_title),
             leading = { Icon(Icons.Filled.DragHandle, contentDescription = null) },
             onClick = {
@@ -365,6 +375,13 @@ class LaterTasks internal constructor(
         when (overlay) {
             TreeOverlay.NONE -> Unit
             TreeOverlay.TEMPLATES -> TemplateSheet(onDismiss = closeSheet)
+            TreeOverlay.PICK -> PickSheet(
+                onOpen = { id ->
+                    closeSheet()
+                    onOpenTask(id)
+                },
+                onDismiss = closeSheet,
+            )
             TreeOverlay.ARRANGE -> ArrangeSheet(
                 title = stringResource(R.string.arrange_title),
                 tasks = state.rows.filter { it.depth == 0 && it.task.isOpen }.map { it.task },

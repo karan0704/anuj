@@ -1,5 +1,13 @@
 package com.karan.anuj.feature.task.notes
 
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalFocusManager
+import kotlinx.coroutines.flow.map
+import com.karan.anuj.core.domain.note.NotePreferencesUseCase
+import com.karan.anuj.core.domain.note.NoteKeys
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
@@ -39,35 +47,24 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
-import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FormatBold
 import androidx.compose.material.icons.filled.FormatItalic
 import androidx.compose.material.icons.filled.FormatListNumbered
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Title
-import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -156,7 +153,6 @@ import com.karan.anuj.core.ui.components.ScreenPadding
 import com.karan.anuj.core.ui.components.SwipeBack
 import com.karan.anuj.core.ui.components.TextGap
 import com.karan.anuj.core.ui.components.ThumbBar
-import com.karan.anuj.core.ui.components.UndoKeys
 import com.karan.anuj.core.ui.components.fieldCard
 import com.karan.anuj.feature.task.R
 import com.karan.anuj.feature.task.common.WriteScope
@@ -224,7 +220,12 @@ class NoteEditorViewModel @Inject constructor(
     private val versions: NoteVersionsUseCase,
     placeActions: PlaceActions,
     private val writes: WriteScope,
+    notePreferences: NotePreferencesUseCase,
 ) : ViewModel() {
+
+    /** Which editing keys the pad shows, from Settings › Notes. */
+    val keys: StateFlow<NoteKeys> = notePreferences.observe().map { it.keys }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, NoteKeys.ALL)
 
     /** The note's id once it has one; a new note gets it on its first save. */
     private var id: NoteId? = savedState.get<String>(NOTE_ID_ARG)?.takeIf { it.isNotEmpty() }?.let(::NoteId)
@@ -506,6 +507,9 @@ private const val FAINT_MARK = 0.45f
 /** Room kept around the cursor's line when it is brought into view: a line above and below, so it never sits at the very edge. */
 private val CursorRoom = 48.dp
 
+/** How long after the last key the status line under a note comes back. */
+private const val TYPING_PAUSE_MILLIS = 1_500L
+
 /** The text box is at least this tall, so a short note still offers a large place to tap. */
 private val TextBoxLeast = 240.dp
 
@@ -756,13 +760,13 @@ fun NoteEditorScreen(
     val archivedMessage = stringResource(R.string.notes_archived_one)
     val unarchivedMessage = stringResource(R.string.notes_unarchived_one)
     val undo = stringResource(R.string.notes_undo)
-    var choosingColour by rememberSaveable { mutableStateOf(false) }
     var choosingLabels by rememberSaveable { mutableStateOf(false) }
     val attachments by viewModel.attachments.collectAsStateWithLifecycle()
     val reminderTimes by viewModel.reminderTimes.collectAsStateWithLifecycle()
     val notePlace by viewModel.notePlace.collectAsStateWithLifecycle()
     val versionList by viewModel.versionList.collectAsStateWithLifecycle()
     val places by viewModel.places.collectAsStateWithLifecycle()
+    val keysChoice by viewModel.keys.collectAsStateWithLifecycle()
     var reminding by rememberSaveable { mutableStateOf(false) }
     var showingVersions by rememberSaveable { mutableStateOf(false) }
     var versionId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -795,8 +799,27 @@ fun NoteEditorScreen(
             snackbar.showSnackbar(removedMessage, undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed
         }
     }
+    val addChoices = AddChoices(
+        onTakePhoto = {
+            viewModel.reserve(NoteFileKind.PHOTO) { _, uri ->
+                try {
+                    camera.launch(Uri.parse(uri))
+                } catch (noCameraApp: ActivityNotFoundException) {
+                    /** No app can take a photo on this phone; the reserved file is given back. */
+                    viewModel.finish(NoteFileKind.PHOTO, kept = false)
+                }
+            }
+        },
+        onChoosePhoto = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onDraw = {
+            redrawingId = null
+            drawing = true
+        },
+        onRecord = { viewModel.reserve(NoteFileKind.RECORDING) { fileName, _ -> recordingInto = viewModel.pathOf(fileName) } },
+    )
     val noteFiles = NoteFiles(
         attachments = attachments,
+        add = addChoices,
         pathOf = viewModel::pathOf,
         onAdd = { adding = true },
         onOpen = { viewingId = it.id },
@@ -814,11 +837,14 @@ fun NoteEditorScreen(
                 if (unlocker?.available == true) viewModel.toggleLock() else scope.launch { snackbar.showSnackbar(noLockMessage) }
             },
             onVersions = { showingVersions = true },
+            remind = noteRemindSummary(reminderTimes, notePlace, places),
+            versions = versionList.size,
         ),
         files = noteFiles,
+        keysChoice = keysChoice,
         onEdit = viewModel::edit,
         onPin = viewModel::togglePin,
-        onColour = { choosingColour = true },
+        onPickColour = viewModel::colour,
         onLabels = { choosingLabels = true },
         menu = NoteMenu(
             archived = state.archived,
@@ -866,22 +892,10 @@ fun NoteEditorScreen(
     }
     if (adding) {
         AddToNoteSheet(
-            onTakePhoto = {
-                viewModel.reserve(NoteFileKind.PHOTO) { _, uri ->
-                    try {
-                        camera.launch(Uri.parse(uri))
-                    } catch (noCameraApp: ActivityNotFoundException) {
-                        /** No app can take a photo on this phone; the reserved file is given back. */
-                        viewModel.finish(NoteFileKind.PHOTO, kept = false)
-                    }
-                }
-            },
-            onChoosePhoto = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-            onDraw = {
-                redrawingId = null
-                drawing = true
-            },
-            onRecord = { viewModel.reserve(NoteFileKind.RECORDING) { fileName, _ -> recordingInto = viewModel.pathOf(fileName) } },
+            onTakePhoto = addChoices.onTakePhoto,
+            onChoosePhoto = addChoices.onChoosePhoto,
+            onDraw = addChoices.onDraw,
+            onRecord = addChoices.onRecord,
             onDismiss = { adding = false },
         )
     }
@@ -912,7 +926,6 @@ fun NoteEditorScreen(
             picture?.let { viewModel.keepDrawing(it, redrawing) }
         }
     }
-    if (choosingColour) NoteColourSheet(selected = state.colorIndex, onPick = viewModel::colour, onDismiss = { choosingColour = false })
     if (choosingLabels) NoteLabelsSheet(selected = state.labels, onToggle = viewModel::label, onDismiss = { choosingLabels = false })
 }
 
@@ -922,11 +935,16 @@ private class NoteExtras(
     val onRemind: () -> Unit,
     val onLock: () -> Unit,
     val onVersions: () -> Unit,
+    /** The note's reminder in a few words, or null; shown on the Remind tile of the ⋮ sheet. */
+    val remind: String?,
+    /** How many earlier versions are kept; shown on the Versions line of the ⋮ sheet. */
+    val versions: Int,
 )
 
 /** The note's photos, drawings and recordings, and what can be done with them, handed to the screen as one. */
 private class NoteFiles(
     val attachments: List<NoteAttachment>,
+    val add: AddChoices,
     val pathOf: (String) -> String,
     val onAdd: () -> Unit,
     val onOpen: (NoteAttachment) -> Unit,
@@ -935,6 +953,9 @@ private class NoteFiles(
     /** The note's photos and drawings as files, in the order they were added, for sharing; recordings are left out, as in Google Keep. */
     fun pictures(): List<File> = attachments.filter { it.kind != NoteFileKind.RECORDING }.map { File(pathOf(it.fileName)) }
 }
+
+/** The note's undo and redo for the title bar; [canUndo] and [canRedo] say whether each has anything to do. */
+private class UndoKeys(val canUndo: Boolean, val canRedo: Boolean, val onUndo: () -> Unit, val onRedo: () -> Unit)
 
 /** The two parts of a note, held together as one step of the undo history. */
 private typealias NoteWords = Pair<TextFieldValue, TextFieldValue>
@@ -954,9 +975,10 @@ private fun NoteEditor(
     state: NoteEditorState,
     extras: NoteExtras,
     files: NoteFiles,
+    keysChoice: NoteKeys,
     onEdit: (title: String, text: String) -> Unit,
     onPin: () -> Unit,
-    onColour: () -> Unit,
+    onPickColour: (Int?) -> Unit,
     onLabels: () -> Unit,
     menu: NoteMenu,
     onClose: () -> Unit,
@@ -1052,15 +1074,43 @@ private fun NoteEditor(
     val count = remember(body.text) { TextCount.of(body.text) }
 
     var sharing by rememberSaveable { mutableStateOf(false) }
-    /** Whether the pad of editing keys is out. Back closes find, then puts the pad away, before it leaves the note; the keyboard closes before any of these, by Android itself. */
-    var keysShown by rememberSaveable { mutableStateOf(true) }
+
+    /**
+     * A note with words opens to be read: no pad of keys and no undo. A tap
+     * on the title or the text starts editing. A new, empty note opens
+     * straight to editing.
+     */
+    var reading by rememberSaveable { mutableStateOf(!note?.title.isNullOrEmpty() || !note?.text.isNullOrEmpty()) }
+    val focusManager = LocalFocusManager.current
+
+    /** Whether the rows of cursor keys are open under the formatting row. */
+    var cursorKeysOpen by rememberSaveable { mutableStateOf(false) }
+
+    /** Back closes find, then goes from editing back to reading, before it leaves the note; the keyboard closes before any of these, by Android itself. */
     BackHandler {
         when {
             finding != null -> finding = null
-            keysShown -> keysShown = false
+            !reading -> {
+                reading = true
+                focusManager.clearFocus()
+            }
             else -> onClose()
         }
     }
+
+    /** True while words are being typed, and for a short pause after; the status line fades out meanwhile. */
+    var typing by remember { mutableStateOf(false) }
+    val words = title.text + "\u0000" + body.text
+    var lastWords by remember { mutableStateOf(words) }
+    LaunchedEffect(words) {
+        if (words != lastWords) {
+            lastWords = words
+            typing = true
+            delay(TYPING_PAUSE_MILLIS)
+            typing = false
+        }
+    }
+    val statusAlpha by animateFloatAsState(if (typing) 0f else 1f, label = "status")
     val speak: (String) -> Unit = { spoken ->
         if (part == NotePart.TITLE) setTitle(title.withSpoken(spoken)) else setBody(body.withSpoken("$spoken "))
     }
@@ -1075,7 +1125,7 @@ private fun NoteEditor(
     var bodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val density = LocalDensity.current
     val keyboard = WindowInsets.ime.getBottom(density)
-    LaunchedEffect(body.selection, keyboard, keysShown, bodyLayout, part) {
+    LaunchedEffect(body.selection, keyboard, reading, cursorKeysOpen, bodyLayout, part) {
         val layout = bodyLayout ?: return@LaunchedEffect
         if (part != NotePart.TEXT) return@LaunchedEffect
         val end = body.selection.end.coerceIn(0, layout.layoutInput.text.length)
@@ -1108,24 +1158,27 @@ private fun NoteEditor(
             ThumbBar(
                 onBack = onClose,
                 actions = {
-                    if (!keysShown) {
-                        IconButton(onClick = { keysShown = true }) {
-                            Icon(Icons.Filled.Keyboard, contentDescription = stringResource(R.string.notes_show_keys))
+                    LocalVoiceInput.current(speak)
+                    if (!reading) {
+                        IconButton(onClick = undoKeys.onUndo, enabled = undoKeys.canUndo) {
+                            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = stringResource(R.string.notes_undo))
+                        }
+                        IconButton(onClick = undoKeys.onRedo, enabled = undoKeys.canRedo) {
+                            Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = stringResource(R.string.notes_redo))
                         }
                     }
-                    LocalVoiceInput.current(speak)
+                    IconButton(onClick = {
+                        finding = ""
+                        findAt = 0
+                    }) {
+                        Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.notes_find))
+                    }
                     IconButton(onClick = onPin) {
                         Icon(
                             Icons.Filled.PushPin,
                             contentDescription = stringResource(if (state.pinned) R.string.notes_unpin else R.string.notes_pin),
                             tint = if (state.pinned) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                         )
-                    }
-                    IconButton(onClick = onColour) {
-                        Icon(Icons.Filled.Palette, contentDescription = stringResource(R.string.notes_colour))
-                    }
-                    IconButton(onClick = onLabels) {
-                        Icon(Icons.AutoMirrored.Filled.Label, contentDescription = stringResource(R.string.notes_labels))
                     }
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.notes_more))
@@ -1165,6 +1218,7 @@ private fun NoteEditor(
                                     if (it.isFocused) {
                                         part = NotePart.TITLE
                                         titleWanted = false
+                                        reading = false
                                     }
                                 },
                         )
@@ -1199,7 +1253,12 @@ private fun NoteEditor(
                             .heightIn(min = TextBoxLeast)
                             .padding(horizontal = ScreenPadding, vertical = RowGap / 2)
                             .bringIntoViewRequester(cursorView)
-                            .onFocusChanged { if (it.isFocused) part = NotePart.TEXT }
+                            .onFocusChanged {
+                                if (it.isFocused) {
+                                    part = NotePart.TEXT
+                                    reading = false
+                                }
+                            }
                             .boxTaps(layout = { bodyLayout }, boxes = boxes, onTick = { lineStart ->
                                 setBody(body.copy(text = NoteText.toggleBox(body.text, lineStart)))
                             }),
@@ -1229,14 +1288,15 @@ private fun NoteEditor(
                 } ?: counted,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = ScreenPadding, vertical = TextGap),
+                modifier = Modifier.padding(horizontal = ScreenPadding, vertical = TextGap).alpha(statusAlpha),
             )
             linkHere?.let { link ->
                 LinkLine(text = body.text.substring(link.range.first, link.range.last + 1), onOpen = {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, link.target)) }
                 })
             }
-            if (keysShown) {
+            val padShown = !reading && keysChoice != NoteKeys.OFF && !(part == NotePart.TITLE && keysChoice == NoteKeys.FORMATTING)
+            if (padShown) {
                 val padValue = if (part == NotePart.TITLE) title else body
                 val padChange: (TextFieldValue) -> Unit = { value -> if (part == NotePart.TITLE) setTitle(value) else setBody(value) }
                 val format: (TextCursor.() -> TextCursor) -> Unit = { change ->
@@ -1247,12 +1307,9 @@ private fun NoteEditor(
                     value = padValue,
                     onChange = padChange,
                     modifier = Modifier.fillMaxWidth(),
-                    onHide = { keysShown = false },
-                    undo = undoKeys,
-                    topRow = if (part == NotePart.TITLE) {
-                        null
-                    } else {
-                        {
+                    rows = keysChoice == NoteKeys.ALL && cursorKeysOpen,
+                    topRow = {
+                        if (part == NotePart.TEXT) {
                             PadKey(Icons.Filled.FormatBold, stringResource(R.string.notes_bold)) { format { NoteText.toggleWrap(this, NoteText.BOLD) } }
                             PadKey(Icons.Filled.FormatItalic, stringResource(R.string.notes_italic)) { format { NoteText.toggleWrap(this, NoteText.ITALIC) } }
                             PadKey(Icons.Filled.Title, stringResource(R.string.notes_heading)) {
@@ -1274,6 +1331,14 @@ private fun NoteEditor(
                             ) {
                                 format { NoteText.toggleLines(this, NoteText.LinePrefix.BOX_LINE) }
                             }
+                        }
+                        /** The cursor keys stay folded away until asked for, so the pad is one row. */
+                        if (keysChoice == NoteKeys.ALL) {
+                            PadKey(
+                                Icons.Filled.Keyboard,
+                                stringResource(if (cursorKeysOpen) R.string.notes_cursor_keys_close else R.string.notes_cursor_keys_open),
+                                on = cursorKeysOpen,
+                            ) { cursorKeysOpen = !cursorKeysOpen }
                         }
                     },
                 )
@@ -1301,58 +1366,30 @@ private fun NoteEditor(
     }
 
     if (menuOpen) {
-        val close = { menuOpen = false }
-        AnujPopup(onDismiss = close) {
-            ActionLine(text = stringResource(R.string.notes_add_to), icon = Icons.Filled.AttachFile, onClick = {
-                close()
-                files.onAdd()
-            })
-            ActionLine(text = stringResource(R.string.notes_remind), icon = Icons.Filled.Alarm, onClick = {
-                close()
-                extras.onRemind()
-            })
-            ActionLine(
-                text = stringResource(if (state.locked) R.string.notes_unlock_note else R.string.notes_lock_note),
-                icon = if (state.locked) Icons.Filled.LockOpen else Icons.Filled.Lock,
-                onClick = {
-                    close()
-                    extras.onLock()
-                },
-            )
-            ActionLine(text = stringResource(R.string.notes_versions), icon = Icons.Filled.History, onClick = {
-                close()
-                extras.onVersions()
-            })
-            ActionLine(text = stringResource(R.string.notes_find), icon = Icons.Filled.Search, onClick = {
-                close()
-                finding = ""
-                findAt = 0
-            })
-            ActionLine(text = stringResource(R.string.notes_copy), icon = Icons.Filled.ContentCopy, onClick = {
-                close()
-                menu.onCopy()
-            })
-            ActionLine(
-                text = stringResource(if (menu.archived) R.string.notes_unarchive else R.string.notes_archive),
-                icon = if (menu.archived) Icons.Filled.Unarchive else Icons.Filled.Archive,
-                onClick = {
-                    close()
-                    menu.onArchive()
-                },
-            )
-            ActionLine(text = stringResource(R.string.notes_share), icon = Icons.Filled.Share, onClick = {
-                close()
-                sharing = true
-            })
-            ActionLine(text = stringResource(R.string.notes_to_task), icon = Icons.Filled.Check, onClick = {
-                close()
-                menu.onMakeTask()
-            })
-            ActionLine(text = stringResource(R.string.notes_delete), icon = Icons.Filled.Delete, onClick = {
-                close()
-                menu.onDelete()
-            })
-        }
+        NoteMenuSheet(
+            state = NoteMenuState(
+                colour = state.colorIndex,
+                labels = labelNames,
+                remind = extras.remind,
+                locked = state.locked,
+                versions = extras.versions,
+                archived = menu.archived,
+            ),
+            actions = NoteMenuActions(
+                onColour = onPickColour,
+                onLabels = onLabels,
+                onRemind = extras.onRemind,
+                onShare = { sharing = true },
+                onLock = extras.onLock,
+                onVersions = extras.onVersions,
+                add = files.add,
+                onCopy = menu.onCopy,
+                onMakeTask = menu.onMakeTask,
+                onArchive = menu.onArchive,
+                onDelete = menu.onDelete,
+            ),
+            onDismiss = { menuOpen = false },
+        )
     }
 }
 

@@ -1,5 +1,9 @@
 package com.karan.anuj.feature.task.notes
 
+import androidx.compose.foundation.selection.selectable
+import com.karan.anuj.core.ui.components.PopupLine
+import com.karan.anuj.core.ui.components.LocalAddLift
+import androidx.compose.runtime.DisposableEffect
 import com.karan.anuj.core.ui.components.PressShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -23,19 +27,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -81,14 +81,11 @@ import com.karan.anuj.core.domain.note.arranged
 import com.karan.anuj.core.domain.task.Tag
 import com.karan.anuj.core.domain.task.TagActions
 import com.karan.anuj.core.domain.task.TagId
-import com.karan.anuj.core.ui.components.AddButtonClearance
 import com.karan.anuj.core.ui.components.AnujPopup
 import com.karan.anuj.core.ui.components.BarSearch
 import com.karan.anuj.core.ui.components.CardShape
 import com.karan.anuj.core.ui.components.ChoiceLineHeight
-import com.karan.anuj.core.ui.components.LocalOneHand
 import com.karan.anuj.core.ui.components.OneHandList
-import com.karan.anuj.core.ui.components.PickOneIcon
 import com.karan.anuj.core.ui.components.RowAction
 import com.karan.anuj.core.ui.components.RowGap
 import com.karan.anuj.core.ui.components.ScreenPadding
@@ -249,9 +246,16 @@ fun NotesScreen(
     val context = LocalContext.current
     val undo = stringResource(R.string.notes_undo)
     var filtering by rememberSaveable { mutableStateOf(false) }
+    var viewing by rememberSaveable { mutableStateOf(false) }
     var choosingColour by rememberSaveable { mutableStateOf(false) }
     var choosingLabels by rememberSaveable { mutableStateOf(false) }
     val selecting = state.selected.isNotEmpty()
+    /** While notes are chosen their bar sits at the bottom, so the app's add button moves up above it. */
+    val addLift = LocalAddLift.current
+    DisposableEffect(selecting, addLift) {
+        addLift?.value = if (selecting) AddAboveBar else 0.dp
+        onDispose { addLift?.value = 0.dp }
+    }
     val labelNames = state.labels.associate { it.id to it.name }
 
     /** Back ends a selection before it leaves the tab. */
@@ -275,19 +279,9 @@ fun NotesScreen(
                 closeLabel = stringResource(R.string.search_close),
             ),
             actions = {
-                PickOneIcon(
-                    icon = Icons.AutoMirrored.Filled.Sort,
-                    title = stringResource(R.string.notes_order),
-                    options = NoteOrder.entries,
-                    selected = state.preferences.order,
-                    label = { stringResource(orderName(it)) },
-                    onSelect = viewModel::order,
-                )
-                IconButton(onClick = viewModel::toggleGrid) {
-                    Icon(
-                        if (state.preferences.grid) Icons.AutoMirrored.Filled.ViewList else Icons.Filled.GridView,
-                        contentDescription = stringResource(if (state.preferences.grid) R.string.notes_show_list else R.string.notes_show_grid),
-                    )
+                /** One View button holds both how the notes are laid out and their order, so the bar keeps fewer buttons. */
+                IconButton(onClick = { viewing = true }) {
+                    Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.notes_view))
                 }
                 IconButton(onClick = { filtering = true }) {
                     Icon(
@@ -298,7 +292,6 @@ fun NotesScreen(
                 }
                 actions?.invoke(this)
             },
-            bottomSpace = AddButtonClearance,
         ) {
             if (!state.filter.isEmpty) {
                 item(key = "filter") {
@@ -370,18 +363,36 @@ fun NotesScreen(
                     .align(Alignment.BottomCenter)
                     .padding(ScreenPadding),
             )
-        } else {
-            FloatingActionButton(
-                onClick = { onOpen(null) },
-                modifier = Modifier
-                    .align(LocalOneHand.current.hand.corner)
-                    .padding(ScreenPadding),
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.notes_add))
-            }
         }
     }
 
+    if (viewing) {
+        val close = { viewing = false }
+        AnujPopup(onDismiss = close, title = stringResource(R.string.notes_view)) {
+            ViewHeading(stringResource(R.string.notes_view_show_as))
+            listOf(true, false).forEach { grid ->
+                PopupLine(
+                    stringResource(if (grid) R.string.notes_as_grid else R.string.notes_as_list),
+                    chosen = state.preferences.grid == grid,
+                    modifier = Modifier.clip(PressShape).selectable(selected = state.preferences.grid == grid, role = Role.RadioButton) {
+                        if (state.preferences.grid != grid) viewModel.toggleGrid()
+                        close()
+                    },
+                )
+            }
+            ViewHeading(stringResource(R.string.notes_order))
+            NoteOrder.entries.forEach { order ->
+                PopupLine(
+                    stringResource(orderName(order)),
+                    chosen = state.preferences.order == order,
+                    modifier = Modifier.clip(PressShape).selectable(selected = state.preferences.order == order, role = Role.RadioButton) {
+                        viewModel.order(order)
+                        close()
+                    },
+                )
+            }
+        }
+    }
     if (filtering) {
         NoteFilterPopup(filter = state.filter, labels = state.labels, onChange = viewModel::filter, onDismiss = { filtering = false })
     }
@@ -640,4 +651,18 @@ private fun NoteSelectionBar(
 @Composable
 private fun BarIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
     IconButton(onClick = onClick) { Icon(icon, contentDescription = label) }
+}
+
+/** How far the add button rises while the selection bar shows: the bar's height and a gap. */
+private val AddAboveBar = 84.dp
+
+/** A small heading over a group of choices in the View popup. */
+@Composable
+private fun ViewHeading(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = RowGap, top = RowGap, bottom = RowGap / 4),
+    )
 }
