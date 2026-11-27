@@ -3,6 +3,12 @@ package com.karan.anuj.core.domain.task
 /** A stretch of a focus session: working, or a break. */
 enum class FocusPhase { FOCUS, SHORT_BREAK, LONG_BREAK }
 
+/**
+ * A steady sound behind a focus round, to cover the noise around: white
+ * (hiss), pink (softer, like rain) or brown (deep, like a waterfall).
+ */
+enum class FocusSound { OFF, WHITE, PINK, BROWN }
+
 /** How often the companion animal on the focus screen (Chai, the cat, for now) makes a sound while it plays. */
 enum class CompanionSound { OFF, RARE, NORMAL }
 
@@ -14,6 +20,7 @@ enum class CompanionSound { OFF, RARE, NORMAL }
  * @property focusStartsItself the next focus round begins as soon as a break ends, without a tap
  * @property companion the companion animal (Chai, the cat, for now) plays in a room on the focus screen
  * @property companionSound how often the companion makes a sound while it plays
+ * @property focusSound the steady sound played while a focus round counts down
  */
 data class FocusSettings(
     val focusMinutes: Int = 25,
@@ -26,6 +33,7 @@ data class FocusSettings(
     val focusStartsItself: Boolean = false,
     val companion: Boolean = true,
     val companionSound: CompanionSound = CompanionSound.RARE,
+    val focusSound: FocusSound = FocusSound.OFF,
 ) {
     fun minutesOf(phase: FocusPhase): Int = when (phase) {
         FocusPhase.FOCUS -> focusMinutes
@@ -42,7 +50,7 @@ data class FocusSettings(
 
         /** Stored as one line of numbers and switches: "25,5,15,4,1,1,1,0,1,1". */
         fun encode(settings: FocusSettings): String = with(settings) {
-            listOf(focusMinutes, shortBreakMinutes, longBreakMinutes, roundsBeforeLongBreak, sound.bit, vibrate.bit, breaksStartThemselves.bit, focusStartsItself.bit, companion.bit, companionSound.ordinal)
+            listOf(focusMinutes, shortBreakMinutes, longBreakMinutes, roundsBeforeLongBreak, sound.bit, vibrate.bit, breaksStartThemselves.bit, focusStartsItself.bit, companion.bit, companionSound.ordinal, focusSound.ordinal)
                 .joinToString(",")
         }
 
@@ -66,6 +74,7 @@ data class FocusSettings(
                 focusStartsItself = n[7] == 1,
                 companion = n.getOrNull(8)?.let { it == 1 } ?: usual.companion,
                 companionSound = n.getOrNull(9)?.let { CompanionSound.entries.getOrNull(it) } ?: usual.companionSound,
+                focusSound = n.getOrNull(10)?.let { FocusSound.entries.getOrNull(it) } ?: usual.focusSound,
             )
         }
 

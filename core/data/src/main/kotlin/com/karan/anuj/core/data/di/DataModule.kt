@@ -24,6 +24,8 @@ import com.karan.anuj.core.data.reminder.RoomReminderRepository
 import com.karan.anuj.core.data.screentext.RoomClipActionRepository
 import com.karan.anuj.core.data.screentext.RoomScreenClipRepository
 import com.karan.anuj.core.data.settings.DataStoreSettingsRepository
+import com.karan.anuj.core.data.phoneuse.DataStoreBlockSettingsRepository
+import com.karan.anuj.core.domain.phoneuse.BlockSettingsRepository
 import com.karan.anuj.core.data.task.DataStoreTaskPreferencesRepository
 import com.karan.anuj.core.data.task.FileAttachmentStore
 import com.karan.anuj.core.data.task.RoomAttachmentRepository
@@ -80,6 +82,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindSettingsRepository(impl: DataStoreSettingsRepository): SettingsRepository
+
+    @Binds
+    abstract fun bindBlockSettingsRepository(impl: DataStoreBlockSettingsRepository): BlockSettingsRepository
 
     @Binds
     abstract fun bindChangeHistoryRepository(impl: RoomChangeHistoryRepository): ChangeHistoryRepository

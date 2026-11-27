@@ -90,7 +90,14 @@ fun List<KeptNote>.arranged(query: String, order: NoteOrder, filter: NoteFilter 
  * How the Notes tab was last left: its order, and cards in a grid or rows
  * in a list. The grid is the default, as in the notes apps.
  */
-data class NotePreferences(val order: NoteOrder = NoteOrder.EDITED, val grid: Boolean = true)
+data class NotePreferences(val order: NoteOrder = NoteOrder.EDITED, val grid: Boolean = true, val keys: NoteKeys = NoteKeys.ALL)
+
+/**
+ * What the pad of editing keys over a note shows: [ALL] is one row of
+ * formatting keys with a Keys button that opens the cursor keys under it,
+ * [FORMATTING] is that row alone, and [OFF] is no pad at all.
+ */
+enum class NoteKeys { ALL, FORMATTING, OFF }
 
 interface NotePreferencesRepository {
     val preferences: Flow<NotePreferences>
@@ -98,6 +105,8 @@ interface NotePreferencesRepository {
     suspend fun setOrder(order: NoteOrder)
 
     suspend fun setGrid(grid: Boolean)
+
+    suspend fun setKeys(keys: NoteKeys)
 }
 
 class NotePreferencesUseCase @Inject constructor(private val repository: NotePreferencesRepository) {
@@ -106,6 +115,8 @@ class NotePreferencesUseCase @Inject constructor(private val repository: NotePre
     suspend fun setOrder(order: NoteOrder) = repository.setOrder(order)
 
     suspend fun setGrid(grid: Boolean) = repository.setGrid(grid)
+
+    suspend fun setKeys(keys: NoteKeys) = repository.setKeys(keys)
 }
 
 interface KeptNoteRepository {

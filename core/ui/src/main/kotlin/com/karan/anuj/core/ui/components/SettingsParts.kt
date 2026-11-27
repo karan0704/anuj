@@ -1,5 +1,7 @@
 package com.karan.anuj.core.ui.components
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,10 +24,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import com.karan.anuj.core.ui.theme.accentColour
 
 /*
  * The parts every settings page is built from, after the way Discord lays
@@ -88,10 +90,17 @@ fun SettingsGroup(title: String?, modifier: Modifier = Modifier, note: String? =
     }
 }
 
-/** The thin rule between two rows of one card. */
+/**
+ * The thin rule between two rows of one card.
+ *
+ * @param underIcon true between rows that start with an [IconBadge]: the rule then starts where their words start
+ */
 @Composable
-fun SettingsRule() {
-    HorizontalDivider(modifier = Modifier.padding(start = RuleStart), color = MaterialTheme.colorScheme.outlineVariant)
+fun SettingsRule(underIcon: Boolean = false) {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = if (underIcon) RuleStart + BadgeSize + RowGap else RuleStart),
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
 }
 
 /** A row's words: the label, and a grey line under it when there is one. */
@@ -158,9 +167,9 @@ fun <T> SettingsCheckRows(options: List<T>, chosen: Set<T>, label: @Composable (
     }
 }
 
-/** A switch at the end of a row, with an optional grey line under the label. */
+/** A switch at the end of a row, with an optional grey line under the label and an [icon] before it, as on [SettingsLink]. */
 @Composable
-fun SettingsSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit, detail: String? = null) {
+fun SettingsSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit, detail: String? = null, icon: ImageVector? = null) {
     Row(
         modifier = Modifier
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
@@ -168,8 +177,9 @@ fun SettingsSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(RowGap),
     ) {
+        if (icon != null) Icon(icon, contentDescription = null, tint = accentColour())
         RowWords(label, detail, Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null, modifier = Modifier.scale(SWITCH_SIZE))
+        AnujSwitch(checked = checked)
     }
 }
 
@@ -178,24 +188,37 @@ fun SettingsSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit,
  * its end and a ">" after it, and an [icon] before the label when one helps
  * tell rows apart. Kept for settings a row of options cannot
  * hold, such as a time or a date.
+ *
+ * @param leading drawn in place of [icon] when the picture is not an icon (an app's own icon)
  */
 @Composable
-fun SettingsLink(label: String, value: String?, onClick: () -> Unit, detail: String? = null, icon: ImageVector? = null) {
+fun SettingsLink(
+    label: String,
+    value: String?,
+    onClick: () -> Unit,
+    detail: String? = null,
+    icon: ImageVector? = null,
+    leading: (@Composable () -> Unit)? = null,
+) {
     Row(
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick).settingsRow(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(RowGap),
     ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        when {
+            leading != null -> leading()
+            icon != null -> Icon(icon, contentDescription = null, tint = accentColour())
+        }
         RowWords(label, detail, Modifier.weight(1f))
+        /** The value takes only its own width (at most a set share), so the arrow always stands at the row's end, in line with every other row. */
         if (value != null) {
             Text(
                 value,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = accentColour(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.widthIn(max = LinkValueWidest),
             )
         }
         Icon(
@@ -205,3 +228,22 @@ fun SettingsLink(label: String, value: String?, onClick: () -> Unit, detail: Str
         )
     }
 }
+
+/**
+ * A line that states a fact and changes nothing, such as one point of the
+ * privacy promise: an icon in the page's colour, the words, a grey line under.
+ */
+@Composable
+fun SettingsFact(label: String, icon: ImageVector, detail: String? = null) {
+    Row(
+        modifier = Modifier.settingsRow(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RowGap),
+    ) {
+        Icon(icon, contentDescription = null, tint = accentColour())
+        RowWords(label, detail, Modifier.weight(1f))
+    }
+}
+
+/** The widest a link row's value may be, so the row's name keeps the room. */
+private val LinkValueWidest = 140.dp

@@ -1,5 +1,6 @@
 package com.karan.anuj.core.data.note
 
+import com.karan.anuj.core.domain.note.NoteKeys
 import com.karan.anuj.core.domain.place.PlaceMoment
 import com.karan.anuj.core.domain.place.PlaceId
 import com.karan.anuj.core.domain.place.NotePlaceRepository
@@ -351,6 +352,7 @@ class DataStoreNotePreferencesRepository @Inject constructor(
                 /** Stored by name; a name this version does not know falls back to the default. */
                 order = NoteOrder.entries.firstOrNull { it.name == prefs[ORDER] } ?: defaults.order,
                 grid = prefs[GRID] ?: defaults.grid,
+                keys = NoteKeys.entries.firstOrNull { it.name == prefs[KEYS] } ?: defaults.keys,
             )
         }
         .distinctUntilChanged()
@@ -363,8 +365,13 @@ class DataStoreNotePreferencesRepository @Inject constructor(
         context.notePreferencesStore.edit { it[GRID] = grid }
     }
 
+    override suspend fun setKeys(keys: NoteKeys) {
+        context.notePreferencesStore.edit { it[KEYS] = keys.name }
+    }
+
     private companion object {
         val ORDER = stringPreferencesKey("order")
         val GRID = booleanPreferencesKey("grid")
+        val KEYS = stringPreferencesKey("keys")
     }
 }

@@ -161,6 +161,18 @@ class ReminderRulesTest {
     }
 
     @Test
+    fun `quiet hours, calm mode and sleep each make the app keep silent`() {
+        val usual = ReminderSettings()
+        val late = LocalTime.of(23, 0)
+
+        assertFalse(NotificationPolicy.quietNow(usual, late))
+        assertTrue(NotificationPolicy.quietNow(usual.copy(quietHours = QuietHours(enabled = true)), late))
+        assertFalse(NotificationPolicy.quietNow(usual.copy(quietHours = QuietHours(enabled = true)), LocalTime.NOON))
+        assertTrue(NotificationPolicy.quietNow(usual.copy(calmMode = true), LocalTime.NOON))
+        assertTrue(NotificationPolicy.quietNow(usual, LocalTime.NOON, asleep = true))
+    }
+
+    @Test
     fun `a reminder in quiet hours is held for the summary`() {
         val settings = ReminderSettings(quietHours = QuietHours(enabled = true))
 

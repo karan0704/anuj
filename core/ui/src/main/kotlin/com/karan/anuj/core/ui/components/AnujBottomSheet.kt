@@ -1,5 +1,6 @@
 package com.karan.anuj.core.ui.components
 
+import com.karan.anuj.core.ui.theme.accentGradient
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -69,11 +70,14 @@ private val SheetEdge: Dp = 20.dp
 private val HandleWidth: Dp = 36.dp
 private val HandleHeight: Dp = 4.dp
 
-/** A sheet let go this far down, as a share of its own height, closes; less than that and it comes back up. A short pull is enough, as in Discord. */
-private const val CLOSES_PAST = 0.2f
+/** A sheet let go this far down, as a share of its own height, closes; less than that and it springs back up, so a small drag never closes it by accident. */
+private const val CLOSES_PAST = 0.4f
 
-/** A flick down at least this fast, in pixels a second, closes the sheet from wherever it is; a light flick is enough. */
-private const val CLOSING_FLICK = 700f
+/** A pull down is followed at this share of the finger, so the sheet feels held and a tiny drag moves it only a little. */
+private const val PULL_DOWN = 0.6f
+
+/** A flick down at least this fast, in pixels a second, closes the sheet from wherever it is; a light flick only bounces it. */
+private const val CLOSING_FLICK = 2_200f
 
 /** How small a sheet starts as it rises, before it grows to its full size. */
 private const val RISE_SCALE = 0.94f
@@ -91,6 +95,9 @@ private const val PULL_PAST_TOP = 0.25f
  * doing, which is felt as the sheet being stiff.
  */
 private val SheetSpring = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium, visibilityThreshold = 1f)
+
+/** A sheet let go before it closes comes back with a small bounce, so it is seen to be held in place. */
+private val BounceSpring = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 1f)
 
 /**
  * Going away is quick, about 150 to 200 ms, and has no bounce at the end:
@@ -114,14 +121,15 @@ private class SheetMotion(startDown: Float, private val scope: CoroutineScope, p
 
     fun drag(delta: Float) {
         val pastTop = down.value <= 0f && delta < 0f
-        scope.launch { down.snapTo(down.value + if (pastTop) delta * PULL_PAST_TOP else delta) }
+        val pullingDown = delta > 0f && down.value >= halfway
+        scope.launch { down.snapTo(down.value + delta * if (pastTop) PULL_PAST_TOP else if (pullingDown) PULL_DOWN else 1f) }
     }
 
     fun release(speed: Float) {
         val closes = height > 0 && (speed > CLOSING_FLICK || down.value > halfway + (height - halfway) * CLOSES_PAST)
         /** With two heights it comes to rest at whichever is nearer, or fully up after a flick upwards. */
         val rest = if (halfway > 0f && down.value > halfway / 2 && speed > -CLOSING_FLICK) halfway else 0f
-        scope.launch { if (closes) leave(speed) else down.animateTo(rest, SheetSpring, initialVelocity = speed) }
+        scope.launch { if (closes) leave(speed) else down.animateTo(rest, BounceSpring, initialVelocity = speed) }
     }
 
     fun close() {
@@ -237,7 +245,6 @@ fun AnujBottomSheet(
                     .align(Alignment.BottomCenter)
                     .statusBarsPadding()
                     .fillMaxWidth()
-                    .heightIn(min = thumbHeight)
                     .onSizeChanged {
                         measured = it.height
                         motion.height = it.height
@@ -278,11 +285,18 @@ fun AnujBottomSheet(
                             .clip(RoundedCornerShape(50))
                             .background(MaterialTheme.colorScheme.outlineVariant),
                     )
+                    /** A titled sheet opens with its title on a band of the app's gradient, as VanRakshak's sheets do. */
                     if (title != null) {
                         Text(
                             text = title,
                             style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.padding(bottom = RowGap),
+                            color = Color.White,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = RowGap)
+                                .clip(TitleBandShape)
+                                .background(accentGradient())
+                                .padding(horizontal = RowGap + TextGap, vertical = RowGap),
                         )
                     }
                     CompositionLocalProvider(LocalInSheet provides true) { content() }
@@ -292,3 +306,6 @@ fun AnujBottomSheet(
         }
     }
 }
+
+/** The rounded band a sheet's title sits on. */
+private val TitleBandShape = RoundedCornerShape(16.dp)

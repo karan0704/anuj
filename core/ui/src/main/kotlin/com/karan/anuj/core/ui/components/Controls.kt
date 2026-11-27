@@ -1,10 +1,21 @@
 package com.karan.anuj.core.ui.components
 
-import com.karan.anuj.core.ui.components.PressShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.selection.selectable
+import com.karan.anuj.core.ui.theme.accentGradient
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +54,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.karan.anuj.core.ui.R
+import com.karan.anuj.core.ui.theme.accentColour
+import com.karan.anuj.core.ui.theme.accentPatch
+import com.karan.anuj.core.ui.theme.onAccentPatch
 
 /** The smallest height of anything meant to be tapped, sized for a thumb. */
 val MinTouchTarget: Dp = 56.dp
@@ -85,12 +99,109 @@ fun PrimaryButton(
         Button(
             onClick = onClick,
             enabled = enabled,
-            modifier = Modifier.defaultMinSize(minWidth = ButtonNarrowest, minHeight = ButtonHeight),
+            colors = gradientButtonColours(),
+            contentPadding = ButtonDefaults.ContentPadding,
+            modifier = Modifier
+                .defaultMinSize(minWidth = ButtonNarrowest, minHeight = ButtonHeight)
+                .gradientFill(enabled),
         ) {
             ButtonLabel(text, icon)
         }
     }
 }
+
+/** A main button's colours: its own fill is clear, so the gradient drawn under it shows; the words are white. */
+@Composable
+private fun gradientButtonColours() = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White)
+
+/**
+ * The gradient under a main button, with a soft shadow in its own colour.
+ * A button that cannot be pressed has the plain faint fill instead.
+ */
+@Composable
+private fun Modifier.gradientFill(enabled: Boolean): Modifier =
+    if (enabled) {
+        shadow(ButtonShadow, CircleShape, ambientColor = accentColour().copy(alpha = 0.3f), spotColor = accentColour().copy(alpha = 0.4f))
+            .clip(CircleShape)
+            .background(accentGradient())
+    } else {
+        clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_FILL))
+    }
+
+private val ButtonShadow: Dp = 6.dp
+private const val DISABLED_FILL = 0.12f
+
+/**
+ * A choice of one among a few, as one pale track with the chosen part
+ * filled with the app's gradient and its words in white, as the tabs of
+ * VanRakshak's admin screens are. Used in place of chips or Material's
+ * segmented buttons.
+ *
+ * @param icon when given, the part shows this icon; with [words] false the label is only read out
+ */
+@Composable
+fun <T> GradientSegments(
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ((T) -> ImageVector)? = null,
+    words: Boolean = true,
+) {
+    Row(
+        modifier = modifier
+            .clip(SegmentTrackShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = SEGMENT_TRACK))
+            .padding(SegmentInset),
+        horizontalArrangement = Arrangement.spacedBy(SegmentInset),
+    ) {
+        options.forEach { option ->
+            val chosen = option == selected
+            val name = label(option)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(TextGap, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = SegmentHeight)
+                    .then(
+                        if (chosen) {
+                            Modifier
+                                .shadow(SegmentShadow, SegmentShape, ambientColor = accentColour().copy(alpha = 0.3f), spotColor = accentColour().copy(alpha = 0.4f))
+                                .clip(SegmentShape)
+                                .background(accentGradient())
+                        } else {
+                            Modifier.clip(SegmentShape)
+                        },
+                    )
+                    .selectable(selected = chosen, role = Role.RadioButton, onClick = { onSelect(option) })
+                    .semantics { if (!words) contentDescription = name }
+                    .padding(horizontal = TextGap * 2),
+            ) {
+                val ink = if (chosen) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                icon?.let { Icon(it(option), contentDescription = null, tint = ink, modifier = Modifier.size(SegmentIcon)) }
+                if (words) {
+                    Text(
+                        name,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium,
+                        color = ink,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val SegmentTrackShape = RoundedCornerShape(16.dp)
+private val SegmentShape = RoundedCornerShape(12.dp)
+private val SegmentInset: Dp = 4.dp
+private val SegmentHeight: Dp = 40.dp
+private val SegmentShadow: Dp = 4.dp
+private val SegmentIcon: Dp = 18.dp
+private const val SEGMENT_TRACK = 0.6f
 
 /** What a button says, after the icon that says the same at a glance. */
 @Composable
@@ -161,7 +272,8 @@ fun ButtonPair(
         Button(
             onClick = onPositive,
             enabled = positiveEnabled,
-            modifier = Modifier.weight(1f).defaultMinSize(minHeight = ButtonHeight),
+            colors = gradientButtonColours(),
+            modifier = Modifier.weight(1f).defaultMinSize(minHeight = ButtonHeight).gradientFill(positiveEnabled),
         ) {
             ButtonLabel(positive, positiveIcon)
         }
@@ -188,11 +300,11 @@ fun ActionLine(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.size(RowActionSize * 3 / 4).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+            modifier = Modifier.size(RowActionSize * 3 / 4).clip(CircleShape).background(accentPatch()),
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(RowActionSize / 2))
+            Icon(icon, contentDescription = null, tint = onAccentPatch(), modifier = Modifier.size(RowActionSize / 2))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = accentColour())
     }
 }
 
@@ -212,10 +324,10 @@ fun RowAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: M
         modifier = modifier
             .size(RowActionSize)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primaryContainer)
+            .background(accentPatch())
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
     ) {
-        Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(RowActionSize / 2))
+        Icon(icon, contentDescription = label, tint = onAccentPatch(), modifier = Modifier.size(RowActionSize / 2))
     }
 }
 
@@ -253,7 +365,7 @@ class DockAction(val icon: ImageVector, val label: String, val primary: Boolean 
 
 private val DockButton: Dp = 52.dp
 private val DockItem: Dp = 44.dp
-private val DockShadow: Dp = 6.dp
+private val DockShadow: Dp = 8.dp
 private const val DOCK_TURNS_IN_MILLIS = 180
 
 /** The add sign turned this far reads as a cross, which is what closes the list again. */
@@ -283,10 +395,29 @@ fun ActionDock(actions: List<DockAction>, modifier: Modifier = Modifier) {
         modifier = modifier,
     ) {
         if (open && only == null) {
-            actions.forEach { action ->
-                DockLine(action, leftHand) {
-                    open = false
-                    action.onClick()
+            /** The lines share one width, the widest name's, so the names stand as an even column. */
+            Column(
+                verticalArrangement = Arrangement.spacedBy(RowGap),
+                modifier = Modifier
+                    .width(IntrinsicSize.Max)
+                    .shadow(DockShadow, DockPanelShape, ambientColor = Color.Black.copy(alpha = 0.2f), spotColor = Color.Black.copy(alpha = 0.3f))
+                    .clip(DockPanelShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.surfaceContainerLowest,
+                                lerp(MaterialTheme.colorScheme.surfaceContainerLowest, accentColour(), 0.08f),
+                            ),
+                        ),
+                    )
+                    .border(1.dp, accentColour().copy(alpha = 0.15f), DockPanelShape)
+                    .padding(RowGap),
+            ) {
+                actions.forEach { action ->
+                    DockLine(action, leftHand) {
+                        open = false
+                        action.onClick()
+                    }
                 }
             }
         }
@@ -295,9 +426,9 @@ fun ActionDock(actions: List<DockAction>, modifier: Modifier = Modifier) {
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(DockButton)
-                .shadow(DockShadow, CircleShape)
+                .shadow(DockShadow, CircleShape, ambientColor = Color.Black.copy(alpha = 0.2f), spotColor = Color.Black.copy(alpha = 0.3f))
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary)
+                .background(accentGradient())
                 .clickable(role = Role.Button, onClickLabel = label) { if (only != null) only.onClick() else open = !open },
         ) {
             Icon(
@@ -313,14 +444,16 @@ fun ActionDock(actions: List<DockAction>, modifier: Modifier = Modifier) {
 /** One action of an open dock: its name on a small card, and its icon on the side of the hand in use. */
 @Composable
 private fun DockLine(action: DockAction, leftHand: Boolean, onClick: () -> Unit) {
-    val name: @Composable () -> Unit = {
+    val name: @Composable RowScope.() -> Unit = {
         Text(
             action.label,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
+            textAlign = TextAlign.Center,
             modifier = Modifier
-                .shadow(DockShadow / 2, RoundedCornerShape(50))
+                .weight(1f)
+                .shadow(DockShadow / 2, RoundedCornerShape(50), ambientColor = Color.Black.copy(alpha = 0.2f), spotColor = Color.Black.copy(alpha = 0.3f))
                 .clip(RoundedCornerShape(50))
                 .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                 .padding(horizontal = RowGap, vertical = RowGap / 2),
@@ -332,17 +465,17 @@ private fun DockLine(action: DockAction, leftHand: Boolean, onClick: () -> Unit)
             modifier = Modifier
                 .padding(horizontal = (DockButton - DockItem) / 2)
                 .size(DockItem)
-                .shadow(DockShadow / 2, CircleShape)
+                .shadow(DockShadow / 2, CircleShape, ambientColor = Color.Black.copy(alpha = 0.2f), spotColor = Color.Black.copy(alpha = 0.3f))
                 .clip(CircleShape)
-                .background(if (action.primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer),
+                .background(if (action.primary) accentColour() else MaterialTheme.colorScheme.surfaceContainerLowest),
         ) {
-            Icon(action.icon, contentDescription = null, tint = if (action.primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer)
+            Icon(action.icon, contentDescription = null, tint = if (action.primary) MaterialTheme.colorScheme.onPrimary else accentColour())
         }
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ChipSpacing),
-        modifier = Modifier.clip(PressShape).clickable(role = Role.Button, onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick),
     ) {
         if (leftHand) {
             icon()
@@ -353,3 +486,6 @@ private fun DockLine(action: DockAction, leftHand: Boolean, onClick: () -> Unit)
         }
     }
 }
+
+/** The panel the open dock's lines stand on. */
+private val DockPanelShape = RoundedCornerShape(24.dp)

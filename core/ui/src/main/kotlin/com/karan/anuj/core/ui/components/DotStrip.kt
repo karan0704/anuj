@@ -1,5 +1,6 @@
 package com.karan.anuj.core.ui.components
 
+import androidx.compose.ui.graphics.Brush
 import com.karan.anuj.core.ui.components.PressShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
@@ -25,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -107,15 +107,15 @@ private val SwatchRing = 3.dp
 
 /**
  * One set of colours picked by its colour: a dot for each, drawn in the
- * colour it stands for, with the name of the chosen one underneath. A dot
- * says its name to a screen reader.
+ * set's [swatch] (a gradient or a plain colour), with the name of the chosen
+ * one underneath. A dot says its name to a screen reader.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun <T> ColourDots(
     options: List<T>,
     selected: T,
-    colour: (T) -> Color,
+    swatch: (T) -> Brush,
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
@@ -142,7 +142,7 @@ fun <T> ColourDots(
                             .size(SwatchSize)
                             .then(if (chosen) Modifier.border(SwatchRing, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
                             .padding(if (chosen) SwatchRing * 2 else 0.dp)
-                            .background(colour(option), CircleShape),
+                            .background(swatch(option), CircleShape),
                     )
                 }
             }

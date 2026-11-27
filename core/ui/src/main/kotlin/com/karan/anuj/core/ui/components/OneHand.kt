@@ -1,7 +1,14 @@
 package com.karan.anuj.core.ui.components
 
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import com.karan.anuj.core.ui.components.PressShape
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.Spring
@@ -45,7 +52,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -172,6 +178,12 @@ val LocalThumbRest = staticCompositionLocalOf { ThumbRest() }
  * so the last row comes to rest a little above the button instead of under it.
  */
 val AddButtonClearance: Dp = 96.dp
+
+/** How far a page wants the floating add button raised, as when a bar of its own sits at the bottom (Notes while choosing). Set by the page, read by the app shell. */
+val LocalAddLift = androidx.compose.runtime.compositionLocalOf<androidx.compose.runtime.MutableState<Dp>?> { null }
+
+/** Room a list leaves under its last row for a button floating over the page; 0 where nothing floats. Set by the app shell. */
+val LocalBottomClearance = androidx.compose.runtime.compositionLocalOf { 0.dp }
 
 /** How much larger the icon of the chosen tab is drawn. */
 private const val CHOSEN_TAB_ICON_SCALE = 1.15f
@@ -611,25 +623,30 @@ fun OneHandList(
     val pull = rememberThumbPull()
     val leftHand = LocalOneHand.current.hand == Hand.LEFT
     val markColor = MaterialTheme.colorScheme.primary
+    val (windWatch, wind) = rememberScrollWind()
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .clipToBounds()
-            .nestedScroll(pull.connection),
+            .nestedScroll(pull.connection)
+            .nestedScroll(windWatch),
     ) {
+        /** The rows feel the air the scroll stirs up; only the garden's drawings use it. */
+        CompositionLocalProvider(LocalScrollWind provides wind) {
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .offset { IntOffset(0, pull.offsetPx.roundToInt()) }
                 .drawThumbScrollbar(listState, markColor, atStart = leftHand),
-            contentPadding = PaddingValues(bottom = bottomSpace),
+            contentPadding = PaddingValues(bottom = bottomSpace + LocalBottomClearance.current),
             flingBehavior = rememberGlideFling(),
         ) {
             if (top != null) item(key = "one-hand-top") { top() }
             stickyHeader(key = "one-hand-bar") { ThumbBar(title = title, onBack = onBack, actions = actions, search = search) }
             content()
+        }
         }
     }
 }
@@ -700,7 +717,7 @@ fun CompactNavigationBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(windowInsets)
-                .height(MinTouchTarget)
+                .height(NavBarHeight)
                 .selectableGroup()
                 .padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.SpaceAround,
@@ -723,53 +740,79 @@ fun RowScope.CompactNavItem(
     label: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val contentColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val iconScale by animateFloatAsState(
-        targetValue = if (selected) CHOSEN_TAB_ICON_SCALE else 1f,
+    val primary = MaterialTheme.colorScheme.primary
+    val contentColor = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+
+    /** The chosen tab's bubble rises and its icon springs; a finger on any tab presses it in. */
+    val lift by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "tab icon",
+        label = "tab lift",
     )
-    val pill by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-        label = "tab pill",
+    val squish by animateFloatAsState(
+        targetValue = if (pressed) PRESSED_TAB_SCALE else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessHigh),
+        label = "tab squish",
     )
+    val bubble = RoundedCornerShape(50)
     Column(
         modifier = modifier
             .weight(1f)
             .fillMaxHeight()
             .clip(PressShape)
-            .selectable(
-                selected = selected,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Tab,
-                onClick = onClick,
-            )
-            .padding(vertical = 4.dp),
+            .selectable(selected = selected, interactionSource = press, indication = null, role = Role.Tab, onClick = onClick)
+            .padding(vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         CompositionLocalProvider(LocalContentColor provides contentColor) {
             Box(
                 modifier = Modifier
-                    .background(color = pill, shape = CircleShape)
-                    .padding(horizontal = 14.dp, vertical = 2.dp)
                     .graphicsLayer {
-                        scaleX = iconScale
-                        scaleY = iconScale
-                    },
+                        val grow = 1f + 0.06f * lift
+                        scaleX = grow * squish
+                        scaleY = grow * squish
+                    }
+                    .clip(bubble)
+                    .drawBehind {
+                        /** A flat pill of the main colour, faint, that widens from the middle as the tab is chosen. */
+                        val shown = lift.coerceIn(0f, 1f)
+                        if (shown > 0.01f) {
+                            val width = size.width * (0.5f + 0.5f * shown)
+                            drawRoundRect(
+                                primary.copy(alpha = 0.16f * shown),
+                                topLeft = Offset((size.width - width) / 2, 0f),
+                                size = Size(width, size.height),
+                                cornerRadius = CornerRadius(size.height / 2, size.height / 2),
+                            )
+                        }
+                    }
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                icon()
+                val tone = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant
+                /** A soft, blurred copy of the icon under the chosen one, a little lower, as its glow and shadow. */
+                if (selected && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    Box(
+                        Modifier
+                            .offset(y = 2.dp)
+                            .blur(4.dp, BlurredEdgeTreatment.Unbounded)
+                            .graphicsLayer { alpha = 0.55f * lift.coerceIn(0f, 1f) },
+                    ) {
+                        CompositionLocalProvider(LocalContentColor provides lerp(primary, Color.Black, 0.2f)) { icon() }
+                    }
+                }
+                Box(Modifier.iconGradient(lerp(tone, Color.White, if (selected) 0.4f else 0.25f), lerp(tone, Color.Black, if (selected) 0.25f else 0.1f))) {
+                    icon()
+                }
             }
             Spacer(Modifier.height(2.dp))
             ProvideTextStyle(
                 MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                    color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             ) {
                 label()
@@ -777,6 +820,11 @@ fun RowScope.CompactNavItem(
         }
     }
 }
+
+private const val PRESSED_TAB_SCALE = 0.88f
+
+/** A little taller than a touch target, so the raised bubble, its shadow and the label all have room under the bar's top edge. */
+private val NavBarHeight = 64.dp
 
 /**
  * The line that opens and closes the less-used part of a screen, so a
@@ -856,3 +904,11 @@ fun ChoiceRow(
         }
     }
 }
+
+/** Paints whatever is drawn inside (an icon) in a top-to-bottom gradient, lit from above, so a flat icon reads as raised. */
+private fun Modifier.iconGradient(top: Color, bottom: Color): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        drawRect(Brush.verticalGradient(listOf(top, bottom)), blendMode = BlendMode.SrcIn)
+    }

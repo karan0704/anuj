@@ -284,6 +284,43 @@ class RecordTrackEntryUseCase @Inject constructor(
     }
 }
 
+/**
+ * Changes something recorded by mistake: a wrong number of glasses, a typo
+ * in a line, or a stretch of sleep with the wrong times. The entry keeps its
+ * place in the day; nothing is changed for a number that is not above zero.
+ */
+class EditTrackEntryUseCase @Inject constructor(
+    private val entries: TrackRepository,
+    private val time: TimeSource,
+) {
+    suspend fun amount(id: String, amount: Double) {
+        if (amount <= 0) return
+        change(id) { it.copy(amount = amount) }
+    }
+
+    /** What was typed or said: a number for a tracker that measures, the words for one that takes words. */
+    suspend fun words(id: String, said: String) {
+        val text = said.trim()
+        if (text.isEmpty()) return
+        val entry = entries.get(id) ?: return
+        if (entry.tracker.takesWords) change(id) { it.copy(text = text) } else text.replace(',', '.').toDoubleOrNull()?.let { amount(id, it) }
+    }
+
+    /** Moves an entry to another moment, for a walk or a glass that was not at the time it was put in. */
+    suspend fun moment(id: String, atMillis: Long) = change(id) { it.copy(at = atMillis) }
+
+    /** New times for a stretch of sleep: its hours are worked out again and its label shows the new times. */
+    suspend fun sleep(id: String, fromMillis: Long, untilMillis: Long, label: String) {
+        val hours = restedHours(fromMillis, untilMillis, minimumHours = 0.0)?.takeIf { it > 0 } ?: return
+        change(id) { it.copy(amount = hours, text = label) }
+    }
+
+    private suspend fun change(id: String, edit: (TrackEntry) -> TrackEntry) {
+        val entry = entries.get(id) ?: return
+        entries.save(edit(entry).copy(stamps = entry.stamps.touched(time.nowMillis())))
+    }
+}
+
 class DeleteTrackEntryUseCase @Inject constructor(
     private val entries: TrackRepository,
     private val time: TimeSource,

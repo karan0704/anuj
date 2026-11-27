@@ -157,7 +157,7 @@ fun AnujPopup(onDismiss: () -> Unit, title: String? = null, content: @Composable
  * @param several true where any number can be chosen
  */
 @Composable
-private fun PopupLine(text: String, chosen: Boolean, modifier: Modifier = Modifier, several: Boolean = false) {
+fun PopupLine(text: String, chosen: Boolean, modifier: Modifier = Modifier, several: Boolean = false) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(RowGap),

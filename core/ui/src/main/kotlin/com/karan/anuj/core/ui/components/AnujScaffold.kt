@@ -1,5 +1,6 @@
 package com.karan.anuj.core.ui.components
 
+import androidx.compose.material3.FabPosition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -33,6 +34,8 @@ fun AnujScaffold(
     topBar: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
+    floatingActionButton: @Composable () -> Unit = {},
+    floatingActionButtonPosition: FabPosition = FabPosition.End,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Scaffold(
@@ -40,6 +43,8 @@ fun AnujScaffold(
         topBar = topBar,
         bottomBar = bottomBar,
         snackbarHost = snackbarHost,
+        floatingActionButton = floatingActionButton,
+        floatingActionButtonPosition = floatingActionButtonPosition,
     ) { inner ->
         Box(
             modifier = Modifier

@@ -160,7 +160,7 @@ object NotificationPolicy {
      */
     fun decide(category: CategorySettings, settings: ReminderSettings, shownToday: Int, time: LocalTime, asleep: Boolean = false): Verdict {
         val limitReached = settings.dailyLimit > 0 && shownToday >= settings.dailyLimit
-        val quietNow = settings.calmMode || settings.quietHours.covers(time) || asleep
+        val quietNow = quietNow(settings, time, asleep)
         return when {
             !category.enabled -> Verdict.DROP
             category.delivery == Delivery.SUMMARY -> Verdict.HOLD
@@ -169,4 +169,12 @@ object NotificationPolicy {
             else -> Verdict.SHOW
         }
     }
+
+    /**
+     * Calm mode is on, quiet hours cover [time], or the user is asleep. Any
+     * sound the app makes by itself (the end of a focus stretch too) keeps
+     * silent then.
+     */
+    fun quietNow(settings: ReminderSettings, time: LocalTime, asleep: Boolean = false): Boolean =
+        settings.calmMode || settings.quietHours.covers(time) || asleep
 }

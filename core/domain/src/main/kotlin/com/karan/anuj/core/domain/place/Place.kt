@@ -1,5 +1,7 @@
 package com.karan.anuj.core.domain.place
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import com.karan.anuj.core.domain.note.NoteId
 import com.karan.anuj.core.domain.record.RecordStamps
 import com.karan.anuj.core.domain.task.TaskId
@@ -110,6 +112,18 @@ interface LocationSource {
 
     /** The last position the phone already knows, at once and without asking for a new one; null when it has none. */
     suspend fun lastKnown(): LocationFix? = null
+
+    /**
+     * Positions as they come, about every [everyMillis], for as long as they
+     * are collected (the blue dot while a map is on screen). This plain form
+     * asks for one reading at a time; the phone's own source streams them.
+     */
+    fun updates(everyMillis: Long): Flow<LocationFix> = flow {
+        while (true) {
+            current()?.let { emit(it) }
+            delay(everyMillis)
+        }
+    }
 }
 
 /**
@@ -123,6 +137,7 @@ interface LocationSource {
  * @property arriveAfterMinutes how long inside a place before "arrived" counts, so driving past does not
  * @property settleMinutes how long at home before the leaving list starts fresh
  * @property askAboutNewPlaces off keeps noticing silent: spots are recorded but never asked about
+ * @property distanceUnit how distances are written on the Places page
  */
 data class PlaceSettings(
     val enabled: Boolean = false,
@@ -133,6 +148,7 @@ data class PlaceSettings(
     val arriveAfterMinutes: Int = 3,
     val settleMinutes: Int = 10,
     val askAboutNewPlaces: Boolean = true,
+    val distanceUnit: DistanceUnit = DistanceUnit.AUTOMATIC,
 ) {
     companion object {
         const val DEFAULT_RADIUS = 100
@@ -142,6 +158,12 @@ data class PlaceSettings(
         val SETTLE_MINUTES_CHOICES: List<Int> = listOf(5, 10, 20, 30)
     }
 }
+
+/**
+ * How distances are written, as Google Maps offers it: by the phone's
+ * region, or always kilometres, or always miles.
+ */
+enum class DistanceUnit { AUTOMATIC, KILOMETRES, MILES }
 
 /**
  * What the tracker remembers between two readings.

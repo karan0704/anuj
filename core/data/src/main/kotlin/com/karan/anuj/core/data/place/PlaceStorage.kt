@@ -1,5 +1,6 @@
 package com.karan.anuj.core.data.place
 
+import com.karan.anuj.core.domain.place.DistanceUnit
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -135,6 +136,8 @@ class DataStorePlaceSettingsRepository @Inject constructor(
                 arriveAfterMinutes = prefs[ARRIVE] ?: defaults.arriveAfterMinutes,
                 settleMinutes = prefs[SETTLE] ?: defaults.settleMinutes,
                 askAboutNewPlaces = prefs[ASK] ?: defaults.askAboutNewPlaces,
+                /** A unit this version does not know (saved by a newer one) reads as the default. */
+                distanceUnit = DistanceUnit.entries.firstOrNull { it.name == prefs[UNIT] } ?: defaults.distanceUnit,
             )
         }
         .distinctUntilChanged()
@@ -150,6 +153,7 @@ class DataStorePlaceSettingsRepository @Inject constructor(
             prefs[ARRIVE] = next.arriveAfterMinutes
             prefs[SETTLE] = next.settleMinutes
             prefs[ASK] = next.askAboutNewPlaces
+            prefs[UNIT] = next.distanceUnit.name
         }
     }
 
@@ -196,6 +200,7 @@ class DataStorePlaceSettingsRepository @Inject constructor(
         val ARRIVE = intPreferencesKey("arrive_after_minutes")
         val SETTLE = intPreferencesKey("settle_minutes")
         val ASK = booleanPreferencesKey("ask_about_new_places")
+        val UNIT = stringPreferencesKey("distance_unit")
         val TRACKER = stringPreferencesKey("tracker_state")
         const val SEPARATOR = ";"
         const val TRACKER_PARTS = 8

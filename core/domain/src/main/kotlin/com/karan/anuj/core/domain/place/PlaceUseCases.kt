@@ -226,6 +226,11 @@ class PlaceActions @Inject constructor(
      */
     suspend fun saveHere(name: String, isHome: Boolean): Place? {
         val fix = source.current() ?: return null
+        return saveAt(fix.latitude, fix.longitude, name, isHome)
+    }
+
+    /** Saves a spot picked on the map (held down, or found by a search) as a place. */
+    suspend fun saveAt(latitude: Double, longitude: Double, name: String, isHome: Boolean): Place {
         val now = time.nowMillis()
         if (isHome) places.getPlaces().filter {
             it.isHome
@@ -233,8 +238,8 @@ class PlaceActions @Inject constructor(
         val place = Place(
             id = PlaceId(ids.newId()),
             name = name.trim(),
-            latitude = fix.latitude,
-            longitude = fix.longitude,
+            latitude = latitude,
+            longitude = longitude,
             radiusMeters = settingsRepository.settings.first().radiusMeters,
             kind = PlaceKind.SAVED,
             isHome = isHome,
@@ -264,4 +269,36 @@ class PlaceActions @Inject constructor(
     fun observeTie(taskId: TaskId): Flow<TaskPlace?> = places.observeTaskPlace(taskId)
 
     suspend fun tie(taskId: TaskId, tie: TaskPlace?) = places.setTaskPlace(taskId, tie)
+}
+
+/**
+ * One open task or note tied to a place, as the map shows it.
+ *
+ * @property id the task's or the note's id
+ */
+data class TiedHere(val id: String, val name: String, val isNote: Boolean, val moment: PlaceMoment)
+
+/** What is tied to each place, for the map: a count on each badge, and the list in a place's sheet. */
+class PlaceTies @Inject constructor(
+    private val places: PlaceRepository,
+    private val notePlaces: NotePlaceRepository,
+    private val notes: KeptNoteRepository,
+    private val tasks: TaskRepository,
+) {
+    /** The open tasks and the notes tied to [placeId]; done or deleted ones are left out, as they bring nothing up. */
+    suspend fun of(placeId: PlaceId): List<TiedHere> {
+        val forTasks = places.tiesOf(placeId).mapNotNull { tie ->
+            val task = tasks.get(tie.taskId)?.takeIf { it.isOpen && !it.stamps.isDeleted } ?: return@mapNotNull null
+            TiedHere(task.id.value, task.name, isNote = false, moment = tie.moment)
+        }
+        val forNotes = notePlaces.noteTiesOf(placeId).mapNotNull { tie ->
+            val note = notes.get(tie.noteId)?.takeIf { !it.stamps.isDeleted } ?: return@mapNotNull null
+            TiedHere(note.id.value, note.heading, isNote = true, moment = tie.moment)
+        }
+        return forTasks + forNotes
+    }
+
+    /** How many things are tied to each of [shown]; places with none are left out. */
+    suspend fun counts(shown: List<Place>): Map<PlaceId, Int> =
+        shown.filter { it.kind == PlaceKind.SAVED }.associate { it.id to of(it.id).size }.filterValues { it > 0 }
 }

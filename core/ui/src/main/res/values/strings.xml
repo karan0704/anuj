@@ -27,8 +27,4 @@
     <string name="key_select">Select</string>
     <string name="key_select_name">Select from here, then move the cursor</string>
     <string name="key_select_on_name">Stop selecting</string>
-    <string name="key_undo_name">Undo</string>
-    <string name="key_redo_name">Redo</string>
-    <string name="key_hide">Hide</string>
-    <string name="key_hide_name">Hide the editing keys</string>
 </resources>

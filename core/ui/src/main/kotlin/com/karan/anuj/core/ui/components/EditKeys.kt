@@ -1,5 +1,6 @@
 package com.karan.anuj.core.ui.components
 
+import androidx.compose.foundation.layout.Spacer
 import android.os.Build
 import android.widget.Toast
 import androidx.annotation.StringRes
@@ -12,7 +13,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -24,8 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Redo
-import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowLeft
@@ -100,12 +98,6 @@ private const val PRESSED_SCALE = 0.92f
 private const val UNUSABLE_ALPHA = 0.38f
 
 /**
- * The screen's undo and redo, handed to the pad so they sit with the other
- * editing keys. [canUndo] and [canRedo] say whether each has anything to do.
- */
-class UndoKeys(val canUndo: Boolean, val canRedo: Boolean, val onUndo: () -> Unit, val onRedo: () -> Unit)
-
-/**
  * One editing key: what is drawn on it (an icon, words, or both), what it
  * is called for a screen reader, and what it does. A new key is a new line
  * here and a place in [KeyRows].
@@ -149,24 +141,18 @@ private enum class EditKey(
     ),
     CUT(R.string.key_cut, face = R.string.key_cut),
     DOWN(R.string.key_down_name, icon = Icons.Filled.KeyboardArrowDown, moves = true),
-
-    /** Takes back the last change, and puts it back again. Shown only where the screen keeps a history. */
-    UNDO(R.string.key_undo_name, icon = Icons.AutoMirrored.Filled.Undo),
-    REDO(R.string.key_redo_name, icon = Icons.AutoMirrored.Filled.Redo),
-
-    /** Puts the pad away. Shown only where the screen can bring it back. */
-    HIDE(R.string.key_hide_name, face = R.string.key_hide),
 }
 
 /**
  * Where the keys sit: three rows of six, with the four arrows forming a
  * cross in the third column (up, then left and right either side of
- * Select, then down). The rest of the last row is left for the microphone.
+ * Select, then down). The last row is shorter; its keys keep the width of
+ * the keys above them, so the cross stays straight.
  */
 private val KeyRows = listOf(
     listOf(EditKey.TEXT_START, EditKey.WORD_LEFT, EditKey.UP, EditKey.WORD_RIGHT, EditKey.TEXT_END, EditKey.DELETE_CHAR),
     listOf(EditKey.SELECT_ALL, EditKey.LEFT, EditKey.SELECT, EditKey.RIGHT, EditKey.COPY, EditKey.PASTE),
-    listOf(EditKey.DELETE_WORD, EditKey.CUT, EditKey.DOWN, EditKey.UNDO, EditKey.REDO, EditKey.HIDE),
+    listOf(EditKey.DELETE_WORD, EditKey.CUT, EditKey.DOWN),
 )
 private const val KEYS_IN_A_ROW = 6
 
@@ -189,20 +175,16 @@ private fun TextCursor.asValue() = TextFieldValue(text, TextRange(start, end))
  * * Up and down keep the column they started in through shorter lines.
  * * A moving key or a delete key held down keeps acting.
  *
- * @param onHide puts the pad away; without it the Hide key is not shown
- * @param undo the screen's undo and redo; without it those keys are not shown
  * @param topRow keys of the screen's own put above the pad's rows, made with [PadKey] so they look and feel the same
- * @param corner what goes in the places of the last row no key takes, such as a microphone
+ * @param rows false to show [topRow] alone, without the rows of cursor keys
  */
 @Composable
 fun EditKeys(
     value: TextFieldValue,
     onChange: (TextFieldValue) -> Unit,
     modifier: Modifier = Modifier,
-    onHide: (() -> Unit)? = null,
-    undo: UndoKeys? = null,
     topRow: (@Composable RowScope.() -> Unit)? = null,
-    corner: @Composable () -> Unit = {},
+    rows: Boolean = true,
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -267,9 +249,6 @@ fun EditKeys(
         if (key != EditKey.SELECT) anchor = null
         when (key) {
             EditKey.SELECT -> anchor = if (fixed == null) now.end else null
-            EditKey.HIDE -> onHide?.invoke()
-            EditKey.UNDO -> undo?.onUndo?.invoke()
-            EditKey.REDO -> undo?.onRedo?.invoke()
             EditKey.SELECT_ALL -> {
                 val all = value.text.isNotEmpty() && minOf(now.start, now.end) == 0 && maxOf(now.start, now.end) == value.text.length
                 val back = beforeAll
@@ -301,21 +280,9 @@ fun EditKeys(
             verticalArrangement = Arrangement.spacedBy(KeyGap),
         ) {
             topRow?.let { keys -> Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KeyGap), content = keys) }
-            KeyRows.forEachIndexed { index, row ->
-                val shown = row.filter {
-                    when (it) {
-                        EditKey.HIDE -> onHide != null
-                        EditKey.UNDO, EditKey.REDO -> undo != null
-                        else -> true
-                    }
-                }
+            if (rows) KeyRows.forEach { row ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KeyGap)) {
-                    shown.forEach { key ->
-                        val usable = when (key) {
-                            EditKey.UNDO -> undo?.canUndo == true
-                            EditKey.REDO -> undo?.canRedo == true
-                            else -> true
-                        }
+                    row.forEach { key ->
                         val on = key == EditKey.SELECT && anchor != null
                         KeyFace(
                             icon = key.icon,
@@ -324,15 +291,10 @@ fun EditKeys(
                             strong = key.moves,
                             repeats = key.repeats,
                             on = on,
-                            usable = usable,
+                            usable = true,
                         ) { press(key) }
                     }
-                    if (index == KeyRows.lastIndex && shown.size < KEYS_IN_A_ROW) {
-                        Box(
-                            modifier = Modifier.weight((KEYS_IN_A_ROW - shown.size).toFloat()).height(KeyHeight),
-                            contentAlignment = Alignment.Center,
-                        ) { corner() }
-                    }
+                    if (row.size < KEYS_IN_A_ROW) Spacer(Modifier.weight((KEYS_IN_A_ROW - row.size).toFloat()))
                 }
             }
         }
