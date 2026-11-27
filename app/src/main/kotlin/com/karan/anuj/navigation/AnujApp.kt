@@ -1,5 +1,33 @@
 package com.karan.anuj.navigation
 
+import com.karan.anuj.core.ui.theme.accentGradient
+import com.karan.anuj.feature.task.focus.FocusRun
+import com.karan.anuj.core.ui.components.LocalAddLift
+import androidx.compose.animation.core.animateDpAsState
+import com.karan.anuj.core.ui.components.Hand
+import com.karan.anuj.core.ui.components.LocalOneHand
+import com.karan.anuj.core.ui.components.AddButtonClearance
+import com.karan.anuj.core.ui.components.LocalBottomClearance
+import androidx.compose.material3.FabPosition
+import com.karan.anuj.core.ui.components.LocalCustomDoodles
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.karan.anuj.core.ui.components.LocalSeeThrough
+import com.karan.anuj.core.ui.components.LocalDrawingStrength
+import com.karan.anuj.core.ui.components.LocalDoodleStyle
+import com.karan.anuj.screens.LookViewModel
+import com.karan.anuj.screens.sections
+import com.karan.anuj.screens.area
+import com.karan.anuj.screens.ScreensViewModel
+import com.karan.anuj.screens.LocalScreens
+import com.karan.anuj.screens.Area
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
 import android.content.Context
@@ -128,6 +156,8 @@ import com.karan.anuj.core.ui.components.Unlocker
 import com.karan.anuj.core.ui.components.glideScroll
 import com.karan.anuj.core.ui.components.rememberThumbPull
 import com.karan.anuj.feature.place.settings.PlacesScreen
+import com.karan.anuj.feature.phoneuse.PhoneUseScreen
+import androidx.compose.material.icons.filled.PhonelinkLock
 import com.karan.anuj.feature.place.task.TaskPlaceField
 import com.karan.anuj.feature.reminder.health.ReminderCheckScreen
 import com.karan.anuj.feature.reminder.health.StoppedNotice
@@ -194,6 +224,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.karan.anuj.core.ui.theme.Feature
+import com.karan.anuj.core.ui.theme.FeatureColoured
+import com.karan.anuj.core.ui.theme.colour
+import com.karan.anuj.core.ui.components.IconBadge
 
 /**
  * A tab in the bottom bar: the day at a glance, and the three places that are used all day. Settings
@@ -236,6 +270,7 @@ private object Routes {
 
     const val AGENDA = "agenda"
     const val MEDITATION = "meditation"
+    const val PHONE_USE = "phone-use"
     const val HISTORY = "settings/history"
     const val NOTIFICATIONS = "settings/notifications"
     const val REGULAR_REMINDERS = "settings/regular-reminders"
@@ -249,6 +284,9 @@ private object Routes {
     const val FOCUS_PATTERN = "$FOCUS/{${FocusViewModel.TASK_ID_ARG}}"
 
     fun focus(id: TaskId) = "$FOCUS/${id.value}"
+
+    /** Focus with no task, opened from Home to start work at once. */
+    val FREE_FOCUS = "$FOCUS/${FocusRun.FREE_FOCUS}"
 }
 
 /**
@@ -278,6 +316,8 @@ fun AnujApp(
     noteRequest: NoteRequest? = null,
     onNoteRequestHandled: () -> Unit = {},
     unlocker: Unlocker? = null,
+    routeToOpen: String? = null,
+    onRouteOpened: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -300,6 +340,13 @@ fun AnujApp(
 
     /** The name the user gave the assistant in Settings, Voice, which heads the side menu. */
     val menuName by hiltViewModel<MenuNameViewModel>().name.collectAsStateWithLifecycle()
+    /** What the user chose to see; every list of screens below is filtered by it. */
+    val shown by hiltViewModel<ScreensViewModel>().shown.collectAsStateWithLifecycle()
+    val look: LookViewModel = hiltViewModel()
+    val doodles by look.doodles.collectAsStateWithLifecycle()
+    val seeThrough by look.seeThrough.collectAsStateWithLifecycle()
+    val strength by look.strength.collectAsStateWithLifecycle()
+    val pictures by look.pictures.collectAsStateWithLifecycle()
     val openTrash = { navController.navigate(Routes.TRASH) }
     val openSettings = { navController.navigate(Routes.SETTINGS) }
     val openGuide = { navController.navigate(Routes.GUIDE) }
@@ -309,6 +356,7 @@ fun AnujApp(
     val openTrack = { navController.navigate(Routes.TRACK) }
     val openAgenda = { navController.navigate(Routes.AGENDA) }
     val openMeditation = { navController.navigate(Routes.MEDITATION) }
+    val openPhoneUse = { navController.navigate(Routes.PHONE_USE) }
 
     /** Meditation has a page of its own, with its three ways to meditate on it; every other tracker shares one page. */
     val openTracker: (Tracker, LocalDate) -> Unit = { tracker, day ->
@@ -371,6 +419,13 @@ fun AnujApp(
             val answer = snackbar.showSnackbar(endsMessage, backupLabel, duration = SnackbarDuration.Indefinite, withDismissAction = true)
             if (answer == SnackbarResult.ActionPerformed) navController.navigate(SettingsSection.BACKUP.route)
         }
+    }
+
+    /** A screen asked for from the computer (debug builds only, see MainActivity). */
+    LaunchedEffect(routeToOpen) {
+        val route = routeToOpen ?: return@LaunchedEffect
+        runCatching { navController.navigate(route) }
+        onRouteOpened()
     }
 
     /** A note from outside opens over the Notes tab, so back from it lands on the list of notes. */
@@ -439,7 +494,7 @@ fun AnujApp(
      * On a pushed screen a swipe from the edge goes back instead, so there
      * the menu only closes by a swipe.
      */
-    CompositionLocalProvider(LocalTour provides tour) {
+    CompositionLocalProvider(LocalTour provides tour, LocalScreens provides shown, LocalDoodleStyle provides doodles, LocalSeeThrough provides seeThrough, LocalDrawingStrength provides strength, LocalCustomDoodles provides pictures) {
     Box(modifier = Modifier.fillMaxSize()) {
     ModalNavigationDrawer(
         drawerState = drawer,
@@ -450,31 +505,53 @@ fun AnujApp(
                 SideMenu(
                     name = menuName,
                     closings = menuClosings,
-                    places = listOf(
-                        SideLine(Icons.Filled.Event, R.string.agenda_title, openAgenda),
-                        SideLine(Icons.Filled.Inbox, R.string.nav_inbox, openInbox),
-                        SideLine(Icons.Filled.Insights, R.string.track_title, openTrack),
-                        SideLine(Icons.Filled.SelfImprovement, R.string.track_meditation, openMeditation),
-                        SideLine(Icons.Filled.TextSnippet, R.string.menu_screen_text, openScreenText),
-                        SideLine(Icons.Filled.Delete, R.string.home_menu_trash, openTrash),
-                    ),
-                    settings = SettingsSection.entries.map { section -> SideLine(section.icon, section.title) {
+                    places = buildList {
+                        if (Area.AGENDA in shown) add(SideLine(Icons.Filled.Event, R.string.agenda_title, Feature.AGENDA, openAgenda))
+                        if (Area.INBOX in shown) add(SideLine(Icons.Filled.Inbox, R.string.nav_inbox, Feature.INBOX, openInbox))
+                        if (Tracker.all.any { it.area() in shown }) add(SideLine(Icons.Filled.Insights, R.string.track_title, Feature.TRACK, openTrack))
+                        if (Area.MEDITATION in shown) add(SideLine(Icons.Filled.SelfImprovement, R.string.track_meditation, Feature.MEDITATION, openMeditation))
+                        if (Area.PHONE_USE in shown) add(SideLine(Icons.Filled.PhonelinkLock, R.string.menu_phone_use, Feature.PHONE_USE, openPhoneUse))
+                        if (Area.SCREEN_TEXT in shown) add(SideLine(Icons.Filled.TextSnippet, R.string.menu_screen_text, Feature.SCREEN_TEXT, openScreenText))
+                        add(SideLine(Icons.Filled.Delete, R.string.home_menu_trash, Feature.TRASH, openTrash))
+                    },
+                    settings = shown.sections().map { section -> SideLine(section.icon, section.title, section.feature) {
                         navController.navigate(section.route)
                     } } +
-                        SideLine(Icons.AutoMirrored.Filled.HelpOutline, R.string.guide_title, openGuide),
+                        SideLine(Icons.AutoMirrored.Filled.HelpOutline, R.string.guide_title, Feature.AGENDA, openGuide),
                     onPick = { line -> leave(line.go) },
                 )
             }
         },
     ) {
+        /**
+         * The tabs the user has, and where the add button goes. With an even
+         * number it sits in the middle of the bar between two pairs; with an
+         * odd number the bar would look lopsided, so the button floats over
+         * the page at the corner of the hand in use, and lists scroll up
+         * past it, as in a clock's alarm list.
+         */
+        val tabs = TopLevelDestination.entries.filter { it != TopLevelDestination.REMINDERS || Area.REMINDERS in shown }
+        val addFloats = tabs.size % 2 == 1
+        val addLift = remember { mutableStateOf(0.dp) }
+        val openAdd = {
+            adding = true
+            tour.report(TourEvents.ADD_OPENED)
+        }
         AnujScaffold(
             snackbarHost = { SnackbarHost(snackbar) },
+            floatingActionButton = {
+                if (onTab && addFloats) {
+                    val raised by animateDpAsState(addLift.value, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow), label = "add lift")
+                    Box(Modifier.offset(y = -raised)) { AddInBar(onClick = openAdd) }
+                }
+            },
+            floatingActionButtonPosition = if (LocalOneHand.current.hand == Hand.LEFT) FabPosition.Start else FabPosition.End,
             bottomBar = {
                 if (onTab) {
                     CompactNavigationBar {
-                        TopLevelDestination.entries.forEachIndexed { index, destination ->
+                        tabs.forEachIndexed { index, destination ->
                             /** The add button sits in the middle of the bar, between the two pairs of tabs, where either thumb reaches it. */
-                            if (index == TopLevelDestination.entries.size / 2) {
+                            if (!addFloats && index == tabs.size / 2) {
                                 AddInBar(onClick = {
                                     adding = true
                                     tour.report(TourEvents.ADD_OPENED)
@@ -499,11 +576,13 @@ fun AnujApp(
              * voice feature, so the button is handed down instead.
              */
             CompositionLocalProvider(
-                LocalVoiceInput provides { onText -> DictationButton(onText = onText) },
+                LocalVoiceInput provides { onText -> if (Area.VOICE in shown) DictationButton(onText = onText) },
                 LocalThumbCalls provides thumbCalls,
                 LocalThumbRest provides thumbRest,
                 LocalBarExtras provides themeSwitch,
                 LocalBarMenu provides { scope.launch { drawer.open() } },
+                LocalBottomClearance provides if (onTab && addFloats) AddButtonClearance else 0.dp,
+                LocalAddLift provides addLift,
                 LocalUnlock provides unlocker,
             ) {
                 /** A pushed screen can be left by a swipe from the left edge; a tab has nowhere to go back to. */
@@ -529,6 +608,7 @@ fun AnujApp(
                                     inbox = openInbox,
                                     notes = { navController.switchTab(TopLevelDestination.NOTES.route) },
                                     agenda = openAgenda,
+                                    focus = { navController.navigate(Routes.FREE_FOCUS) },
                                 ),
                                 actions = { AppMenuButton(menuLinks) },
                             )
@@ -564,11 +644,14 @@ fun AnujApp(
                         composable(Routes.GUIDE) {
                             GuideScreen(onBack = navController::popBackStack, onTour = { key -> tours[key]?.let(tour::start) })
                         }
+                        composable(Routes.PHONE_USE) {
+                            FeatureColoured(Feature.PHONE_USE) { PhoneUseScreen(onBack = navController::popBackStack) }
+                        }
                         composable(Routes.MEDITATION) {
-                            MeditationScreen(onBack = navController::popBackStack)
+                            FeatureColoured(Feature.MEDITATION) { MeditationScreen(onBack = navController::popBackStack) }
                         }
                         composable(Routes.AGENDA) {
-                            AgendaScreen(onBack = navController::popBackStack, onOpenTask = openTask)
+                            FeatureColoured(Feature.AGENDA) { AgendaScreen(onBack = navController::popBackStack, onOpenTask = openTask) }
                         }
                         composable(Routes.TRACK) {
                             TrackScreen(onBack = navController::popBackStack, onOpen = openTracker)
@@ -591,6 +674,7 @@ fun AnujApp(
                         }
                         composable(Routes.INBOX) {
                             val reminderMaker: MakeReminderViewModel = hiltViewModel()
+                            FeatureColoured(Feature.INBOX) {
                             InboxScreen(
                                 snackbar = snackbar,
                                 onOpenTask = openTask,
@@ -600,6 +684,7 @@ fun AnujApp(
                                 },
                                 onBack = navController::popBackStack,
                             )
+                            }
                         }
                         composable(
                             route = Routes.NOTE_PATTERN,
@@ -621,13 +706,14 @@ fun AnujApp(
                             )
                         }
                         composable(Routes.SCREEN_TEXT) {
-                            ScreenTextScreen(onBack = navController::popBackStack)
+                            FeatureColoured(Feature.SCREEN_TEXT) { ScreenTextScreen(onBack = navController::popBackStack) }
                         }
                         composable(Routes.SETTINGS) {
                             SettingsScreen(onBack = navController::popBackStack, onOpen = { navController.navigate(it.route) })
                         }
                         SettingsSection.entries.filter { it != SettingsSection.VOICE && it != SettingsSection.PLACES }.forEach { section ->
                             composable(section.route) {
+                                FeatureColoured(section.feature) {
                                 SettingsSectionScreen(
                                     section = section,
                                     onBack = navController::popBackStack,
@@ -638,16 +724,23 @@ fun AnujApp(
                                     onOpenReminderCheck = { navController.navigate(Routes.REMINDER_CHECK) },
                                     onOpenHistory = { navController.navigate(Routes.HISTORY) },
                                 )
+                                }
                             }
                         }
                         composable(Routes.HISTORY) {
                             HistoryScreen(onBack = navController::popBackStack)
                         }
                         composable(SettingsSection.PLACES.route) {
-                            PlacesScreen(onBack = navController::popBackStack)
+                            FeatureColoured(Feature.PLACES) {
+                            PlacesScreen(
+                                onBack = navController::popBackStack,
+                                onOpenTask = { openTask(TaskId(it)) },
+                                onOpenNote = { openNote(NoteId(it)) },
+                            )
+                            }
                         }
                         composable(SettingsSection.VOICE.route) {
-                            VoiceSettingsScreen(onBack = navController::popBackStack)
+                            FeatureColoured(Feature.VOICE) { VoiceSettingsScreen(onBack = navController::popBackStack) }
                         }
 
                         composable(
@@ -678,7 +771,7 @@ fun AnujApp(
                             route = Routes.FOCUS_PATTERN,
                             arguments = listOf(navArgument(FocusViewModel.TASK_ID_ARG) { type = NavType.StringType }),
                         ) {
-                            FocusScreen(onBack = navController::popBackStack)
+                            FeatureColoured(Feature.FOCUS) { FocusScreen(onBack = navController::popBackStack) }
                         }
                         composable(
                             route = Routes.ROUTINE_PATTERN,
@@ -696,7 +789,7 @@ fun AnujApp(
                             ReminderCheckScreen(onBack = navController::popBackStack)
                         }
                         composable(Routes.TRASH) {
-                            TrashScreen(onBack = navController::popBackStack)
+                            FeatureColoured(Feature.TRASH) { TrashScreen(onBack = navController::popBackStack) }
                         }
                     }
                     }
@@ -707,12 +800,16 @@ fun AnujApp(
                 AddSheet(
                     defaultDate = remember { LocalDate.now() },
                     onDismiss = { adding = false },
-                    onAddReminder = { navController.switchTab(TopLevelDestination.REMINDERS.route) },
+                    onAddReminder = if (Area.REMINDERS in shown) {
+                        { navController.switchTab(TopLevelDestination.REMINDERS.route) }
+                    } else {
+                        null
+                    },
                     more = { close ->
                         ChoiceRow(
                             title = stringResource(R.string.add_note),
                             detail = stringResource(R.string.add_note_detail),
-                            leading = { Icon(Icons.AutoMirrored.Filled.StickyNote2, contentDescription = null) },
+                            leading = { IconBadge(Icons.AutoMirrored.Filled.StickyNote2, feature = Feature.NOTES) },
                             onClick = {
                                 close()
                                 openNote(null)
@@ -723,7 +820,7 @@ fun AnujApp(
                         ChoiceRow(
                             title = stringResource(R.string.add_track),
                             detail = stringResource(R.string.add_track_detail),
-                            leading = { Icon(Icons.Filled.Insights, contentDescription = null) },
+                            leading = { IconBadge(Icons.Filled.Insights, feature = Feature.TRACK) },
                             onClick = {
                                 close()
                                 openTrack()
@@ -766,7 +863,7 @@ private const val SCREEN_CHANGE_MILLIS = 180
 private val CopyDayFormat = DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH)
 
 /** One line of the side menu: its icon, its words, and where it leads. */
-private class SideLine(val icon: ImageVector, @StringRes val label: Int, val go: () -> Unit)
+private class SideLine(val icon: ImageVector, @StringRes val label: Int, val feature: Feature, val go: () -> Unit)
 
 /**
  * What the side menu holds: the places that are not tabs, then the
@@ -827,7 +924,7 @@ private fun SideMenuLine(line: SideLine, onPick: (SideLine) -> Unit) {
             .heightIn(min = ChoiceLineHeight)
             .padding(horizontal = RowGap),
     ) {
-        Icon(line.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(line.icon, contentDescription = null, tint = line.feature.colour())
         Text(stringResource(line.label), style = MaterialTheme.typography.labelLarge)
     }
 }
@@ -845,16 +942,28 @@ private val AddInBarSize = 44.dp
  */
 @Composable
 private fun AddInBar(onClick: () -> Unit) {
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    val squish by animateFloatAsState(
+        if (pressed) 0.86f else 1f,
+        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessHigh),
+        label = "add squish",
+    )
+    val primary = MaterialTheme.colorScheme.primary
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .tourTarget(TourTargets.ADD)
             .padding(horizontal = ChipSpacing)
             .size(AddInBarSize)
-            .shadow(4.dp, CircleShape)
+            .graphicsLayer {
+                scaleX = squish
+                scaleY = squish
+            }
+            .shadow(6.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.35f))
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primary)
-            .clickable(role = Role.Button, onClick = onClick),
+            .background(accentGradient())
+            .clickable(interactionSource = press, indication = null, role = Role.Button, onClick = onClick),
     ) {
         Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_open), tint = MaterialTheme.colorScheme.onPrimary)
     }

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The store edition leaves out what its screens do not use: location and
+    the map (so no network at all), the microphone, the app guard and screen
+    reading services. The code stays in the project and the "full" edition
+    still has all of it; these lines only keep the permissions and services
+    out of what the store sees.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:node="remove" />
+
+    <application>
+        <service android:name="com.karan.anuj.feature.phoneuse.guard.AppGuardService" tools:node="remove" />
+        <service android:name="com.karan.anuj.feature.screentext.platform.AnujAssistService" tools:node="remove" />
+        <service android:name="com.karan.anuj.feature.screentext.platform.AnujAssistSessionService" tools:node="remove" />
+        <service android:name="com.karan.anuj.feature.screentext.platform.PassedOnSpeechService" tools:node="remove" />
+        <service android:name="com.karan.anuj.feature.voice.platform.ListeningService" tools:node="remove" />
+    </application>
+</manifest>

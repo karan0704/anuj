@@ -1,5 +1,9 @@
 package com.karan.anuj.ui.settings
 
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.karan.anuj.icon.AppIconSwitcher
+import com.karan.anuj.icon.AppIcon
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.karan.anuj.core.domain.settings.AppSettings
@@ -25,7 +29,18 @@ class SettingsViewModel @Inject constructor(
     private val updateSetting: UpdateSettingUseCase,
     /** A setting tapped just before leaving the screen must still be saved, so saves do not run in this screen's own scope. */
     private val writes: WriteScope,
+    private val icons: AppIconSwitcher,
 ) : ViewModel() {
+
+    private val _appIcon = MutableStateFlow(icons.current())
+
+    /** The picture the app has on the home screen. */
+    val appIcon: StateFlow<AppIcon> = _appIcon.asStateFlow()
+
+    fun setAppIcon(icon: AppIcon) {
+        icons.use(icon)
+        _appIcon.value = icon
+    }
 
     val settings: StateFlow<AppSettings> =
         observeSettings().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())

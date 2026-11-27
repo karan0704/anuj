@@ -39,3 +39,6 @@ desktop.ini
 # Editor build output and per-tool settings
 **/bin/
 .claude/
+
+# Phone screenshots: they can show private notes and tasks
+Screenshots/

@@ -1,6 +1,7 @@
 package com.karan.anuj
 
 import com.karan.anuj.notes.NotesWidget
+import com.karan.anuj.widget.TodayWidget
 import com.karan.anuj.core.ui.components.Unlocker
 import com.karan.anuj.notes.NoteRequest
 import android.content.Intent
@@ -72,6 +73,7 @@ class MainActivity : FragmentActivity() {
 
     /** A note asked for by the shortcut, the tile or a share from another app, until the app has opened it. */
     private var noteRequest by mutableStateOf<NoteRequest?>(null)
+    private var routeToOpen by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -81,6 +83,7 @@ class MainActivity : FragmentActivity() {
         if (savedInstanceState == null) focusToOpen = intent.getStringExtra(FocusTimer.EXTRA_FOCUS_TASK_ID)
         if (savedInstanceState == null) noteRequest = NoteRequest.from(intent)
         if (savedInstanceState == null) takeSleepingSince(intent)
+        if (savedInstanceState == null) routeToOpen = debugRoute(intent)
 
         val asBuilt = isBuiltAs(BuildConfig.TEST_COPY_SIGNED_BY)
         val copy = TestCopy.endingOn(BuildConfig.TEST_COPY_LAST_DAY)
@@ -153,6 +156,8 @@ class MainActivity : FragmentActivity() {
                                 onFocusOpened = { focusToOpen = null },
                                 noteRequest = noteRequest,
                                 onNoteRequestHandled = { noteRequest = null },
+                                routeToOpen = routeToOpen,
+                                onRouteOpened = { routeToOpen = null },
                                 unlocker = Unlocker(available = lockAvailable) { answer ->
                                     authenticator.authenticate(
                                         activity = this,
@@ -171,10 +176,11 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    /** The notes widget is filled again each time the app is left, so it shows what was just written. */
+    /** The widgets are filled again each time the app is left, so they show what was just written or ticked. */
     override fun onStop() {
         super.onStop()
         NotesWidget.refresh(this)
+        TodayWidget.refresh(this)
     }
 
     /** A reminder tapped while the app is already open arrives here instead of starting the app again. */
@@ -184,6 +190,7 @@ class MainActivity : FragmentActivity() {
         intent.getStringExtra(FocusTimer.EXTRA_FOCUS_TASK_ID)?.let { focusToOpen = it }
         NoteRequest.from(intent)?.let { noteRequest = it }
         takeSleepingSince(intent)
+        debugRoute(intent)?.let { routeToOpen = it }
     }
 
     /**
@@ -195,6 +202,13 @@ class MainActivity : FragmentActivity() {
      * stretch is recorded at once and no sleep is left under way.
      * Other builds ignore both, so no other app can start or record a sleep.
      */
+    /**
+     * In a debug build only, a screen can be opened from the computer, so a
+     * build can be looked at screen by screen without tapping the phone:
+     * `adb shell am start -n com.karan.anuj/.MainActivity --es open_route settings/places`.
+     */
+    private fun debugRoute(intent: Intent): String? = if (BuildConfig.DEBUG) intent.getStringExtra(EXTRA_OPEN_ROUTE) else null
+
     private fun takeSleepingSince(intent: Intent) {
         if (!BuildConfig.DEBUG) return
         val since = intent.getLongExtra(EXTRA_SLEEPING_SINCE, 0L)
@@ -238,6 +252,7 @@ class MainActivity : FragmentActivity() {
 
     private companion object {
         const val EXTRA_SLEEPING_SINCE = "sleeping_since"
+        const val EXTRA_OPEN_ROUTE = "open_route"
         const val EXTRA_SLEEPING_UNTIL = "sleeping_until"
     }
 }

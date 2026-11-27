@@ -38,6 +38,27 @@ android {
         }
     }
 
+    /**
+     * Two editions of the same code. "full" is the developer's own copy with
+     * every screen and permission, and keeps the package id so it installs
+     * over the copy already on the phone. "play" is the store edition: only
+     * the screens meant for everyone, and a manifest without the permissions
+     * of the screens left out (see src/play/AndroidManifest.xml).
+     */
+    flavorDimensions += "edition"
+    productFlavors {
+        create("full") {
+            dimension = "edition"
+            buildConfigField("boolean", "PLAY_EDITION", "false")
+        }
+        create("play") {
+            dimension = "edition"
+            applicationIdSuffix = ".play"
+            versionNameSuffix = "-play"
+            buildConfigField("boolean", "PLAY_EDITION", "true")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -97,6 +118,7 @@ dependencies {
     implementation(project(":feature:voice"))
     implementation(project(":feature:place"))
     implementation(project(":feature:screentext"))
+    implementation(project(":feature:phoneuse"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -109,6 +131,8 @@ dependencies {
     /** For reading the phone's step count now and then while the app is closed, and the one number that needs remembering between readings. */
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.datastore.preferences)
+    /** Draws the SVG files the user adds as background pictures; it works offline and runs no script. */
+    implementation("com.caverock:androidsvg-aar:1.4")
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

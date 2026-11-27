@@ -1,5 +1,14 @@
 package com.karan.anuj.ui.track
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import java.time.ZoneId
+import java.time.Instant
+import com.karan.anuj.steps.ClockFormat
+import com.karan.anuj.core.domain.track.TrackEntry
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,8 +55,8 @@ enum class CountingState { OFF, COUNTING, STOPPED_BY_PHONE }
  * what that is in distance and energy. Shown under the figure on any day.
  */
 @Composable
-fun StepsGoal(figures: StepFigures, modifier: Modifier = Modifier) {
-    Column(verticalArrangement = Arrangement.spacedBy(RowGap / 2), modifier = modifier.padding(horizontal = ScreenPadding)) {
+fun StepsGoal(figures: StepFigures, modifier: Modifier = Modifier, inset: Boolean = true) {
+    Column(verticalArrangement = Arrangement.spacedBy(RowGap / 2), modifier = modifier.padding(horizontal = if (inset) ScreenPadding else 0.dp)) {
         LinearProgressIndicator(
             progress = { figures.progress },
             modifier = Modifier
@@ -95,15 +104,22 @@ fun StepsCounting(state: CountingState) {
  *
  * @param onAdd receives when sleep began and when it ended; an end earlier than the beginning means the sleep ran over midnight
  * @param onDone called when the picking is over, whether a stretch was added or not
+ * @param from where the first clock opens; a stretch being changed opens at its own times
+ * @param until where the second clock opens
  */
 @Composable
-fun SleepTimesDialogs(onAdd: (from: LocalTime, until: LocalTime) -> Unit, onDone: () -> Unit) {
+fun SleepTimesDialogs(
+    onAdd: (from: LocalTime, until: LocalTime) -> Unit,
+    onDone: () -> Unit,
+    from: LocalTime = LocalTime.of(23, 0),
+    until: LocalTime = LocalTime.of(7, 0),
+) {
     /** Null until the first clock has been answered; then the second clock is the one showing. */
     var fellAsleep by rememberSaveable { mutableStateOf<Int?>(null) }
     val began = fellAsleep
     if (began == null) {
         ClockDialog(
-            initial = LocalTime.of(23, 0),
+            initial = from,
             okLabel = stringResource(R.string.sleep_pick_next),
             cancelLabel = stringResource(R.string.sleep_pick_cancel),
             onPicked = { fellAsleep = it.toSecondOfDay() },
@@ -112,7 +128,7 @@ fun SleepTimesDialogs(onAdd: (from: LocalTime, until: LocalTime) -> Unit, onDone
         )
     } else {
         ClockDialog(
-            initial = LocalTime.of(7, 0),
+            initial = until,
             okLabel = stringResource(R.string.sleep_pick_save),
             cancelLabel = stringResource(R.string.sleep_pick_cancel),
             onPicked = {
@@ -133,28 +149,76 @@ private val StretchHours = DecimalFormat("0.##")
  */
 @Composable
 fun FoundSleepSheet(stretches: List<RestStretch>, onAdd: (List<RestStretch>) -> Unit, onClose: () -> Unit) {
-    var picked by remember(stretches) { mutableStateOf(emptySet<RestStretch>()) }
+    /**
+     * The phone only knows when its screen was off, which is not always when
+     * the user slept, so each stretch found can be changed before it is
+     * added: the pencil opens the two clocks at the times found, and the
+     * changed stretch is ticked to be added.
+     */
+    var shown by remember(stretches) { mutableStateOf(stretches) }
+    var picked by remember(stretches) { mutableStateOf(emptySet<Int>()) }
+    var changing by remember(stretches) { mutableStateOf<Int?>(null) }
+    val zone = ZoneId.systemDefault()
     AnujBottomSheet(onDismiss = onClose, title = stringResource(R.string.sleep_found_title)) {
-        if (stretches.isEmpty()) {
+        if (shown.isEmpty()) {
             Text(stringResource(R.string.sleep_found_none), style = MaterialTheme.typography.bodyLarge)
         }
-        stretches.forEach { stretch ->
-            SwitchRow(
-                label = sleepLabel(stretch.fromMillis, stretch.untilMillis),
-                detail = stringResource(
-                    R.string.sleep_found_hours,
-                    StretchHours.format(restedHours(stretch.fromMillis, stretch.untilMillis, minimumHours = 0.0) ?: 0.0),
-                ),
-                checked = stretch in picked,
-                onChange = { on -> picked = if (on) picked + stretch else picked - stretch },
-            )
+        shown.forEachIndexed { index, stretch ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = RowGap / 2)) {
+                SwitchRow(
+                    label = sleepLabel(stretch.fromMillis, stretch.untilMillis),
+                    detail = stringResource(
+                        R.string.sleep_found_hours,
+                        StretchHours.format(restedHours(stretch.fromMillis, stretch.untilMillis, minimumHours = 0.0) ?: 0.0),
+                    ),
+                    checked = index in picked,
+                    onChange = { on -> picked = if (on) picked + index else picked - index },
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { changing = index }) {
+                    Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.sleep_found_change, sleepLabel(stretch.fromMillis, stretch.untilMillis)))
+                }
+            }
         }
-        if (stretches.isNotEmpty()) {
+        if (shown.isNotEmpty()) {
             PrimaryButton(
                 text = stringResource(R.string.sleep_found_add), icon = Icons.Filled.Add,
                 enabled = picked.isNotEmpty(),
-                onClick = { onAdd(stretches.filter { it in picked }) },
+                onClick = { onAdd(shown.filterIndexed { index, _ -> index in picked }) },
             )
         }
     }
+    changing?.let { index ->
+        val stretch = shown[index]
+        val woke = Instant.ofEpochMilli(stretch.untilMillis).atZone(zone)
+        SleepTimesDialogs(
+            from = Instant.ofEpochMilli(stretch.fromMillis).atZone(zone).toLocalTime().withSecond(0).withNano(0),
+            until = woke.toLocalTime().withSecond(0).withNano(0),
+            onAdd = { from, until ->
+                /** The day it ended stays; a start later than the end is taken as the evening before. */
+                val day = woke.toLocalDate()
+                val untilMillis = day.atTime(until).atZone(zone).toInstant().toEpochMilli()
+                val fromMillis = (if (from < until) day else day.minusDays(1)).atTime(from).atZone(zone).toInstant().toEpochMilli()
+                shown = shown.toMutableList().also { it[index] = RestStretch(fromMillis, untilMillis) }
+                picked = picked + index
+            },
+            onDone = { changing = null },
+        )
+    }
+}
+
+/**
+ * The times a recorded stretch of sleep ran, so changing it opens the
+ * clocks where it already stands. They are read from its line ("11:00 PM –
+ * 7:00 AM"); a stretch without one is taken to end when it was filed and
+ * to start its hours before.
+ */
+fun sleepTimes(entry: TrackEntry): Pair<LocalTime, LocalTime> {
+    val parts = entry.text.split(" – ")
+    if (parts.size == 2) {
+        runCatching { return LocalTime.parse(parts[0].trim(), ClockFormat) to LocalTime.parse(parts[1].trim(), ClockFormat) }
+    }
+    val woke = Instant.ofEpochMilli(entry.at).atZone(ZoneId.systemDefault()).toLocalTime().withSecond(0).withNano(0)
+    val slept = woke.minusMinutes(((entry.amount ?: 0.0) * 60).toLong())
+    return slept to woke
 }

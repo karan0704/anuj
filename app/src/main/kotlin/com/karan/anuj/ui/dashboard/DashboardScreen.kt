@@ -1,5 +1,15 @@
 package com.karan.anuj.ui.dashboard
 
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import com.karan.anuj.core.ui.components.riseIn
+import com.karan.anuj.core.ui.components.rememberEntrance
+import com.karan.anuj.screens.area
+import com.karan.anuj.screens.LocalScreens
+import com.karan.anuj.screens.Area
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -19,7 +29,6 @@ import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.LocalDrink
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material3.MaterialTheme
@@ -83,6 +92,18 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import com.karan.anuj.core.ui.theme.Feature
+import com.karan.anuj.core.ui.theme.colour
+import com.karan.anuj.core.ui.theme.LocalPalette
+import com.karan.anuj.core.ui.components.doodleWall
+import com.karan.anuj.core.ui.theme.Palette
+import com.karan.anuj.core.ui.components.GardenBed
+import com.karan.anuj.core.ui.components.cornerSprig
+import com.karan.anuj.core.ui.components.bloomOn
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import com.karan.anuj.core.ui.components.FloatingOrigami
+import com.karan.anuj.core.ui.components.ScreenPadding
 
 private val TimeFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 private val RingSize = 92.dp
@@ -192,6 +213,8 @@ class DashboardLinks(
     val inbox: () -> Unit,
     val notes: () -> Unit,
     val agenda: () -> Unit,
+    /** Opens Focus with no task, to start work at once. */
+    val focus: () -> Unit,
 )
 
 /**
@@ -210,42 +233,77 @@ fun DashboardScreen(
     val picked by viewModel.picked.collectAsStateWithLifecycle()
     val index = viewModel.days.indexOf(picked)
     val onToday = picked == viewModel.today
-    OneHandList(title = greeting(), actions = actions) {
-        item(key = "week") { WeekStrip(viewModel.days, picked, viewModel::pick) }
+    /**
+     * Home wears the garden look: soft colours, a sprig on the day's card,
+     * a bed of leaves and flowers under the last row. Assumption pending confirmation:
+     * tried on Home only before it spreads to other screens.
+     */
+    val screens = LocalScreens.current
+    /** The page builds itself in front of the eyes each time it opens: every part rises into place a moment after the one above. */
+    val entrance = rememberEntrance()
+    CompositionLocalProvider(LocalPalette provides Palette.GARDEN) {
+    OneHandList(title = greeting(), actions = actions, modifier = Modifier.doodleWall()) {
+        item(key = "week") { WeekStrip(viewModel.days, picked, viewModel::pick, modifier = Modifier.riseIn(0, entrance)) }
         item(key = "tasks") {
+            Box(Modifier.riseIn(1, entrance)) {
             TasksOfDay(
                 state = state,
                 title = if (onToday) stringResource(R.string.dashboard_tasks) else picked.format(DayFormat),
                 nothing = stringResource(if (onToday) R.string.dashboard_no_tasks else R.string.dashboard_no_tasks_that_day),
                 onOpen = links.tasks,
             )
+            }
         }
-        items(state.week.filter { it.tracker in OnHome }, key = { it.tracker.key }) { span ->
+        items(state.week.filter { it.tracker in OnHome && it.tracker.area() in screens }, key = { it.tracker.key }) { span ->
             val words = Words[span.tracker] ?: return@items
             val day = span.days.getOrNull(index) ?: return@items
             val shown = homeValue(day, words)
             ValueRow(
+                modifier = Modifier.riseIn(2 + Tracker.all.indexOf(span.tracker), entrance),
                 label = stringResource(words.name),
                 value = shown.text,
                 onClick = { links.tracker(span.tracker, picked) },
                 icon = words.icon,
+                feature = words.feature,
+                liquid = span.tracker == Tracker.Water,
                 valueIcons = shown.icons,
                 progress = day.summary.shareOf(state.goals.goalOf(span.tracker)),
             )
         }
-        item(key = "all-tracking") {
-            ValueRow(label = stringResource(R.string.dashboard_all_tracking), value = "", onClick = links.track, icon = Icons.Filled.Insights)
+        if (Tracker.all.any { it.area() in screens }) item(key = "all-tracking") {
+            ValueRow(
+                modifier = Modifier.riseIn(6, entrance),
+                label = stringResource(R.string.dashboard_all_tracking), value = "", onClick = links.track, icon = Icons.Filled.Insights, feature = Feature.TRACK)
         }
-        item(key = "more") { SectionTitle(stringResource(R.string.dashboard_more)) }
-        item(key = "inbox") {
-            ValueRow(label = stringResource(R.string.nav_inbox), value = state.inbox.toString(), onClick = links.inbox, icon = Icons.Filled.Inbox)
+        item(key = "more") {
+            /** A paper crane floats at the end of the heading, in the open space the words leave. */
+            Box(modifier = Modifier.fillMaxWidth().riseIn(7, entrance)) {
+                SectionTitle(stringResource(R.string.dashboard_more))
+                FloatingOrigami(modifier = Modifier.align(Alignment.BottomEnd).padding(end = ScreenPadding, bottom = TextGap))
+            }
+        }
+        if (Area.INBOX in screens) item(key = "inbox") {
+            ValueRow(
+                modifier = Modifier.riseIn(8, entrance),
+                label = stringResource(R.string.nav_inbox), value = state.inbox.toString(), onClick = links.inbox, icon = Icons.Filled.Inbox, feature = Feature.INBOX)
         }
         item(key = "notes") {
-            ValueRow(label = stringResource(R.string.menu_notes), value = "", onClick = links.notes, icon = Icons.AutoMirrored.Filled.StickyNote2)
+            ValueRow(
+                modifier = Modifier.riseIn(9, entrance),
+                label = stringResource(R.string.menu_notes), value = "", onClick = links.notes, icon = Icons.AutoMirrored.Filled.StickyNote2, feature = Feature.NOTES)
         }
-        item(key = "agenda") {
-            ValueRow(label = stringResource(R.string.agenda_title), value = "", onClick = links.agenda, icon = Icons.Filled.Event)
+        item(key = "focus") {
+            ValueRow(
+                modifier = Modifier.riseIn(10, entrance),
+                label = stringResource(R.string.dashboard_focus), value = "", onClick = links.focus, icon = Icons.Filled.Timer, feature = Feature.FOCUS)
         }
+        if (Area.AGENDA in screens) item(key = "agenda") {
+            ValueRow(
+                modifier = Modifier.riseIn(10, entrance),
+                label = stringResource(R.string.agenda_title), value = "", onClick = links.agenda, icon = Icons.Filled.Event, feature = Feature.AGENDA)
+        }
+        item(key = "garden") { GardenBed(modifier = Modifier.padding(top = RowGap).riseIn(11, entrance)) }
+    }
     }
 }
 
@@ -262,9 +320,11 @@ private fun homeValue(day: TrackedDay, words: TrackerWords): HomeValue {
     val amount = day.summary.size
     if (amount <= 0.0) return HomeValue(NOTHING_MARK)
     return when (day.tracker) {
-        Tracker.Steps -> HomeValue(stringResource(R.string.dashboard_steps_value, WholeFormat.format(amount), OnePlaceFormat.format(StepFigures(amount.toInt()).kilometres)))
+        Tracker.Steps -> HomeValue(
+            stringResource(R.string.dashboard_steps_value, WholeFormat.format(amount), OnePlaceFormat.format(StepFigures(amount.toInt()).kilometres)),
+        )
         Tracker.Sleep -> HomeValue(stringResource(R.string.dashboard_hours, OnePlaceFormat.format(amount)))
-        Tracker.Water -> HomeValue(WholeFormat.format(amount), listOf(Icons.Filled.LocalDrink))
+        Tracker.Water -> HomeValue(WholeFormat.format(amount))
         Tracker.Meditation -> {
             /** A short sitting reads best in minutes; a longer one in hours, as sleep is. */
             val time = if (amount <= LONGEST_SHOWN_IN_MINUTES) {
@@ -306,24 +366,34 @@ private fun greeting(): String = stringResource(
     },
 )
 
+private const val RING_REST_TINT = 0.18f
+private const val BLOOM_ACROSS = 0.86f
+private const val BLOOM_DOWN = 0.14f
+
 /** The ring of the day's tasks, with what is left and, for today, what comes next beside it. */
 @Composable
 private fun TasksOfDay(state: DashboardState, title: String, nothing: String, onOpen: () -> Unit) {
-    val ring = MaterialTheme.colorScheme.primary
-    val track = MaterialTheme.colorScheme.surfaceVariant
+    val ring = Feature.TASKS.colour()
+    /** The rest of the ring is a wash of its colour, so even an empty day shows a ring waiting to fill and not a grey gap. */
+    val track = ring.copy(alpha = RING_REST_TINT)
 
     /** The ring fills to its share when the screen opens and when a task is ticked, so progress is seen to happen. */
-    val share by animateFloatAsState(state.share, animationSpec = tween(RING_FILLS_IN_MILLIS), label = "tasks ring")
+    var opened by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { opened = true }
+    val share by animateFloatAsState(if (opened) state.share else 0f, animationSpec = tween(RING_FILLS_IN_MILLIS, delayMillis = 250), label = "tasks ring")
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(RowGap),
         modifier = Modifier
             .fillMaxWidth()
             .fieldCard()
+            .cornerSprig()
             .clickable(onClick = onOpen)
             .padding(RowGap),
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(RingSize)) {
+        /** A flower opens at the ring's shoulder each time a task of the day is ticked. */
+        val bloomAt = with(LocalDensity.current) { Offset((RingSize * BLOOM_ACROSS).toPx(), (RingSize * BLOOM_DOWN).toPx()) }
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(RingSize).bloomOn(state.done) { bloomAt }) {
             Canvas(modifier = Modifier.size(RingSize)) {
                 val stroke = Stroke(RingStroke.toPx(), cap = StrokeCap.Round)
                 val inset = RingStroke.toPx() / 2

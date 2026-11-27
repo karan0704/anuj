@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The coral colour set's gradient, corner to corner, behind the app icon. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="315"
+        android:startColor="#A23229"
+        android:centerColor="#E8473A"
+        android:endColor="#707B73" />
+</shape>

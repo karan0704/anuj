@@ -208,8 +208,15 @@ class AppJourneyTest {
 
     @Test
     fun `first run to working task list`() {
-        // First run: welcome, notifications, app lock, routines.
-        tapText("Get started")
+        // First run: what Anuj is (three pages), the screens to use, then notifications, app lock, routines.
+        waitForText("Everything in one place")
+        tapText("Next")
+        waitForText("Private by design")
+        tapText("Next")
+        waitForText("Made for an ADHD brain")
+        tapText("Next")
+        waitForText("What do you want to use?")
+        tapText("Continue")
         waitForText("Let me remind you")
         tapText("Not now")
         waitForText("Keep it private")
@@ -349,18 +356,20 @@ class AppJourneyTest {
         // Settings is opened from the menu of any tab and is a tree: the first screen only names its branches.
         tapLabel("Menu")
         tapText("Settings")
-        waitForText("Theme, colours, text size, which hand")
+        waitForText("Theme, colours, app icon, text size, which hand")
+        waitForText("Privacy and data")
         waitForNoText("Backup folder")
 
-        // Display: the second set of colours and the hand the screens are laid out for.
-        tapText("Theme, colours, text size, which hand")
+        // Appearance: theme, colours and app icon are picked in place; the hand the screens are laid out for.
+        tapText("Theme, colours, app icon, text size, which hand")
         waitForText("Right hand")
         waitForText("Pull screens down to the thumb")
-        tapText("Colours")
-        tapLabel("Ivory")
+        waitForText("Same as phone")
+        waitForText("Classic")
+        tapLabel("Indigo")
         tapLabel("Back")
-        tapText("Theme, colours, text size, which hand")
-        waitForText("Ivory")
+        tapText("Theme, colours, app icon, text size, which hand")
+        waitForText("Indigo")
         tapLabel("Back")
 
         // Tasks: values that used to be fixed in code are settings.

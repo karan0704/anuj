@@ -1,5 +1,7 @@
 package com.karan.anuj.ui.track
 
+import com.karan.anuj.screens.area
+import com.karan.anuj.screens.LocalScreens
 import androidx.annotation.StringRes
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -26,6 +28,7 @@ import com.karan.anuj.R
 import com.karan.anuj.core.ui.components.tourTarget
 import com.karan.anuj.core.domain.reminder.SyncRemindersUseCase
 import com.karan.anuj.core.domain.track.DeleteTrackEntryUseCase
+import com.karan.anuj.core.domain.track.EditTrackEntryUseCase
 import com.karan.anuj.core.domain.track.ObserveTrackedDaysUseCase
 import com.karan.anuj.core.domain.track.RecordTrackEntryUseCase
 import com.karan.anuj.core.domain.track.RestStretch
@@ -47,6 +50,7 @@ import com.karan.anuj.steps.WatchService
 import com.karan.anuj.steps.sleepLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.DecimalFormat
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -65,6 +69,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.karan.anuj.core.ui.theme.Feature
 
 /** Where a record is written so that it is kept even if the screen is left the moment after the tap. */
 @Singleton
@@ -120,6 +125,7 @@ class TrackViewModel @Inject constructor(
     observeDays: ObserveTrackedDaysUseCase,
     private val record: RecordTrackEntryUseCase,
     private val deleteEntry: DeleteTrackEntryUseCase,
+    private val editEntry: EditTrackEntryUseCase,
     private val writes: TrackWrites,
     private val stepSource: StepSource,
     private val stepStore: StepReadingStore,
@@ -272,6 +278,24 @@ class TrackViewModel @Inject constructor(
 
     fun delete(entry: TrackEntry) = writes.launch { deleteEntry(entry.id) }
 
+    fun edit(entry: TrackEntry, amount: Double) = writes.launch { editEntry.amount(entry.id, amount) }
+
+    fun edit(entry: TrackEntry, said: String) = writes.launch { editEntry.words(entry.id, said) }
+
+    /** The same entry at another time of its own day. */
+    fun editTime(entry: TrackEntry, time: LocalTime) {
+        val day = Instant.ofEpochMilli(entry.at).atZone(ZoneId.systemDefault()).toLocalDate()
+        writes.launch { editEntry.moment(entry.id, lastWeek.millisOf(day, time)) }
+    }
+
+    /** New times for a stretch of sleep, read on the day it was filed under, as [addSleep] reads them. */
+    fun editSleep(entry: TrackEntry, from: LocalTime, until: LocalTime) {
+        val day = Instant.ofEpochMilli(entry.at).atZone(ZoneId.systemDefault()).toLocalDate()
+        val untilMillis = lastWeek.millisOf(day, until)
+        val fromMillis = lastWeek.millisOf(if (from < until) day else day.minusDays(1), from)
+        writes.launch { editEntry.sleep(entry.id, fromMillis, untilMillis, sleepLabel(fromMillis, untilMillis)) }
+    }
+
     companion object {
         /** The day a screen opens on, as days since 1970; left out of a route for today. */
         const val DAY_ARG = "day"
@@ -289,18 +313,19 @@ class TrackViewModel @Inject constructor(
  * @property unit the plural that puts a number with its unit ("3 glasses")
  * @property hint what the typing field asks for
  * @property icon drawn beside its name wherever it is listed
+ * @property feature whose colour its icon, figure, bars and progress take
  */
-internal class TrackerWords(@StringRes val name: Int, val unit: Int, @StringRes val hint: Int, val icon: ImageVector)
+internal class TrackerWords(@StringRes val name: Int, val unit: Int, @StringRes val hint: Int, val icon: ImageVector, val feature: Feature)
 
 internal val Words: Map<Tracker, TrackerWords> = mapOf(
-    Tracker.Water to TrackerWords(R.string.track_water, R.plurals.track_glasses, R.string.track_hint_number, Icons.Filled.WaterDrop),
-    Tracker.Sleep to TrackerWords(R.string.track_sleep, R.plurals.track_hours, R.string.track_hint_hours, Icons.Filled.Bedtime),
-    Tracker.Meditation to TrackerWords(R.string.track_meditation, R.plurals.track_minutes, R.string.track_hint_minutes, Icons.Filled.SelfImprovement),
-    Tracker.Food to TrackerWords(R.string.track_food, R.plurals.track_meals, R.string.track_hint_food, Icons.Filled.Restaurant),
-    Tracker.Weight to TrackerWords(R.string.track_weight, R.plurals.track_kilos, R.string.track_hint_weight, Icons.Filled.MonitorWeight),
-    Tracker.BloodPressure to TrackerWords(R.string.track_pressure, R.plurals.track_readings, R.string.track_hint_pressure, Icons.Filled.MonitorHeart),
-    Tracker.Steps to TrackerWords(R.string.track_steps, R.plurals.track_steps_count, R.string.track_hint_number, Icons.AutoMirrored.Filled.DirectionsWalk),
-    Tracker.Journal to TrackerWords(R.string.track_journal, R.plurals.track_lines, R.string.track_hint_journal, Icons.AutoMirrored.Filled.MenuBook),
+    Tracker.Water to TrackerWords(R.string.track_water, R.plurals.track_glasses, R.string.track_hint_number, Icons.Filled.WaterDrop, Feature.WATER),
+    Tracker.Sleep to TrackerWords(R.string.track_sleep, R.plurals.track_hours, R.string.track_hint_hours, Icons.Filled.Bedtime, Feature.SLEEP),
+    Tracker.Meditation to TrackerWords(R.string.track_meditation, R.plurals.track_minutes, R.string.track_hint_minutes, Icons.Filled.SelfImprovement, Feature.MEDITATION),
+    Tracker.Food to TrackerWords(R.string.track_food, R.plurals.track_meals, R.string.track_hint_food, Icons.Filled.Restaurant, Feature.FOOD),
+    Tracker.Weight to TrackerWords(R.string.track_weight, R.plurals.track_kilos, R.string.track_hint_weight, Icons.Filled.MonitorWeight, Feature.WEIGHT),
+    Tracker.BloodPressure to TrackerWords(R.string.track_pressure, R.plurals.track_readings, R.string.track_hint_pressure, Icons.Filled.MonitorHeart, Feature.PRESSURE),
+    Tracker.Steps to TrackerWords(R.string.track_steps, R.plurals.track_steps_count, R.string.track_hint_number, Icons.AutoMirrored.Filled.DirectionsWalk, Feature.STEPS),
+    Tracker.Journal to TrackerWords(R.string.track_journal, R.plurals.track_lines, R.string.track_hint_journal, Icons.AutoMirrored.Filled.MenuBook, Feature.JOURNAL),
 )
 
 /** Whole numbers are shown without a decimal point, and others with one place: "7" and "71.5". */
@@ -338,9 +363,10 @@ fun TrackScreen(onBack: () -> Unit, onOpen: (Tracker, LocalDate) -> Unit, viewMo
     val picked by viewModel.picked.collectAsStateWithLifecycle()
     val goals by viewModel.goals.collectAsStateWithLifecycle()
     val index = viewModel.days.indexOf(picked)
+    val screens = LocalScreens.current
     OneHandList(title = stringResource(R.string.track_title), onBack = onBack) {
         item(key = "week") { WeekStrip(viewModel.days, picked, viewModel::pick) }
-        items(week, key = { it.tracker.key }) { span ->
+        items(week.filter { it.tracker.area() in screens }, key = { it.tracker.key }) { span ->
             val words = Words[span.tracker] ?: return@items
             val day = span.days.getOrNull(index) ?: return@items
             ValueRow(
@@ -348,6 +374,7 @@ fun TrackScreen(onBack: () -> Unit, onOpen: (Tracker, LocalDate) -> Unit, viewMo
                 value = day.summary.worded(words),
                 onClick = { onOpen(span.tracker, picked) },
                 icon = words.icon,
+                feature = words.feature,
                 progress = day.summary.shareOf(goals.goalOf(span.tracker)),
                 modifier = Modifier.tourTarget("track.${span.tracker.key}"),
             )

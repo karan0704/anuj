@@ -125,7 +125,7 @@ private const val STEPS_HANDED_OVER_EVERY_MICROS = 30_000_000
  */
 const val SHORTEST_SLEEP_HOURS = 3.0
 
-private val ClockFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+internal val ClockFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 private val HoursFormat = DecimalFormat("0.##")
 private val StepsFormat = DecimalFormat("#,##0")
 private val DistanceFormat = DecimalFormat("0.0")
